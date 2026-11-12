@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
+import { PageHeader, Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { StatusTabs, countBy, nextCode } from "@/components/app/StatusTabs";
+import { countBy, nextCode } from "@/components/app/StatusTabs";
 import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, Th, useTable } from "@/components/app/table-kit";
 import { RowActions } from "@/components/app/RowActions";
 import { DetailSheet } from "@/components/app/DetailSheet";
@@ -45,13 +45,31 @@ function TransfersPage() {
     <>
       <PageHeader title="Điều chuyển kho" description="Chuyển hàng giữa kho tổng và các kho nhà ga, sân bay."
         actions={<Button onClick={() => setOpen(true)}><Plus className="size-4" />Điều chuyển</Button>} />
+      <div className="grid items-start gap-6 xl:grid-cols-[260px_minmax(0,1fr)] grid-cols-[240px_minmax(0,1fr)]">
+        <Panel title="Bộ lọc" action={<button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => { t.setQuery(""); setStatus("all"); setTo("all"); setWarehouse("all"); }}>Xóa lọc</button>}>
+          <div className="space-y-4 px-5 pb-5">
+            <label className="block space-y-1.5"><span className="text-xs text-muted-foreground">Tìm kiếm</span>
+              <SearchInput value={t.query} onChange={t.setQuery} placeholder="Số phiếu, người phụ trách" className="w-full" /></label>
+            <div className="space-y-1.5"><span className="text-xs text-muted-foreground">Kho đi</span>
+              <FilterSelect value={warehouse} onChange={setWarehouse} options={whOpts} allLabel="Tất cả kho" className="w-full" /></div>
+            <div className="space-y-1.5"><span className="text-xs text-muted-foreground">Kho đến</span>
+              <FilterSelect value={to} onChange={setTo} options={whOpts} allLabel="Tất cả kho" className="w-full" /></div>
+            <div className="space-y-1.5"><span className="text-xs text-muted-foreground">Trạng thái</span>
+              <ul className="space-y-1">
+                {["all", ...statuses].map((o) => {
+                  const c = countBy(base, (r) => r.status);
+                  const n = o === "all" ? base.length : c[o] ?? 0;
+                  return (
+                    <li key={o}><button type="button" onClick={() => setStatus(o)} className={"flex h-9 w-full items-center justify-between rounded-xl px-3 text-sm transition-colors " + (status === o ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted")}>
+                      <span>{o === "all" ? "Tất cả" : o}</span><span className="num text-xs text-muted-foreground">{n}</span>
+                    </button></li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        </Panel>
       <Panel>
-        <StatusTabs value={status} onChange={setStatus} options={statuses} counts={countBy(base, (r) => r.status)} />
-        <Toolbar>
-          <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm số phiếu, người phụ trách" />
-          <FilterSelect value={warehouse} onChange={setWarehouse} options={whOpts} allLabel="Kho đi: tất cả" className="w-56" />
-          <FilterSelect value={to} onChange={setTo} options={whOpts} allLabel="Kho đến: tất cả" className="w-56" />
-        </Toolbar>
         <DataTable minWidth={900}>
           <thead><tr>
             <SortableHead<Transfer> label="Số phiếu" k="code" sort={t.sort} onSort={t.toggleSort} />
@@ -79,6 +97,7 @@ function TransfersPage() {
         </DataTable>
         <TablePagination {...t} />
       </Panel>
+      </div>
 
       <DetailSheet open={!!selected} onOpenChange={(o) => !o && setSel(null)} title={selected?.code ?? ""} subtitle="Phiếu điều chuyển kho" status={selected?.status}
         fields={selected ? [["Kho đi", warehouses.find((w) => w.code === selected.from)?.name], ["Kho đến", warehouses.find((w) => w.code === selected.to)?.name], ["Ngày điều chuyển", selected.date], ["Người phụ trách", selected.owner], ["Tổng số lượng", fmtNum(selected.totalQty)]] : []}
