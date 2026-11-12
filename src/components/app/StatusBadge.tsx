@@ -18,10 +18,10 @@ const statusTone: Record<string, Tone> = {
   "Đang hợp tác": "success", "Tạm dừng": "neutral", "Hoạt động": "success", "Đã khóa": "neutral",
 };
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
-  const tone = statusTone[status] ?? "neutral";
+export function StatusBadge({ status, className, tone: forced }: { status: string; className?: string; tone?: Tone }) {
+  const tone = forced ?? statusTone[status] ?? "neutral";
   return (
-    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", toneClass[tone], className)}>
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold", toneClass[tone], className)}>
       <span className="size-1.5 rounded-full bg-current opacity-80" aria-hidden />
       {status}
     </span>

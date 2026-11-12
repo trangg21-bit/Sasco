@@ -87,7 +87,7 @@ function CountsPage() {
         {selected && (
           <div>
             <p className="mb-2 text-sm font-semibold">Danh sách mã hàng cần kiểm</p>
-            <ul className="divide-y divide-border rounded-md border border-border text-sm">
+            <ul className="divide-y divide-border rounded-xl border border-border text-sm">
               {stock.filter((s) => s.warehouse === selected.warehouse).map((s) => (
                 <li key={s.id} className="flex items-center gap-3 px-3 py-2"><span className="num w-28 text-muted-foreground">{s.sku}</span><span className="flex-1">{s.name}</span><span className="num">{fmtNum(s.qty)} {s.unit}</span></li>
               ))}

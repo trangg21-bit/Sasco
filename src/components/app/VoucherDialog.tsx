@@ -118,9 +118,9 @@ export function VoucherDialog({ kind, open, onOpenChange, presetSku, onSaved }: 
                 <p className="text-sm font-semibold">Chi tiết hàng hóa</p>
                 <Button type="button" variant="outline" size="sm" onClick={() => set("lines", [...f.lines, { sku: "", qty: 0 }])}><Plus className="size-4" />Thêm dòng</Button>
               </div>
-              <div className="overflow-hidden rounded-md border border-border">
+              <div className="overflow-hidden rounded-xl border border-border">
                 <table className="w-full text-sm">
-                  <thead className="bg-muted/60 text-xs text-muted-foreground">
+                  <thead className="text-xs text-muted-foreground">
                     <tr><th className="w-10 px-3 py-2 text-left font-semibold">#</th><th className="px-3 py-2 text-left font-semibold">Mã hàng / Tên hàng</th><th className="w-20 px-3 py-2 text-left font-semibold">ĐVT</th><th className="w-28 px-3 py-2 text-right font-semibold">Số lượng</th><th className="w-36 px-3 py-2 text-right font-semibold">Thành tiền</th><th className="w-10" /></tr>
                   </thead>
                   <tbody>

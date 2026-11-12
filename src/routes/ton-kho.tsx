@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, FileSpreadsheet } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, FileSpreadsheet, Boxes, Wallet, AlertTriangle, PackageX } from "lucide-react";
+import { KpiCard, KpiRow } from "@/components/app/KpiCard";
+import { ProductCell } from "@/components/app/Avatar";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
@@ -10,7 +12,7 @@ import { DetailSheet } from "@/components/app/DetailSheet";
 import { VoucherDialog, type VoucherKind } from "@/components/app/VoucherDialog";
 import { useWorkspace } from "@/components/app/workspace";
 import { categories, productBySku, receipts, issues, stock, warehouses, whName, type StockRow } from "@/data/mock";
-import { fmtNum, fmtVnd } from "@/lib/format";
+import { fmtNum, fmtVnd, fmtVndShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/ton-kho")({
@@ -62,6 +64,12 @@ function StockPage() {
           <Button onClick={() => setDialog("nhap")}><ArrowDownToLine className="size-4" />Nhập kho</Button>
         </>}
       />
+      <KpiRow>
+        <KpiCard icon={Boxes} label="Dòng tồn kho" value={fmtNum(rows.length)} hint="theo bộ lọc hiện tại" />
+        <KpiCard icon={Wallet} label="Giá trị tồn" value={fmtVndShort(rows.reduce((s, r) => s + r.value, 0))} tone="success" />
+        <KpiCard icon={AlertTriangle} label="Sắp hết" value={fmtNum(rows.filter((r) => r.status === "Sắp hết").length)} hint="dưới tồn tối thiểu" tone="warning" />
+        <KpiCard icon={PackageX} label="Hết hàng" value={fmtNum(rows.filter((r) => r.status === "Hết hàng").length)} hint="cần bổ sung ngay" tone="danger" />
+      </KpiRow>
       <Panel>
         <Toolbar>
           <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm theo mã hoặc tên hàng" />
@@ -86,7 +94,7 @@ function StockPage() {
             {t.pageRows.length === 0 ? <EmptyRow colSpan={9} onReset={reset} /> : t.pageRows.map((r) => (
               <tr key={r.id} tabIndex={0} onClick={() => setSelected(r)} onKeyDown={(e) => e.key === "Enter" && setSelected(r)} className={cn("cursor-pointer hover:bg-muted/50 focus-visible:bg-primary-soft focus-visible:outline-none", selected?.id === r.id && "bg-primary-soft")}>
                 <td className="num font-medium text-primary">{r.sku}</td>
-                <td className="font-medium">{r.name}</td>
+                <td><ProductCell name={r.name} sku={r.sku} /></td>
                 <td className="text-muted-foreground">{r.category}</td>
                 <td>{whName(r.warehouse)}</td>
                 <td className="text-muted-foreground">{r.unit}</td>
@@ -120,7 +128,7 @@ function StockPage() {
         {selected && (
           <>
             {selected.status !== "Đủ hàng" && (
-              <div className="rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm">
+              <div className="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm">
                 <p className="font-medium text-warning">Cần bổ sung {fmtNum(Math.max(selected.minStock * 2 - selected.qty, 0))} {selected.unit}</p>
                 <p className="mt-0.5 text-muted-foreground">Gợi ý theo mức tồn tối thiểu × 2.</p>
               </div>
@@ -128,7 +136,7 @@ function StockPage() {
             <div>
               <p className="mb-2 text-sm font-semibold">Phát sinh gần đây</p>
               {history.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có phiếu nào trong 30 ngày gần nhất.</p> : (
-                <ul className="divide-y divide-border rounded-md border border-border text-sm">
+                <ul className="divide-y divide-border rounded-xl border border-border text-sm">
                   {history.map((h) => (
                     <li key={h.code} className="flex items-center gap-3 px-3 py-2">
                       <span className="num font-medium">{h.code}</span><span className="num text-muted-foreground">{h.date}</span>

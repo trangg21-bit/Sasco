@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, FileSpreadsheet } from "lucide-react";
+import { ProductCell } from "@/components/app/Avatar";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -77,7 +78,7 @@ function ProductsPage() {
             {t.pageRows.length === 0 ? <EmptyRow colSpan={7} onReset={() => { t.setQuery(""); setCat("all"); setActive("all"); }} /> : t.pageRows.map((p) => (
               <tr key={p.sku} tabIndex={0} onClick={() => setSel(p)} onKeyDown={(e) => e.key === "Enter" && setSel(p)} className="cursor-pointer hover:bg-muted/50 focus-visible:bg-primary-soft focus-visible:outline-none">
                 <td className="num font-medium text-primary">{p.sku}</td>
-                <td className="font-medium">{p.name}</td>
+                <td><ProductCell name={p.name} sku={p.sku} /></td>
                 <td className="text-muted-foreground">{p.category}</td>
                 <td>{p.unit}</td>
                 <td className="num text-muted-foreground">{p.barcode}</td>
@@ -96,7 +97,7 @@ function ProductsPage() {
           <div>
             <p className="mb-2 text-sm font-semibold">Tồn theo kho</p>
             {stock.filter((s) => s.sku === sel.sku).length === 0 ? <p className="text-sm text-muted-foreground">Mã hàng chưa có tồn tại kho nào.</p> : (
-              <ul className="divide-y divide-border rounded-md border border-border text-sm">
+              <ul className="divide-y divide-border rounded-xl border border-border text-sm">
                 {stock.filter((s) => s.sku === sel.sku).map((s) => (
                   <li key={s.id} className="flex items-center gap-3 px-3 py-2"><span className="flex-1">{whName(s.warehouse)}</span><span className="num font-medium">{fmtNum(s.qty)} {s.unit}</span><StatusBadge status={s.status} /></li>
                 ))}

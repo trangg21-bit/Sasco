@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, ChevronRight } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, ChevronRight, Boxes, Wallet, AlertTriangle, Clock } from "lucide-react";
+import { KpiCard, KpiRow } from "@/components/app/KpiCard";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageHeader, Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { DataTable, FilterSelect, Th } from "@/components/app/table-kit";
 import { useWorkspace } from "@/components/app/workspace";
-import { activities, dataUpdatedAt, issues, movement, products, receipts, stock, transfers, warehouses, whName } from "@/data/mock";
+import { dataUpdatedAt, issues, movement, products, receipts, stock, transfers, warehouses, whName } from "@/data/mock";
 import { fmtNum, fmtVndShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,10 @@ function Dashboard() {
     };
   }, [warehouse]); // eslint-disable-line react-hooks/exhaustive-deps
   const attention = rows.filter((r) => r.status !== "Đủ hàng").sort((a, b) => a.qty / a.minStock - b.qty / b.minStock);
+  const pendingList = [
+    ...receipts.filter(inWh).filter((r) => r.status === "Chờ duyệt").map((r) => ({ kind: "nhap" as const, code: r.code, party: r.supplier, date: r.createdAt, qty: r.totalQty })),
+    ...issues.filter(inWh).filter((r) => r.status === "Chờ duyệt").map((r) => ({ kind: "xuat" as const, code: r.code, party: whName(r.warehouse), date: r.createdAt, qty: r.totalQty })),
+  ];
   const chart = movement.slice(-Number(range));
   const sumIn = chart.reduce((s, d) => s + d.nhap, 0), sumOut = chart.reduce((s, d) => s + d.xuat, 0);
 
@@ -57,14 +62,14 @@ function Dashboard() {
         </>}
       />
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <Kpi label="Tổng mã hàng" value={fmtNum(kpis.skus)} hint={`trên ${fmtNum(products.length)} mã trong danh mục`} to="/hang-hoa" />
-        <Kpi label="Tổng giá trị tồn" value={fmtVndShort(kpis.value)} hint="Theo giá vốn bình quân" to="/bao-cao" />
-        <Kpi label="Sắp hết / hết hàng" value={`${kpis.low} / ${kpis.out}`} hint="Dưới mức tồn tối thiểu" to="/ton-kho" alert={kpis.low + kpis.out > 0} />
-        <Kpi label="Phiếu chờ xử lý" value={fmtNum(kpis.pending)} hint="Nhập, xuất, điều chuyển chờ duyệt" to="/nhap-kho" alert={kpis.pending > 0} />
-      </div>
+      <KpiRow>
+        <KpiCard icon={Boxes} label="Tổng mã hàng" value={fmtNum(kpis.skus)} hint={`trên ${fmtNum(products.length)} mã trong danh mục`} to="/hang-hoa" />
+        <KpiCard icon={Wallet} label="Tổng giá trị tồn" value={fmtVndShort(kpis.value)} hint="Theo giá vốn bình quân" to="/bao-cao" tone="success" />
+        <KpiCard icon={AlertTriangle} label="Sắp hết / hết hàng" value={`${kpis.low} / ${kpis.out}`} hint="Dưới mức tồn tối thiểu" to="/ton-kho" tone={kpis.low + kpis.out > 0 ? "warning" : "success"} />
+        <KpiCard icon={Clock} label="Phiếu chờ xử lý" value={fmtNum(kpis.pending)} hint="Nhập, xuất, điều chuyển chờ duyệt" to="/nhap-kho" tone={kpis.pending > 0 ? "warning" : "success"} />
+      </KpiRow>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-3">
         <Panel className="xl:col-span-2" title="Biến động nhập / xuất (số lượng đơn vị)" action={<p className="num text-xs text-muted-foreground">Nhập <b className="text-foreground">{fmtNum(sumIn)}</b> · Xuất <b className="text-foreground">{fmtNum(sumOut)}</b></p>}>
           <div className="h-[22rem] px-2 py-4">
             <ResponsiveContainer width="100%" height="100%">
@@ -72,37 +77,41 @@ function Dashboard() {
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
                 <YAxis tickLine={false} axisLine={false} width={44} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-                <Tooltip cursor={{ fill: "var(--muted)" }} contentStyle={{ borderRadius: 8, border: "1px solid var(--border)", fontSize: 13 }} formatter={(v: number, n) => [fmtNum(v), n]} labelFormatter={(l) => `Ngày ${l}/2026`} />
-                <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="nhap" name="Nhập kho" fill="var(--chart-1)" radius={[3, 3, 0, 0]} maxBarSize={18} />
-                <Bar dataKey="xuat" name="Xuất kho" fill="var(--chart-2)" radius={[3, 3, 0, 0]} maxBarSize={18} />
+                <Tooltip cursor={{ fill: "var(--muted)" }} contentStyle={{ borderRadius: 12, border: "none", boxShadow: "var(--shadow-pop)", fontSize: 13 }} formatter={(v: number, n) => [fmtNum(v), n]} labelFormatter={(l) => `Ngày ${l}/2026`} />
+                <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="nhap" name="Nhập kho" fill="var(--chart-1)" radius={[6, 6, 0, 0]} maxBarSize={18} />
+                <Bar dataKey="xuat" name="Xuất kho" fill="var(--chart-2)" radius={[6, 6, 0, 0]} maxBarSize={18} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Panel>
 
-        <Panel title="Hoạt động gần đây">
-          <ul>
-            {activities.slice(0, 5).map((a) => {
-              const Icon = kindIcon[a.kind];
-              return (
-                <li key={a.code} className="flex gap-3 border-b border-border px-4 py-3 last:border-0">
-                  <div className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><Icon className="size-4" /></div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm leading-snug">{a.text}</p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <StatusBadge status={a.status} />
-                      <span className="num text-xs text-muted-foreground">{a.code} · {a.who} · {a.time}</span>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+        <Panel title={<>Phiếu chờ duyệt <span className="num ml-1 font-normal text-muted-foreground">({pendingList.length})</span></>} action={<Link to="/nhap-kho" className="text-sm font-medium text-primary hover:underline">Xem tất cả</Link>}>
+          {pendingList.length === 0 ? (
+            <div className="px-5 py-12 text-center"><div className="mx-auto grid size-12 place-items-center rounded-2xl bg-success-soft"><ClipboardCheck className="size-6 text-success" /></div><p className="mt-3 text-sm font-medium">Không có phiếu chờ duyệt</p><p className="text-xs text-muted-foreground">Mọi phiếu tại kho này đã được xử lý.</p></div>
+          ) : (
+            <ul className="px-2 pb-3">
+              {pendingList.slice(0, 6).map((a) => {
+                const Icon = kindIcon[a.kind];
+                return (
+                  <li key={a.code}>
+                    <Link to={a.kind === "nhap" ? "/nhap-kho" : "/xuat-kho"} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-muted">
+                      <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning"><Icon className="size-5" /></div>
+                      <div className="min-w-0 flex-1">
+                        <p className="num truncate text-sm font-medium">{a.code}</p>
+                        <p className="truncate text-xs text-muted-foreground">{a.party} · {a.date}</p>
+                      </div>
+                      <span className="num text-sm font-semibold">{fmtNum(a.qty)}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Panel>
       </div>
 
-      <Panel className="mt-4" title={<>Hàng hóa cần chú ý <span className="num ml-1 font-normal text-muted-foreground">({attention.length})</span></>} action={<Link to="/ton-kho" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">Xem tồn kho <ChevronRight className="size-4" /></Link>}>
+      <Panel className="mt-6" title={<>Hàng hóa cần chú ý <span className="num ml-1 font-normal text-muted-foreground">({attention.length})</span></>} action={<Link to="/ton-kho" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">Xem tồn kho <ChevronRight className="size-4" /></Link>}>
         <DataTable minWidth={820}>
           <thead><tr><Th>Mã hàng</Th><Th>Tên hàng</Th><Th>Kho</Th><Th align="right">Tồn hiện tại</Th><Th align="right">Tồn tối thiểu</Th><Th>Trạng thái</Th></tr></thead>
           <tbody>
@@ -122,18 +131,5 @@ function Dashboard() {
         </DataTable>
       </Panel>
     </>
-  );
-}
-
-function Kpi({ label, value, hint, to, alert }: { label: string; value: string; hint: string; to: "/hang-hoa" | "/bao-cao" | "/ton-kho" | "/nhap-kho"; alert?: boolean }) {
-  return (
-    <Link to={to} className="group rounded-lg border border-border bg-card p-4 shadow-card transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        {alert && <span className="size-2 rounded-full bg-warning" aria-label="Cần xử lý" />}
-      </div>
-      <p className="num mt-2 font-display text-2xl font-semibold text-foreground">{value}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-    </Link>
   );
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Check, Minus } from "lucide-react";
+import { NameCell } from "@/components/app/Avatar";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -57,7 +58,7 @@ function UsersPage() {
           <tbody>
             {t.pageRows.length === 0 ? <EmptyRow colSpan={7} onReset={() => { t.setQuery(""); setRole("all"); }} /> : t.pageRows.map((u) => (
               <tr key={u.email} className="hover:bg-muted/40">
-                <td className="font-medium">{u.name}</td><td className="text-muted-foreground">{u.email}</td><td>{u.role}</td><td>{u.warehouses}</td>
+                <td><NameCell name={u.name} sub={u.email} /></td><td className="text-muted-foreground">{u.email}</td><td><StatusBadge status={u.role} tone="brand" /></td><td>{u.warehouses}</td>
                 <td className="num text-muted-foreground">{u.lastLogin}</td><td><StatusBadge status={u.active ? "Hoạt động" : "Đã khóa"} /></td>
                 <td className="text-right"><Switch checked={u.active} disabled={u.role === "Trưởng kho" && u.name === "Nguyễn Thị Lan Anh"} aria-label={`Kích hoạt ${u.name}`}
                   onCheckedChange={(v) => { setData((d) => d.map((x) => (x.email === u.email ? { ...x, active: v } : x))); toast.success(v ? "Đã mở khóa tài khoản" : "Đã khóa tài khoản", { description: u.name }); }} /></td>
@@ -68,9 +69,9 @@ function UsersPage() {
         <TablePagination {...t} />
       </Panel>
 
-      <Panel className="mt-4" title="Ma trận quyền theo vai trò">
+      <Panel className="mt-6" title="Ma trận quyền theo vai trò">
         <DataTable minWidth={760}>
-          <thead><tr><Th>Vai trò</Th>{perms.map((p) => <th key={p} className="h-10 px-3 text-center text-xs font-semibold text-muted-foreground">{p}</th>)}</tr></thead>
+          <thead><tr><Th>Vai trò</Th>{perms.map((p) => <th key={p} className="h-11 px-3 text-center text-xs font-medium text-muted-foreground">{p}</th>)}</tr></thead>
           <tbody>{roles.map((r) => (
             <tr key={r}><td className="font-medium">{r}</td>{(matrix[r] ?? []).map((ok, i) => (
               <td key={i} className="text-center">{ok ? <Check className="mx-auto size-4 text-success" aria-label="Có quyền" /> : <Minus className="mx-auto size-4 text-muted-foreground/50" aria-label="Không có quyền" />}</td>

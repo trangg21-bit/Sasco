@@ -87,13 +87,13 @@
 }
 
 :root {
-  --radius: 0.5rem;
+  --radius: 0.75rem; /* 12px: buttons, inputs. Cards use rounded-2xl = 16px */
   --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
   --font-display: "Montserrat", "Be Vietnam Pro", sans-serif;
   /* SASCO brand: logo blue #0D4C92, logo teal #00ACC8 */
-  --brand: oklch(0.421 0.13 255.3);
+  --brand: oklch(0.42 0.115 258); /* #1E4A8C */
   --brand-teal: oklch(0.685 0.121 214.8);
-  --background: oklch(0.982 0.003 250);
+  --background: oklch(0.977 0.006 265); /* #F5F7FB */
   --foreground: oklch(0.27 0.015 255);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.27 0.015 255);
@@ -101,11 +101,11 @@
   --popover-foreground: oklch(0.27 0.015 255);
   --primary: var(--brand);
   --primary-foreground: oklch(0.99 0 0);
-  --primary-soft: oklch(0.955 0.02 255);
+  --primary-soft: oklch(0.963 0.013 255); /* #EEF3FA */
   --secondary: oklch(0.965 0.006 250);
   --secondary-foreground: oklch(0.32 0.03 255);
-  --muted: oklch(0.965 0.005 250);
-  --muted-foreground: oklch(0.52 0.015 255);
+  --muted: oklch(0.968 0.006 260);
+  --muted-foreground: oklch(0.554 0.041 257); /* #64748B */
   --accent: oklch(0.955 0.02 240);
   --accent-foreground: oklch(0.36 0.11 255);
   --destructive: oklch(0.55 0.19 27);
@@ -113,27 +113,27 @@
   --danger-soft: oklch(0.96 0.025 25);
   --success: oklch(0.52 0.12 155);
   --success-soft: oklch(0.96 0.03 155);
-  --warning: oklch(0.55 0.12 70);
-  --warning-soft: oklch(0.965 0.045 85);
-  --info: oklch(0.5 0.1 230);
-  --info-soft: oklch(0.96 0.025 225);
+  --warning: oklch(0.6 0.15 65);
+  --warning-soft: oklch(0.962 0.05 85);
+  --info: var(--brand);
+  --info-soft: var(--primary-soft);
   --border: oklch(0.915 0.006 250);
   --input: oklch(0.89 0.008 250);
   --ring: oklch(0.6 0.12 245);
   --chart-1: var(--brand);
-  --chart-2: var(--brand-teal);
-  --chart-3: oklch(0.6 0.02 255);
-  --chart-4: oklch(0.7 0.12 85);
-  --chart-5: oklch(0.55 0.19 27);
+  --chart-2: oklch(0.7 0.08 255);
+  --chart-3: oklch(0.55 0.1 257);
+  --chart-4: oklch(0.8 0.05 255);
+  --chart-5: oklch(0.32 0.08 258);
   --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.36 0.02 255);
   --sidebar-primary: var(--brand);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.955 0.02 255);
-  --sidebar-accent-foreground: var(--brand);
-  --sidebar-border: oklch(0.925 0.006 250);
+  --sidebar-accent: var(--brand);
+  --sidebar-accent-foreground: oklch(0.99 0 0);
+  --sidebar-border: oklch(0.94 0.005 260);
   --sidebar-ring: oklch(0.6 0.12 245);
-  --shadow-card: 0 1px 2px 0 oklch(0.3 0.02 255 / 0.05);
+  --shadow-card: 0 1px 3px 0 rgb(16 24 40 / 0.06);
   --shadow-pop: 0 8px 24px -8px oklch(0.3 0.04 255 / 0.18);
 }
 
@@ -150,6 +150,6 @@
 
 @layer base {
   body { font-family: var(--font-sans); font-size: 14px; -webkit-font-smoothing: antialiased; }
-  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
+  h1, h2, h3 { letter-spacing: -0.01em; }
 }
 @utility num { font-variant-numeric: tabular-nums; }

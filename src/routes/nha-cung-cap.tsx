@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
+import { NameCell } from "@/components/app/Avatar";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
@@ -50,7 +51,7 @@ function SuppliersPage() {
           <tbody>
             {t.pageRows.length === 0 ? <EmptyRow colSpan={9} onReset={() => { t.setQuery(""); setCat("all"); setStatus("all"); }} /> : t.pageRows.map((s) => (
               <tr key={s.code} tabIndex={0} onClick={() => setSel(s)} onKeyDown={(e) => e.key === "Enter" && setSel(s)} className="cursor-pointer hover:bg-muted/50 focus-visible:bg-primary-soft focus-visible:outline-none">
-                <td className="num font-medium text-primary">{s.code}</td><td className="font-medium">{s.name}</td><td className="num text-muted-foreground">{s.taxCode}</td>
+                <td className="num font-medium text-primary">{s.code}</td><td><NameCell name={s.name} /></td><td className="num text-muted-foreground">{s.taxCode}</td>
                 <td>{s.contact}</td><td className="num">{s.phone}</td><td className="text-muted-foreground">{s.categories}</td>
                 <td className="num text-right">{s.openOrders}</td><td className="num text-muted-foreground">{s.lastReceipt}</td><td><StatusBadge status={s.status} /></td>
               </tr>
@@ -65,7 +66,7 @@ function SuppliersPage() {
           <div>
             <p className="mb-2 text-sm font-semibold">Phiếu nhập gần đây</p>
             {receipts.filter((r) => r.supplier === sel.name).length === 0 ? <p className="text-sm text-muted-foreground">Chưa có phiếu nhập trong tháng.</p> : (
-              <ul className="divide-y divide-border rounded-md border border-border text-sm">
+              <ul className="divide-y divide-border rounded-xl border border-border text-sm">
                 {receipts.filter((r) => r.supplier === sel.name).map((r) => (
                   <li key={r.code} className="flex items-center gap-3 px-3 py-2"><span className="num font-medium">{r.code}</span><span className="text-muted-foreground">{whName(r.warehouse)}</span><span className="num ml-auto">{fmtVnd(r.totalValue)}</span><StatusBadge status={r.status} /></li>
                 ))}

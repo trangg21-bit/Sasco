@@ -49,7 +49,7 @@ export function SortableHead<T>({ label, k, sort, onSort, align = "left", classN
   const active = sort?.key === k;
   const Icon = !active ? ArrowUpDown : sort!.dir === "asc" ? ArrowUp : ArrowDown;
   return (
-    <th className={cn("h-10 px-3 text-xs font-semibold text-muted-foreground", align === "right" && "text-right", className)} aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}>
+    <th className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" && "text-right", className)} aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}>
       <button type="button" onClick={() => onSort(k)} className={cn("inline-flex items-center gap-1 rounded px-1 -mx-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active && "text-foreground", align === "right" && "flex-row-reverse")}>
         {label}
         <Icon className={cn("size-3.5", !active && "opacity-40")} />
@@ -59,13 +59,13 @@ export function SortableHead<T>({ label, k, sort, onSort, align = "left", classN
 }
 
 export function Th({ children, align = "left", className }: { children?: ReactNode; align?: "left" | "right"; className?: string }) {
-  return <th className={cn("h-10 px-3 text-xs font-semibold text-muted-foreground", align === "right" ? "text-right" : "text-left", className)}>{children}</th>;
+  return <th className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" ? "text-right" : "text-left", className)}>{children}</th>;
 }
 
 export function DataTable({ children, minWidth = 960 }: { children: ReactNode; minWidth?: number }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm [&_tbody_tr]:border-t [&_tbody_tr]:border-border [&_td]:px-3 [&_td]:py-2.5 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_thead]:bg-muted/60" style={{ minWidth }}>
+    <div className="w-full overflow-x-auto">
+      <table className="w-full text-left text-sm [&_tbody_tr]:h-14 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/60 [&_td]:px-4 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-4 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold" style={{ minWidth }}>
         {children}
       </table>
     </div>
@@ -76,8 +76,8 @@ export function EmptyRow({ colSpan, onReset }: { colSpan: number; onReset?: () =
   return (
     <tr>
       <td colSpan={colSpan} className="py-14 text-center">
-        <Inbox className="mx-auto size-8 text-muted-foreground/60" />
-        <p className="mt-2 font-medium">Không tìm thấy dữ liệu phù hợp</p>
+        <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted"><Inbox className="size-6 text-muted-foreground" /></div>
+        <p className="mt-3 font-medium">Không tìm thấy dữ liệu phù hợp</p>
         <p className="text-sm text-muted-foreground">Thử thay đổi từ khóa hoặc bộ lọc.</p>
         {onReset && <Button variant="outline" size="sm" className="mt-3" onClick={onReset}>Xóa bộ lọc</Button>}
       </td>
@@ -91,7 +91,7 @@ export function TablePagination({ page, pageCount, total, pageSize, setPage, set
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-5 py-3 text-sm text-muted-foreground">
       <span>Hiển thị <span className="num font-medium text-foreground">{from}–{to}</span> trên <span className="num font-medium text-foreground">{total}</span> dòng</span>
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
@@ -116,8 +116,8 @@ export function TablePagination({ page, pageCount, total, pageSize, setPage, set
 export function SearchInput({ value, onChange, placeholder, className }: { value: string; onChange: (v: string) => void; placeholder: string; className?: string }) {
   return (
     <div className={cn("relative w-72", className)}>
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-9 bg-card pl-8 pr-8" />
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-10 rounded-full border-0 bg-muted pl-9 pr-8 focus-visible:bg-card" />
       {value && (
         <button type="button" onClick={() => onChange("")} aria-label="Xóa tìm kiếm" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground">
           <X className="size-3.5" />
@@ -132,7 +132,7 @@ export function FilterSelect({ value, onChange, options, allLabel, className }: 
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className={cn("h-9 w-48 bg-card", value !== "all" && "border-primary/40 text-primary", className)}><SelectValue /></SelectTrigger>
+      <SelectTrigger className={cn("h-10 w-48 bg-card", value !== "all" && "border-primary/40 text-primary", className)}><SelectValue /></SelectTrigger>
       <SelectContent>
         <SelectItem value="all">{allLabel}</SelectItem>
         {options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}

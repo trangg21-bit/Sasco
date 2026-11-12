@@ -37,7 +37,7 @@ export function AppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-4 border-b border-border bg-card px-6">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 bg-background/90 px-6 backdrop-blur">
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
         <Link to="/" className="text-muted-foreground hover:text-foreground">Kho hàng</Link>
         <ChevronRight className="size-3.5 text-muted-foreground/60" />
@@ -46,7 +46,7 @@ export function AppHeader() {
 
       <div className="ml-auto flex items-center gap-2">
         <Select value={warehouse} onValueChange={(v) => { setWarehouse(v); toast.success(`Đang làm việc tại: ${v === "all" ? "Tất cả kho" : warehouses.find((w) => w.code === v)?.name}`); }}>
-          <SelectTrigger className="h-9 w-56 gap-2 bg-card" aria-label="Kho đang làm việc">
+          <SelectTrigger className="h-10 w-56 gap-2 rounded-full border-0 bg-card shadow-card" aria-label="Kho đang làm việc">
             <WhIcon className="size-4 text-primary" />
             <SelectValue />
           </SelectTrigger>
@@ -59,15 +59,15 @@ export function AppHeader() {
         <Popover open={open && q.length > 0} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <div className="relative w-72">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={q}
                 onChange={(e) => { setQ(e.target.value); setOpen(true); }}
                 onKeyDown={(e) => { if (e.key === "Enter" && results[0]) goTo(results[0].sku); }}
                 placeholder="Tìm mã hàng, tên, barcode…"
-                className="h-9 w-full rounded-md border border-input bg-muted/50 pl-8 pr-12 text-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-card focus:ring-2 focus:ring-ring/30"
+                className="h-10 w-full rounded-full border-0 bg-card pl-9 pr-14 shadow-card text-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-card focus:ring-2 focus:ring-ring/30"
               />
-              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border bg-card px-1.5 text-[10px] text-muted-foreground">Enter</kbd>
+              <kbd className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-border bg-card px-1.5 text-[10px] text-muted-foreground">Enter</kbd>
             </div>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1" onOpenAutoFocus={(e) => e.preventDefault()}>
@@ -84,9 +84,9 @@ export function AppHeader() {
 
         <Popover>
           <PopoverTrigger asChild>
-            <button className="relative grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Thông báo, ${unread} chưa đọc`}>
+            <button className="relative grid size-10 place-items-center rounded-full bg-card text-muted-foreground shadow-card hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Thông báo, ${unread} chưa đọc`}>
               <Bell className="size-[18px]" />
-              {unread > 0 && <span className="num absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground">{unread}</span>}
+              {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-destructive-foreground">{unread}</span>}
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-96 p-0">
@@ -108,9 +108,9 @@ export function AppHeader() {
         </Popover>
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-2 rounded-md py-1 pl-1 pr-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <div className="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{currentUser.initials}</div>
-            <span className="text-sm font-medium">{currentUser.name}</span>
+          <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <div className="grid size-9 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{currentUser.initials}</div>
+            <span className="text-left leading-tight"><span className="block text-sm font-medium">{currentUser.name}</span><span className="block text-xs text-muted-foreground">{currentUser.role}</span></span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel className="font-normal"><p className="font-medium">{currentUser.name}</p><p className="text-xs text-muted-foreground">{currentUser.role}</p></DropdownMenuLabel>

@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-xl font-semibold text-foreground">{title}</h1>
+        <h1 className="text-[28px] font-semibold leading-tight text-foreground">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -14,10 +14,10 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function Panel({ title, action, children, className = "" }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-lg border border-border bg-card shadow-card ${className}`}>
+    <section className={`min-w-0 overflow-hidden rounded-2xl bg-card shadow-card ${className}`}>
       {title && (
-        <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold">{title}</h2>
+        <header className="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
+          <h2 className="text-base font-semibold">{title}</h2>
           {action}
         </header>
       )}
@@ -27,5 +27,5 @@ export function Panel({ title, action, children, className = "" }: { title?: Rea
 }
 
 export function Toolbar({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">{children}</div>;
+  return <div className="flex flex-wrap items-center gap-2 px-5 py-4">{children}</div>;
 }

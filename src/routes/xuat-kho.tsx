@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, FileSpreadsheet } from "lucide-react";
+import { Plus, FileSpreadsheet, FileText, Clock, CheckCircle2, Package } from "lucide-react";
+import { KpiCard, KpiRow } from "@/components/app/KpiCard";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
@@ -47,6 +48,12 @@ function IssuesPage() {
           <Button variant="outline" onClick={() => toast.success("Đã xuất file Excel", { description: `${t.total} phiếu xuất` })}><FileSpreadsheet className="size-4" />Xuất Excel</Button>
           <Button onClick={() => setOpen(true)}><Plus className="size-4" />Tạo phiếu xuất</Button>
         </>} />
+      <KpiRow>
+        <KpiCard icon={FileText} label="Tổng phiếu xuất" value={fmtNum(base.length)} />
+        <KpiCard icon={Clock} label="Chờ duyệt" value={fmtNum(base.filter((r) => r.status === "Chờ duyệt").length)} hint="cần xử lý" tone="warning" />
+        <KpiCard icon={CheckCircle2} label="Hoàn tất" value={fmtNum(base.filter((r) => r.status === "Hoàn tất").length)} tone="success" />
+        <KpiCard icon={Package} label="Tổng số lượng xuất" value={fmtNum(base.reduce((s, r) => s + r.totalQty, 0))} />
+      </KpiRow>
       <Panel>
         <StatusTabs value={status} onChange={setStatus} options={statuses} counts={countBy(base, (r) => r.status)} />
         <Toolbar>

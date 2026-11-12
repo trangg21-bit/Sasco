@@ -129,6 +129,14 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const [collapsed, setCollapsed] = useState(false);
+  // Màn hình dưới 1280px: tự thu gọn menu trái.
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1279px)");
+    const sync = () => setCollapsed(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -139,7 +147,7 @@ function RootComponent() {
             <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
             <div className="flex min-w-0 flex-1 flex-col">
               <AppHeader />
-              <main className="flex-1 px-6 py-6">
+              <main className="flex-1 px-6 pb-8 pt-2">
                 <div className="mx-auto max-w-[1440px]">
                   <Outlet />
                 </div>

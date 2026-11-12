@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, FileSpreadsheet } from "lucide-react";
+import { Plus, FileSpreadsheet, FileText, Clock, CheckCircle2, Wallet } from "lucide-react";
+import { KpiCard, KpiRow } from "@/components/app/KpiCard";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
@@ -11,7 +12,7 @@ import { DetailSheet } from "@/components/app/DetailSheet";
 import { VoucherDialog } from "@/components/app/VoucherDialog";
 import { useWorkspace } from "@/components/app/workspace";
 import { currentUser, productBySku, receipts as seed, suppliers, warehouses, whName, type Receipt } from "@/data/mock";
-import { fmtNum, fmtVnd } from "@/lib/format";
+import { fmtNum, fmtVnd, fmtVndShort } from "@/lib/format";
 
 export const Route = createFileRoute("/nhap-kho")({
   head: () => ({
@@ -47,6 +48,12 @@ function ReceiptsPage() {
           <Button variant="outline" onClick={() => toast.success("Đã xuất file Excel", { description: `${t.total} phiếu nhập` })}><FileSpreadsheet className="size-4" />Xuất Excel</Button>
           <Button onClick={() => setOpen(true)}><Plus className="size-4" />Tạo phiếu nhập</Button>
         </>} />
+      <KpiRow>
+        <KpiCard icon={FileText} label="Tổng phiếu nhập" value={fmtNum(base.length)} />
+        <KpiCard icon={Clock} label="Chờ duyệt" value={fmtNum(base.filter((r) => r.status === "Chờ duyệt").length)} hint="cần xử lý" tone="warning" />
+        <KpiCard icon={CheckCircle2} label="Hoàn tất" value={fmtNum(base.filter((r) => r.status === "Hoàn tất").length)} tone="success" />
+        <KpiCard icon={Wallet} label="Giá trị nhập" value={fmtVndShort(base.reduce((s, r) => s + r.totalValue, 0))} />
+      </KpiRow>
       <Panel>
         <StatusTabs value={status} onChange={setStatus} options={statuses} counts={countBy(base, (r) => r.status)} />
         <Toolbar>

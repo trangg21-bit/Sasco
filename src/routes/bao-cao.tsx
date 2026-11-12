@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { FileSpreadsheet, FileText } from "lucide-react";
+import { FileSpreadsheet, FileText, Wallet, Warehouse, ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
+import { KpiCard, KpiRow, Progress } from "@/components/app/KpiCard";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel } from "@/components/app/PageHeader";
 import { DataTable, FilterSelect, Th } from "@/components/app/table-kit";
 import { categories, issues, receipts, stock, warehouses } from "@/data/mock";
-import { fmtNum, fmtVnd } from "@/lib/format";
+import { fmtNum, fmtVnd, fmtVndShort } from "@/lib/format";
 
 export const Route = createFileRoute("/bao-cao")({
   head: () => ({
@@ -45,7 +46,13 @@ function ReportsPage() {
           <FilterSelect value={period} onChange={setPeriod} options={[{ value: "10", label: "Tháng 10/2026" }]} allLabel="Tháng 11/2026" className="w-44" />
           <Button onClick={() => toast.success("Đã xuất file Excel", { description: "BaoCaoTonKho_T11-2026.xlsx" })}><FileSpreadsheet className="size-4" />Xuất Excel</Button>
         </>} />
-      <div className="grid gap-4 xl:grid-cols-3">
+      <KpiRow>
+        <KpiCard icon={Wallet} label="Tổng giá trị tồn" value={fmtVndShort(total)} change={4.2} hint="so với tháng trước" />
+        <KpiCard icon={Warehouse} label="Số mã đang tồn" value={fmtNum(byWh.reduce((a, b) => a + b.skus, 0))} hint={`tại ${warehouses.length} kho`} tone="success" />
+        <KpiCard icon={ArrowDownToLine} label="Nhập hoàn tất" value={fmtNum(byWh.reduce((a, b) => a + b.inQty, 0))} change={8.5} hint="so với tháng trước" />
+        <KpiCard icon={ArrowUpFromLine} label="Xuất hoàn tất" value={fmtNum(byWh.reduce((a, b) => a + b.outQty, 0))} change={-3.1} hint="so với tháng trước" tone="warning" />
+      </KpiRow>
+      <div className="grid gap-6 xl:grid-cols-3">
         <Panel className="xl:col-span-2" title="Giá trị tồn và nhập – xuất theo kho">
           <DataTable minWidth={720}>
             <thead><tr><Th>Kho</Th><Th align="right">Số mã tồn</Th><Th align="right">Cần bổ sung</Th><Th align="right">Nhập hoàn tất</Th><Th align="right">Xuất hoàn tất</Th><Th align="right">Giá trị tồn</Th><Th align="right">Tỷ trọng</Th></tr></thead>
@@ -59,26 +66,26 @@ function ReportsPage() {
                   <td className="num text-right text-muted-foreground">{((r.value / total) * 100).toFixed(1).replace(".", ",")}%</td>
                 </tr>
               ))}
-              <tr className="bg-muted/40 font-semibold"><td>Tổng cộng</td><td className="num text-right">{byWh.reduce((a, b) => a + b.skus, 0)}</td><td className="num text-right">{byWh.reduce((a, b) => a + b.low, 0)}</td><td className="num text-right">{fmtNum(byWh.reduce((a, b) => a + b.inQty, 0))}</td><td className="num text-right">{fmtNum(byWh.reduce((a, b) => a + b.outQty, 0))}</td><td className="num text-right">{fmtVnd(total)}</td><td className="num text-right">100%</td></tr>
+              <tr className="total"><td>Tổng cộng</td><td className="num text-right">{byWh.reduce((a, b) => a + b.skus, 0)}</td><td className="num text-right">{byWh.reduce((a, b) => a + b.low, 0)}</td><td className="num text-right">{fmtNum(byWh.reduce((a, b) => a + b.inQty, 0))}</td><td className="num text-right">{fmtNum(byWh.reduce((a, b) => a + b.outQty, 0))}</td><td className="num text-right">{fmtVnd(total)}</td><td className="num text-right">100%</td></tr>
             </tbody>
           </DataTable>
         </Panel>
         <Panel title="Giá trị tồn theo nhóm hàng">
-          <ul className="space-y-3 p-4">
+          <ul className="space-y-4 px-5 pb-5 pt-1">
             {byCat.map((r) => (
               <li key={r.c}>
                 <div className="flex justify-between text-sm"><span>{r.c}</span><span className="num font-medium">{fmtVnd(r.value)}</span></div>
-                <div className="mt-1.5 h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${(r.value / total) * 100}%` }} /></div>
+                <Progress className="mt-2" value={(r.value / total) * 100} />
               </li>
             ))}
           </ul>
         </Panel>
       </div>
-      <Panel className="mt-4" title="Mẫu báo cáo">
+      <Panel className="mt-6" title="Mẫu báo cáo">
         <ul className="grid grid-cols-2 divide-border xl:grid-cols-4">
           {reportList.map((r) => (
             <li key={r.name} className="flex items-start gap-3 border-border p-4 [&:not(:last-child)]:border-r">
-              <FileText className="mt-0.5 size-5 text-primary" />
+              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><FileText className="size-5" /></div>
               <div className="flex-1"><p className="text-sm font-medium">{r.name}</p><p className="text-xs text-muted-foreground">{r.desc}</p>
                 <button className="mt-2 text-xs font-medium text-primary hover:underline" onClick={() => toast.success(`Đang tạo ${r.name.toLowerCase()}`, { description: "File sẽ có trong mục Tải xuống sau ít phút" })}>Tạo báo cáo</button></div>
             </li>
