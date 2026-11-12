@@ -12,11 +12,13 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
   return (
     <aside className={cn("sticky top-0 flex h-screen shrink-0 flex-col bg-sidebar shadow-card transition-[width] duration-200", collapsed ? "w-16" : "w-64")}>
       <div className={cn("flex h-16 items-center", collapsed ? "justify-center px-2" : "px-5")}>
-        {collapsed ? (
-          <div className="h-8 w-8 overflow-hidden"><img src={logo} alt="SASCO" className="h-8 max-w-none" /></div>
-        ) : (
-          <img src={logo} alt="SASCO" className="h-8 w-auto" />
-        )}
+        <Link to="/" aria-label="Về trang Tổng quan" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+          {collapsed ? (
+            <div className="h-8 w-8 overflow-hidden"><img src={logo} alt="SASCO" className="h-8 max-w-none" /></div>
+          ) : (
+            <img src={logo} alt="SASCO" className="h-8 w-auto" />
+          )}
+        </Link>
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Điều hướng chính">
         <ul className="space-y-0.5">

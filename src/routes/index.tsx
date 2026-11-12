@@ -2,12 +2,12 @@ import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, ChevronRight, Boxes, Wallet, AlertTriangle, Clock } from "lucide-react";
 import { KpiCard, KpiRow } from "@/components/app/KpiCard";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageHeader, Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { DataTable, FilterSelect, SearchButton, ResetFilters, Th, useAppliedFilters } from "@/components/app/table-kit";
 import { useWorkspace } from "@/components/app/workspace";
-import { dataUpdatedAt, issues, movement, products, receipts, stock, transfers, warehouses, whName } from "@/data/mock";
+import { categories, dataUpdatedAt, issues, movement, products, receipts, stock, transfers, warehouses, whName } from "@/data/mock";
 import { fmtNum, fmtVndShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +53,9 @@ function Dashboard() {
   ];
   const chart = movement.slice(-Number(f.applied.range));
   const sumIn = chart.reduce((s, d) => s + d.nhap, 0), sumOut = chart.reduce((s, d) => s + d.xuat, 0);
+  const pie = categories.map((c) => ({ name: c, value: rows.filter((r) => r.category === c).reduce((s, r) => s + r.value, 0) })).filter((d) => d.value > 0);
+  const pieTotal = pie.reduce((s, d) => s + d.value, 0);
+  const pieColors = ["var(--chart-1)", "var(--chart-3)", "var(--chart-2)", "var(--chart-4)", "var(--chart-5)"];
 
   return (
     <>
@@ -116,8 +119,27 @@ function Dashboard() {
         </Panel>
       </div>
 
-      <Panel className="mt-6" title={<>Hàng hóa cần chú ý <span className="num ml-1 font-normal text-muted-foreground">({attention.length})</span></>} action={<Link to="/ton-kho" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">Xem tồn kho <ChevronRight className="size-4" /></Link>}>
-        <DataTable minWidth={820}>
+      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+        <Panel title="Cơ cấu giá trị tồn theo nhóm hàng" action={<p className="num text-xs text-muted-foreground">Tổng <b className="text-foreground">{fmtVndShort(pieTotal)}</b></p>}>
+          {pie.length === 0 ? (
+            <div className="px-5 py-12 text-center text-sm text-muted-foreground">Không có dữ liệu tồn kho tại kho này.</div>
+          ) : (
+            <div className="h-[22rem] px-2 py-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Tooltip contentStyle={{ borderRadius: 12, border: "none", boxShadow: "var(--shadow-pop)", fontSize: 13 }} formatter={(v: number, n) => [fmtVndShort(v), n]} />
+                  <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 12 }} formatter={(v: string) => <span className="text-muted-foreground">{v}</span>} />
+                  <Pie data={pie} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="80%" paddingAngle={2} strokeWidth={0}>
+                    {pie.map((d, i) => <Cell key={d.name} fill={pieColors[i % pieColors.length]} />)}
+                  </Pie>
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Panel>
+
+        <Panel className="xl:col-span-2" title={<>Hàng hóa cần chú ý <span className="num ml-1 font-normal text-muted-foreground">({attention.length})</span></>} action={<Link to="/ton-kho" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">Xem tồn kho <ChevronRight className="size-4" /></Link>}>
+          <DataTable minWidth={820}>
           <thead><tr><Th>Mã hàng</Th><Th>Tên hàng</Th><Th>Kho</Th><Th align="right">Tồn hiện tại</Th><Th align="right">Tồn tối thiểu</Th><Th>Trạng thái</Th></tr></thead>
           <tbody>
             {attention.length === 0 ? (
@@ -134,7 +156,8 @@ function Dashboard() {
             ))}
           </tbody>
         </DataTable>
-      </Panel>
+        </Panel>
+      </div>
     </>
   );
 }
