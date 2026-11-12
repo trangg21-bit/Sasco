@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Inbox, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Inbox, RotateCcw, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -145,8 +145,8 @@ export const toOptions = (xs: readonly string[]) => xs.map((x) => ({ value: x, l
 
 export function ResetFilters({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-primary transition-colors hover:bg-primary-soft disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-60">
-      <X className="size-4" />Xóa lọc
+    <button type="button" onClick={onClick} disabled={disabled} aria-label="Xóa lọc" title="Xóa lọc" className="inline-flex size-10 items-center justify-center rounded-xl text-sm font-medium text-primary transition-colors hover:bg-primary-soft disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-60">
+      <RotateCcw className="size-4" />
     </button>
   );
 }
