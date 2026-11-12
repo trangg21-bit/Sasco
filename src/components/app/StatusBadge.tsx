@@ -1,0 +1,29 @@
+import { cn } from "@/lib/utils";
+
+type Tone = "success" | "warning" | "danger" | "info" | "neutral" | "brand";
+const toneClass: Record<Tone, string> = {
+  success: "bg-success-soft text-success ring-success/20",
+  warning: "bg-warning-soft text-warning ring-warning/25",
+  danger: "bg-danger-soft text-destructive ring-destructive/20",
+  info: "bg-info-soft text-info ring-info/20",
+  brand: "bg-primary-soft text-primary ring-primary/15",
+  neutral: "bg-muted text-muted-foreground ring-border",
+};
+
+const statusTone: Record<string, Tone> = {
+  "Đủ hàng": "success", "Sắp hết": "warning", "Hết hàng": "danger",
+  "Nháp": "neutral", "Chờ duyệt": "warning", "Đã duyệt": "info", "Đang vận chuyển": "brand",
+  "Đang kiểm": "brand", "Hoàn tất": "success", "Đã hủy": "neutral",
+  "Đang kinh doanh": "success", "Tạm ngưng": "warning", "Ngừng kinh doanh": "neutral",
+  "Đang hợp tác": "success", "Tạm dừng": "neutral", "Hoạt động": "success", "Đã khóa": "neutral",
+};
+
+export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  const tone = statusTone[status] ?? "neutral";
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", toneClass[tone], className)}>
+      <span className="size-1.5 rounded-full bg-current opacity-80" aria-hidden />
+      {status}
+    </span>
+  );
+}

@@ -10,33 +10,154 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BaoCaoRouteImport } from './routes/bao-cao'
+import { Route as DieuChuyenRouteImport } from './routes/dieu-chuyen'
+import { Route as HangHoaRouteImport } from './routes/hang-hoa'
+import { Route as KiemKeRouteImport } from './routes/kiem-ke'
+import { Route as NguoiDungRouteImport } from './routes/nguoi-dung'
+import { Route as NhaCungCapRouteImport } from './routes/nha-cung-cap'
+import { Route as NhapKhoRouteImport } from './routes/nhap-kho'
+import { Route as TonKhoRouteImport } from './routes/ton-kho'
+import { Route as XuatKhoRouteImport } from './routes/xuat-kho'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BaoCaoRoute = BaoCaoRouteImport.update({
+  id: '/bao-cao',
+  path: '/bao-cao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DieuChuyenRoute = DieuChuyenRouteImport.update({
+  id: '/dieu-chuyen',
+  path: '/dieu-chuyen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HangHoaRoute = HangHoaRouteImport.update({
+  id: '/hang-hoa',
+  path: '/hang-hoa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KiemKeRoute = KiemKeRouteImport.update({
+  id: '/kiem-ke',
+  path: '/kiem-ke',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NguoiDungRoute = NguoiDungRouteImport.update({
+  id: '/nguoi-dung',
+  path: '/nguoi-dung',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NhaCungCapRoute = NhaCungCapRouteImport.update({
+  id: '/nha-cung-cap',
+  path: '/nha-cung-cap',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NhapKhoRoute = NhapKhoRouteImport.update({
+  id: '/nhap-kho',
+  path: '/nhap-kho',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TonKhoRoute = TonKhoRouteImport.update({
+  id: '/ton-kho',
+  path: '/ton-kho',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const XuatKhoRoute = XuatKhoRouteImport.update({
+  id: '/xuat-kho',
+  path: '/xuat-kho',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/bao-cao': typeof BaoCaoRoute
+  '/dieu-chuyen': typeof DieuChuyenRoute
+  '/hang-hoa': typeof HangHoaRoute
+  '/kiem-ke': typeof KiemKeRoute
+  '/nguoi-dung': typeof NguoiDungRoute
+  '/nha-cung-cap': typeof NhaCungCapRoute
+  '/nhap-kho': typeof NhapKhoRoute
+  '/ton-kho': typeof TonKhoRoute
+  '/xuat-kho': typeof XuatKhoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/bao-cao': typeof BaoCaoRoute
+  '/dieu-chuyen': typeof DieuChuyenRoute
+  '/hang-hoa': typeof HangHoaRoute
+  '/kiem-ke': typeof KiemKeRoute
+  '/nguoi-dung': typeof NguoiDungRoute
+  '/nha-cung-cap': typeof NhaCungCapRoute
+  '/nhap-kho': typeof NhapKhoRoute
+  '/ton-kho': typeof TonKhoRoute
+  '/xuat-kho': typeof XuatKhoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/bao-cao': typeof BaoCaoRoute
+  '/dieu-chuyen': typeof DieuChuyenRoute
+  '/hang-hoa': typeof HangHoaRoute
+  '/kiem-ke': typeof KiemKeRoute
+  '/nguoi-dung': typeof NguoiDungRoute
+  '/nha-cung-cap': typeof NhaCungCapRoute
+  '/nhap-kho': typeof NhapKhoRoute
+  '/ton-kho': typeof TonKhoRoute
+  '/xuat-kho': typeof XuatKhoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/bao-cao'
+    | '/dieu-chuyen'
+    | '/hang-hoa'
+    | '/kiem-ke'
+    | '/nguoi-dung'
+    | '/nha-cung-cap'
+    | '/nhap-kho'
+    | '/ton-kho'
+    | '/xuat-kho'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/bao-cao'
+    | '/dieu-chuyen'
+    | '/hang-hoa'
+    | '/kiem-ke'
+    | '/nguoi-dung'
+    | '/nha-cung-cap'
+    | '/nhap-kho'
+    | '/ton-kho'
+    | '/xuat-kho'
+  id:
+    | '__root__'
+    | '/'
+    | '/bao-cao'
+    | '/dieu-chuyen'
+    | '/hang-hoa'
+    | '/kiem-ke'
+    | '/nguoi-dung'
+    | '/nha-cung-cap'
+    | '/nhap-kho'
+    | '/ton-kho'
+    | '/xuat-kho'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BaoCaoRoute: typeof BaoCaoRoute
+  DieuChuyenRoute: typeof DieuChuyenRoute
+  HangHoaRoute: typeof HangHoaRoute
+  KiemKeRoute: typeof KiemKeRoute
+  NguoiDungRoute: typeof NguoiDungRoute
+  NhaCungCapRoute: typeof NhaCungCapRoute
+  NhapKhoRoute: typeof NhapKhoRoute
+  TonKhoRoute: typeof TonKhoRoute
+  XuatKhoRoute: typeof XuatKhoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +169,83 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bao-cao': {
+      id: '/bao-cao'
+      path: '/bao-cao'
+      fullPath: '/bao-cao'
+      preLoaderRoute: typeof BaoCaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dieu-chuyen': {
+      id: '/dieu-chuyen'
+      path: '/dieu-chuyen'
+      fullPath: '/dieu-chuyen'
+      preLoaderRoute: typeof DieuChuyenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hang-hoa': {
+      id: '/hang-hoa'
+      path: '/hang-hoa'
+      fullPath: '/hang-hoa'
+      preLoaderRoute: typeof HangHoaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kiem-ke': {
+      id: '/kiem-ke'
+      path: '/kiem-ke'
+      fullPath: '/kiem-ke'
+      preLoaderRoute: typeof KiemKeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nguoi-dung': {
+      id: '/nguoi-dung'
+      path: '/nguoi-dung'
+      fullPath: '/nguoi-dung'
+      preLoaderRoute: typeof NguoiDungRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nha-cung-cap': {
+      id: '/nha-cung-cap'
+      path: '/nha-cung-cap'
+      fullPath: '/nha-cung-cap'
+      preLoaderRoute: typeof NhaCungCapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nhap-kho': {
+      id: '/nhap-kho'
+      path: '/nhap-kho'
+      fullPath: '/nhap-kho'
+      preLoaderRoute: typeof NhapKhoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ton-kho': {
+      id: '/ton-kho'
+      path: '/ton-kho'
+      fullPath: '/ton-kho'
+      preLoaderRoute: typeof TonKhoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/xuat-kho': {
+      id: '/xuat-kho'
+      path: '/xuat-kho'
+      fullPath: '/xuat-kho'
+      preLoaderRoute: typeof XuatKhoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BaoCaoRoute: BaoCaoRoute,
+  DieuChuyenRoute: DieuChuyenRoute,
+  HangHoaRoute: HangHoaRoute,
+  KiemKeRoute: KiemKeRoute,
+  NguoiDungRoute: NguoiDungRoute,
+  NhaCungCapRoute: NhaCungCapRoute,
+  NhapKhoRoute: NhapKhoRoute,
+  TonKhoRoute: TonKhoRoute,
+  XuatKhoRoute: XuatKhoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

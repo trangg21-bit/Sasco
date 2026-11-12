@@ -1,0 +1,144 @@
+import { useMemo, useState, useEffect, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Inbox, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { dateKey } from "@/lib/format";
+
+export type SortState<T> = { key: keyof T; dir: "asc" | "desc" } | null;
+
+export function useTable<T>(rows: T[], opts: { search: (r: T) => string; pageSize?: number; initialSort?: SortState<T>; query?: string }) {
+  const [query, setQuery] = useState(opts.query ?? "");
+  const [sort, setSort] = useState<SortState<T>>(opts.initialSort ?? null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(opts.pageSize ?? 10);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    let r = q ? rows.filter((x) => opts.search(x).toLowerCase().includes(q)) : rows.slice();
+    if (sort) {
+      r = r.slice().sort((a, b) => {
+        const av = a[sort.key], bv = b[sort.key];
+        let c: number;
+        if (typeof av === "number" && typeof bv === "number") c = av - bv;
+        else {
+          const as = String(av), bs = String(bv);
+          c = /^\d{2}\/\d{2}\/\d{4}/.test(as) ? dateKey(as) - dateKey(bs) : as.localeCompare(bs, "vi");
+        }
+        return sort.dir === "asc" ? c : -c;
+      });
+    }
+    return r;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, query, sort]);
+
+  useEffect(() => setPage(1), [query, rows, pageSize]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, pageCount);
+  const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const toggleSort = (key: keyof T) =>
+    setSort((s) => (!s || s.key !== key ? { key, dir: "asc" } : s.dir === "asc" ? { key, dir: "desc" } : null));
+
+  return { query, setQuery, sort, toggleSort, page: safePage, setPage, pageSize, setPageSize, pageCount, pageRows, filtered, total: filtered.length };
+}
+
+export function SortableHead<T>({ label, k, sort, onSort, align = "left", className }: {
+  label: string; k: keyof T; sort: SortState<T>; onSort: (k: keyof T) => void; align?: "left" | "right"; className?: string;
+}) {
+  const active = sort?.key === k;
+  const Icon = !active ? ArrowUpDown : sort!.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th className={cn("h-10 px-3 text-xs font-semibold text-muted-foreground", align === "right" && "text-right", className)} aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" onClick={() => onSort(k)} className={cn("inline-flex items-center gap-1 rounded px-1 -mx-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active && "text-foreground", align === "right" && "flex-row-reverse")}>
+        {label}
+        <Icon className={cn("size-3.5", !active && "opacity-40")} />
+      </button>
+    </th>
+  );
+}
+
+export function Th({ children, align = "left", className }: { children?: ReactNode; align?: "left" | "right"; className?: string }) {
+  return <th className={cn("h-10 px-3 text-xs font-semibold text-muted-foreground", align === "right" ? "text-right" : "text-left", className)}>{children}</th>;
+}
+
+export function DataTable({ children, minWidth = 960 }: { children: ReactNode; minWidth?: number }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm [&_tbody_tr]:border-t [&_tbody_tr]:border-border [&_td]:px-3 [&_td]:py-2.5 [&_thead]:bg-muted/60" style={{ minWidth }}>
+        {children}
+      </table>
+    </div>
+  );
+}
+
+export function EmptyRow({ colSpan, onReset }: { colSpan: number; onReset?: () => void }) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="py-14 text-center">
+        <Inbox className="mx-auto size-8 text-muted-foreground/60" />
+        <p className="mt-2 font-medium">Không tìm thấy dữ liệu phù hợp</p>
+        <p className="text-sm text-muted-foreground">Thử thay đổi từ khóa hoặc bộ lọc.</p>
+        {onReset && <Button variant="outline" size="sm" className="mt-3" onClick={onReset}>Xóa bộ lọc</Button>}
+      </td>
+    </tr>
+  );
+}
+
+export function TablePagination({ page, pageCount, total, pageSize, setPage, setPageSize }: {
+  page: number; pageCount: number; total: number; pageSize: number; setPage: (p: number) => void; setPageSize: (n: number) => void;
+}) {
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-sm text-muted-foreground">
+      <span>Hiển thị <span className="num font-medium text-foreground">{from}–{to}</span> trên <span className="num font-medium text-foreground">{total}</span> dòng</span>
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
+          <span>Số dòng</span>
+          <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+            <SelectTrigger className="h-8 w-[72px]"><SelectValue /></SelectTrigger>
+            <SelectContent>{[10, 20, 50].map((n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button variant="outline" size="icon" className="size-8" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Trang trước"><ChevronLeft className="size-4" /></Button>
+          {Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
+            <Button key={p} variant={p === page ? "default" : "ghost"} size="icon" className="num size-8" onClick={() => setPage(p)}>{p}</Button>
+          ))}
+          <Button variant="outline" size="icon" className="size-8" disabled={page >= pageCount} onClick={() => setPage(page + 1)} aria-label="Trang sau"><ChevronRight className="size-4" /></Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function SearchInput({ value, onChange, placeholder, className }: { value: string; onChange: (v: string) => void; placeholder: string; className?: string }) {
+  return (
+    <div className={cn("relative w-72", className)}>
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-9 bg-card pl-8 pr-8" />
+      {value && (
+        <button type="button" onClick={() => onChange("")} aria-label="Xóa tìm kiếm" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground">
+          <X className="size-3.5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function FilterSelect({ value, onChange, options, allLabel, className }: {
+  value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; allLabel: string; className?: string;
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className={cn("h-9 w-48 bg-card", value !== "all" && "border-primary/40 text-primary", className)}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">{allLabel}</SelectItem>
+        {options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+export const toOptions = (xs: readonly string[]) => xs.map((x) => ({ value: x, label: x }));
