@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, FileSpreadsheet, Boxes, Wallet, AlertTriangle, PackageX } from "lucide-react";
 import { KpiCard, KpiRow } from "@/components/app/KpiCard";
@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, ResetFilters, SortableHead, TablePagination, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, SearchButton, ResetFilters, SortableHead, TablePagination, toOptions, useAppliedFilters, useTable } from "@/components/app/table-kit";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { VoucherDialog, type VoucherKind } from "@/components/app/VoucherDialog";
 import { useWorkspace } from "@/components/app/workspace";
@@ -33,15 +33,16 @@ type T = StockRow;
 function StockPage() {
   const { q } = Route.useSearch();
   const { warehouse, setWarehouse } = useWorkspace();
-  const [cat, setCat] = useState("all");
-  const [status, setStatus] = useState("all");
+  const f = useAppliedFilters(
+    { q: q ?? "", warehouse, cat: "all", status: "all" },
+    { neutral: { q: "", warehouse: "all" }, onApply: (a) => setWarehouse(a.warehouse) },
+  );
   const [selected, setSelected] = useState<T | null>(null);
   const [dialog, setDialog] = useState<VoucherKind | null>(null);
 
-  const rows = useMemo(() => stock.filter((r) => (warehouse === "all" || r.warehouse === warehouse) && (cat === "all" || r.category === cat) && (status === "all" || r.status === status)), [warehouse, cat, status]);
-  const t = useTable(rows, { search: (r) => `${r.sku} ${r.name}`, initialSort: { key: "sku", dir: "asc" }, query: q });
-  useEffect(() => { if (q) t.setQuery(q); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const reset = () => { t.setQuery(""); setCat("all"); setStatus("all"); setWarehouse("all"); };
+  const rows = useMemo(() => stock.filter((r) => (f.applied.warehouse === "all" || r.warehouse === f.applied.warehouse) && (f.applied.cat === "all" || r.category === f.applied.cat) && (f.applied.status === "all" || r.status === f.applied.status)), [f.applied]);
+  const t = useTable(rows, { search: (r) => `${r.sku} ${r.name}`, initialSort: { key: "sku", dir: "asc" }, query: f.applied.q });
+  const reset = f.reset;
   const totalValue = t.filtered.reduce((s, r) => s + r.value, 0);
 
   const exportExcel = () => toast.success("Đã xuất file Excel", { description: `TonKho_${new Date().toISOString().slice(0, 10)}.xlsx · ${t.total} dòng` });
@@ -72,11 +73,12 @@ function StockPage() {
       </KpiRow>
       <Panel>
         <Toolbar>
-          <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm theo mã hoặc tên hàng" />
-          <FilterSelect value={warehouse} onChange={setWarehouse} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-56" />
-          <FilterSelect value={cat} onChange={setCat} options={toOptions(categories)} allLabel="Tất cả nhóm hàng" />
-          <FilterSelect value={status} onChange={setStatus} options={toOptions(["Đủ hàng", "Sắp hết", "Hết hàng"])} allLabel="Tất cả trạng thái" className="w-40" />
-          <ResetFilters onClick={() => { reset(); }} disabled={!t.query && warehouse==="all" && cat==="all" && status==="all"} />
+          <SearchInput value={f.draft.q} onChange={(v) => f.set("q", v)} placeholder="Tìm theo mã hoặc tên hàng" onEnter={f.apply} />
+          <FilterSelect value={f.draft.warehouse} onChange={(v) => f.set("warehouse", v)} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-56" />
+          <FilterSelect value={f.draft.cat} onChange={(v) => f.set("cat", v)} options={toOptions(categories)} allLabel="Tất cả nhóm hàng" />
+          <FilterSelect value={f.draft.status} onChange={(v) => f.set("status", v)} options={toOptions(["Đủ hàng", "Sắp hết", "Hết hàng"])} allLabel="Tất cả trạng thái" className="w-40" />
+          <SearchButton onClick={f.apply} dirty={f.dirty} />
+          <ResetFilters onClick={f.reset} disabled={!f.hasApplied} />
           <p className="num ml-auto text-sm text-muted-foreground">Giá trị tồn: <span className="font-semibold text-foreground">{fmtVnd(totalValue)}</span></p>
         </Toolbar>
         <DataTable minWidth={1120}>

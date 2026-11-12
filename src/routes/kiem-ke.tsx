@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { StatusTabs, countBy } from "@/components/app/StatusTabs";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, ResetFilters, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, SearchButton, SortableHead, TablePagination, ResetFilters, Th, toOptions, useAppliedFilters, useTable } from "@/components/app/table-kit";
 import { RowActions } from "@/components/app/RowActions";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { VoucherDialog } from "@/components/app/VoucherDialog";
@@ -31,14 +31,16 @@ const statuses = ["Nháp", "Đang kiểm", "Chờ duyệt", "Hoàn tất"];
 function CountsPage() {
   const { warehouse, setWarehouse } = useWorkspace();
   const [data, setData] = useState<StockCount[]>(seed);
-  const [status, setStatus] = useState("all");
-  const [period, setPeriod] = useState("all");
+  const f = useAppliedFilters(
+    { q: "", warehouse, status: "all", period: "all" },
+    { neutral: { warehouse: "all" }, onApply: (a) => setWarehouse(a.warehouse) },
+  );
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
 
-  const base = data.filter((r) => (warehouse === "all" || r.warehouse === warehouse) && (period === "all" || r.period === period));
-  const rows = useMemo(() => base.filter((r) => status === "all" || r.status === status), [data, warehouse, period, status]); // eslint-disable-line react-hooks/exhaustive-deps
-  const t = useTable(rows, { search: (r) => `${r.code} ${r.owner}` });
+  const base = data.filter((r) => (f.applied.warehouse === "all" || r.warehouse === f.applied.warehouse) && (f.applied.period === "all" || r.period === f.applied.period));
+  const rows = useMemo(() => base.filter((r) => f.applied.status === "all" || r.status === f.applied.status), [data, f.applied]); // eslint-disable-line react-hooks/exhaustive-deps
+  const t = useTable(rows, { search: (r) => `${r.code} ${r.owner}`, query: f.applied.q });
   const selected = data.find((r) => r.code === sel);
   const diffCls = (n: number) => cn("num text-right", n < 0 && "font-semibold text-destructive", n > 0 && "font-semibold text-warning");
 
@@ -47,12 +49,13 @@ function CountsPage() {
       <PageHeader title="Kiểm kê" description="Đối chiếu tồn sổ sách với số đếm thực tế theo từng kỳ."
         actions={<Button onClick={() => setOpen(true)}><Plus className="size-4" />Kiểm kê</Button>} />
       <Panel>
-        <StatusTabs value={status} onChange={setStatus} options={statuses} counts={countBy(base, (r) => r.status)} />
+        <StatusTabs value={f.draft.status} onChange={(v) => f.setLive("status", v)} options={statuses} counts={countBy(base, (r) => r.status)} />
         <Toolbar>
-          <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm mã kỳ, người phụ trách" />
-          <FilterSelect value={warehouse} onChange={setWarehouse} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-56" />
-          <FilterSelect value={period} onChange={setPeriod} options={toOptions([...new Set(data.map((d) => d.period))])} allLabel="Tất cả kỳ" className="w-44" />
-          <ResetFilters onClick={() => { t.setQuery(""); setStatus("all"); setPeriod("all"); setWarehouse("all"); }} disabled={!t.query && status==="all" && period==="all" && warehouse==="all"} />
+          <SearchInput value={f.draft.q} onChange={(v) => f.set("q", v)} placeholder="Tìm mã kỳ, người phụ trách" onEnter={f.apply} />
+          <FilterSelect value={f.draft.warehouse} onChange={(v) => f.set("warehouse", v)} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-56" />
+          <FilterSelect value={f.draft.period} onChange={(v) => f.set("period", v)} options={toOptions([...new Set(data.map((d) => d.period))])} allLabel="Tất cả kỳ" className="w-44" />
+          <SearchButton onClick={f.apply} dirty={f.dirty} />
+          <ResetFilters onClick={f.reset} disabled={!f.hasApplied} />
         </Toolbar>
         <DataTable minWidth={1040}>
           <thead><tr>
@@ -65,7 +68,7 @@ function CountsPage() {
             <Th>Hạn hoàn thành</Th><Th>Trạng thái</Th><Th />
           </tr></thead>
           <tbody>
-            {t.pageRows.length === 0 ? <EmptyRow colSpan={10} onReset={() => { t.setQuery(""); setStatus("all"); setPeriod("all"); setWarehouse("all"); }} /> : t.pageRows.map((r) => (
+            {t.pageRows.length === 0 ? <EmptyRow colSpan={10} onReset={f.reset} /> : t.pageRows.map((r) => (
               <tr key={r.code} tabIndex={0} onClick={() => setSel(r.code)} onKeyDown={(e) => e.key === "Enter" && setSel(r.code)} className="cursor-pointer hover:bg-muted/50 focus-visible:bg-primary-soft focus-visible:outline-none">
                 <td className="num font-medium text-primary">{r.code}</td>
                 <td>{r.period}</td>

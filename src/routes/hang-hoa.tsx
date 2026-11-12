@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, ResetFilters, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, SearchButton, SortableHead, TablePagination, ResetFilters, Th, toOptions, useAppliedFilters, useTable } from "@/components/app/table-kit";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { categories, products as seed, stock, whName, type Product, type Category } from "@/data/mock";
 import { fmtNum, fmtVnd } from "@/lib/format";
@@ -31,15 +31,14 @@ const units = ["Chai", "Hộp", "Thùng", "Túi", "Gói", "Cây", "Cái", "Hũ",
 
 function ProductsPage() {
   const [data, setData] = useState<Product[]>(seed);
-  const [cat, setCat] = useState("all");
-  const [active, setActive] = useState("all");
+  const f = useAppliedFilters({ q: "", cat: "all", active: "all" });
   const [sel, setSel] = useState<Product | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ sku: "", name: "", category: "" as Category | "", unit: "", barcode: "", minStock: "" });
   const [tried, setTried] = useState(false);
 
-  const rows = useMemo(() => data.filter((p) => (cat === "all" || p.category === cat) && (active === "all" || p.active === active)), [data, cat, active]);
-  const t = useTable(rows, { search: (p) => `${p.sku} ${p.name} ${p.barcode}`, initialSort: { key: "sku", dir: "asc" } });
+  const rows = useMemo(() => data.filter((p) => (f.applied.cat === "all" || p.category === f.applied.cat) && (f.applied.active === "all" || p.active === f.applied.active)), [data, f.applied]);
+  const t = useTable(rows, { search: (p) => `${p.sku} ${p.name} ${p.barcode}`, initialSort: { key: "sku", dir: "asc" }, query: f.applied.q });
   const valid = form.sku && form.name && form.category && form.unit && Number(form.minStock) >= 0 && form.minStock !== "";
   const dup = data.some((p) => p.sku.toLowerCase() === form.sku.trim().toLowerCase());
 
@@ -61,10 +60,11 @@ function ProductsPage() {
         </>} />
       <Panel>
         <Toolbar>
-          <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm SKU, tên hàng, barcode" />
-          <FilterSelect value={cat} onChange={setCat} options={toOptions(categories)} allLabel="Tất cả nhóm hàng" />
-          <FilterSelect value={active} onChange={setActive} options={toOptions(["Đang kinh doanh", "Tạm ngưng", "Ngừng kinh doanh"])} allLabel="Tất cả trạng thái" />
-          <ResetFilters onClick={() => { t.setQuery(""); setCat("all"); setActive("all"); }} disabled={!t.query && cat==="all" && active==="all"} />
+          <SearchInput value={f.draft.q} onChange={(v) => f.set("q", v)} placeholder="Tìm SKU, tên hàng, barcode" onEnter={f.apply} />
+          <FilterSelect value={f.draft.cat} onChange={(v) => f.set("cat", v)} options={toOptions(categories)} allLabel="Tất cả nhóm hàng" />
+          <FilterSelect value={f.draft.active} onChange={(v) => f.set("active", v)} options={toOptions(["Đang kinh doanh", "Tạm ngưng", "Ngừng kinh doanh"])} allLabel="Tất cả trạng thái" />
+          <SearchButton onClick={f.apply} dirty={f.dirty} />
+          <ResetFilters onClick={f.reset} disabled={!f.hasApplied} />
         </Toolbar>
         <DataTable>
           <thead><tr>
@@ -76,7 +76,7 @@ function ProductsPage() {
             <SortableHead<Product> label="Trạng thái kinh doanh" k="active" sort={t.sort} onSort={t.toggleSort} />
           </tr></thead>
           <tbody>
-            {t.pageRows.length === 0 ? <EmptyRow colSpan={7} onReset={() => { t.setQuery(""); setCat("all"); setActive("all"); }} /> : t.pageRows.map((p) => (
+            {t.pageRows.length === 0 ? <EmptyRow colSpan={7} onReset={f.reset} /> : t.pageRows.map((p) => (
               <tr key={p.sku} tabIndex={0} onClick={() => setSel(p)} onKeyDown={(e) => e.key === "Enter" && setSel(p)} className="cursor-pointer hover:bg-muted/50 focus-visible:bg-primary-soft focus-visible:outline-none">
                 <td className="num font-medium text-primary">{p.sku}</td>
                 <td><ProductCell name={p.name} sku={p.sku} /></td>

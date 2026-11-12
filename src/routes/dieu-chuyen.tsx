@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader, Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { countBy, nextCode } from "@/components/app/StatusTabs";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, Th, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, SearchButton, SortableHead, TablePagination, ResetFilters, Th, useAppliedFilters, useTable } from "@/components/app/table-kit";
 import { RowActions } from "@/components/app/RowActions";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { VoucherDialog } from "@/components/app/VoucherDialog";
@@ -31,14 +31,16 @@ const whOpts = warehouses.map((w) => ({ value: w.code, label: w.name }));
 function TransfersPage() {
   const { warehouse, setWarehouse } = useWorkspace();
   const [data, setData] = useState<Transfer[]>(seed);
-  const [status, setStatus] = useState("all");
-  const [to, setTo] = useState("all");
+  const f = useAppliedFilters(
+    { q: "", warehouse, to: "all", status: "all" },
+    { neutral: { warehouse: "all" }, onApply: (a) => setWarehouse(a.warehouse) },
+  );
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
 
-  const base = data.filter((r) => (warehouse === "all" || r.from === warehouse) && (to === "all" || r.to === to));
-  const rows = useMemo(() => base.filter((r) => status === "all" || r.status === status), [data, warehouse, to, status]); // eslint-disable-line react-hooks/exhaustive-deps
-  const t = useTable(rows, { search: (r) => `${r.code} ${r.owner}` });
+  const base = data.filter((r) => (f.applied.warehouse === "all" || r.from === f.applied.warehouse) && (f.applied.to === "all" || r.to === f.applied.to));
+  const rows = useMemo(() => base.filter((r) => f.applied.status === "all" || r.status === f.applied.status), [data, f.applied]); // eslint-disable-line react-hooks/exhaustive-deps
+  const t = useTable(rows, { search: (r) => `${r.code} ${r.owner}`, query: f.applied.q });
   const selected = data.find((r) => r.code === sel);
 
   return (
@@ -46,17 +48,18 @@ function TransfersPage() {
       <PageHeader title="Điều chuyển kho" description="Chuyển hàng giữa kho tổng và các kho nhà ga, sân bay."
         actions={<Button onClick={() => setOpen(true)}><Plus className="size-4" />Điều chuyển</Button>} />
       <div className="grid items-start gap-6 xl:grid-cols-[260px_minmax(0,1fr)] grid-cols-[240px_minmax(0,1fr)]">
-        <Panel title="Bộ lọc" action={<button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => { t.setQuery(""); setStatus("all"); setTo("all"); setWarehouse("all"); }}>Xóa lọc</button>}>
+        <Panel title="Bộ lọc" action={<ResetFilters onClick={f.reset} disabled={!f.hasApplied} className="size-8" />}>
           <div className="space-y-4 px-5 pb-5">
             <label className="block space-y-1.5"><span className="text-xs text-muted-foreground">Tìm kiếm</span>
-              <SearchInput value={t.query} onChange={t.setQuery} placeholder="Số phiếu, người phụ trách" className="w-full" /></label>
+              <SearchInput value={f.draft.q} onChange={(v) => f.set("q", v)} placeholder="Số phiếu, người phụ trách" className="w-full" onEnter={f.apply} /></label>
             <div className="space-y-1.5"><span className="text-xs text-muted-foreground">Kho đi</span>
-              <FilterSelect value={warehouse} onChange={setWarehouse} options={whOpts} allLabel="Tất cả kho" className="w-full" /></div>
+              <FilterSelect value={f.draft.warehouse} onChange={(v) => f.set("warehouse", v)} options={whOpts} allLabel="Tất cả kho" className="w-full" /></div>
             <div className="space-y-1.5"><span className="text-xs text-muted-foreground">Kho đến</span>
-              <FilterSelect value={to} onChange={setTo} options={whOpts} allLabel="Tất cả kho" className="w-full" /></div>
+              <FilterSelect value={f.draft.to} onChange={(v) => f.set("to", v)} options={whOpts} allLabel="Tất cả kho" className="w-full" /></div>
             <div className="space-y-1.5"><span className="text-xs text-muted-foreground">Trạng thái</span>
-              <FilterSelect value={status} onChange={setStatus} options={statuses.map((o) => ({ value: o, label: `${o} (${countBy(base, (r) => r.status)[o] ?? 0})` }))} allLabel={`Tất cả trạng thái (${base.length})`} className="w-full" />
+              <FilterSelect value={f.draft.status} onChange={(v) => f.set("status", v)} options={statuses.map((o) => ({ value: o, label: `${o} (${countBy(base, (r) => r.status)[o] ?? 0})` }))} allLabel={`Tất cả trạng thái (${base.length})`} className="w-full" />
             </div>
+            <SearchButton onClick={f.apply} dirty={f.dirty} className="w-full" />
           </div>
         </Panel>
       <Panel>
@@ -70,7 +73,7 @@ function TransfersPage() {
             <Th>Trạng thái</Th><Th />
           </tr></thead>
           <tbody>
-            {t.pageRows.length === 0 ? <EmptyRow colSpan={9} onReset={() => { t.setQuery(""); setStatus("all"); setTo("all"); setWarehouse("all"); }} /> : t.pageRows.map((r) => (
+            {t.pageRows.length === 0 ? <EmptyRow colSpan={9} onReset={f.reset} /> : t.pageRows.map((r) => (
               <tr key={r.code} tabIndex={0} onClick={() => setSel(r.code)} onKeyDown={(e) => e.key === "Enter" && setSel(r.code)} className="cursor-pointer hover:bg-muted/50 focus-visible:bg-primary-soft focus-visible:outline-none">
                 <td className="num font-medium text-primary">{r.code}</td>
                 <td className="font-medium">{whName(r.from)}</td>

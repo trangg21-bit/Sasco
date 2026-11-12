@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, ClipboardCheck, ChevronRight, Boxes, Wallet, AlertTriangle, Clock } from "lucide-react";
 import { KpiCard, KpiRow } from "@/components/app/KpiCard";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageHeader, Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, FilterSelect, Th } from "@/components/app/table-kit";
+import { DataTable, FilterSelect, SearchButton, ResetFilters, Th, useAppliedFilters } from "@/components/app/table-kit";
 import { useWorkspace } from "@/components/app/workspace";
 import { dataUpdatedAt, issues, movement, products, receipts, stock, transfers, warehouses, whName } from "@/data/mock";
 import { fmtNum, fmtVndShort } from "@/lib/format";
@@ -28,13 +28,16 @@ const kindIcon = { nhap: ArrowDownToLine, xuat: ArrowUpFromLine, "dieu-chuyen": 
 
 function Dashboard() {
   const { warehouse, setWarehouse } = useWorkspace();
-  const [range, setRange] = useState("14");
-  const inWh = <T extends { warehouse: string }>(r: T) => warehouse === "all" || r.warehouse === warehouse;
+  const f = useAppliedFilters(
+    { range: "14", warehouse },
+    { neutral: { warehouse: "all" }, onApply: (a) => setWarehouse(a.warehouse) },
+  );
+  const inWh = <T extends { warehouse: string }>(r: T) => f.applied.warehouse === "all" || r.warehouse === f.applied.warehouse;
 
   const rows = stock.filter(inWh);
   const kpis = useMemo(() => {
     const pending = [...receipts, ...issues].filter(inWh).filter((r) => r.status === "Chờ duyệt").length
-      + transfers.filter((t) => (warehouse === "all" || t.from === warehouse || t.to === warehouse) && t.status === "Chờ duyệt").length;
+      + transfers.filter((t) => (f.applied.warehouse === "all" || t.from === f.applied.warehouse || t.to === f.applied.warehouse) && t.status === "Chờ duyệt").length;
     return {
       skus: new Set(rows.map((r) => r.sku)).size,
       value: rows.reduce((s, r) => s + r.value, 0),
@@ -42,13 +45,13 @@ function Dashboard() {
       out: rows.filter((r) => r.status === "Hết hàng").length,
       pending,
     };
-  }, [warehouse]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [f.applied.warehouse]); // eslint-disable-line react-hooks/exhaustive-deps
   const attention = rows.filter((r) => r.status !== "Đủ hàng").sort((a, b) => a.qty / a.minStock - b.qty / b.minStock);
   const pendingList = [
     ...receipts.filter(inWh).filter((r) => r.status === "Chờ duyệt").map((r) => ({ kind: "nhap" as const, code: r.code, party: r.supplier, date: r.createdAt, qty: r.totalQty })),
     ...issues.filter(inWh).filter((r) => r.status === "Chờ duyệt").map((r) => ({ kind: "xuat" as const, code: r.code, party: whName(r.warehouse), date: r.createdAt, qty: r.totalQty })),
   ];
-  const chart = movement.slice(-Number(range));
+  const chart = movement.slice(-Number(f.applied.range));
   const sumIn = chart.reduce((s, d) => s + d.nhap, 0), sumOut = chart.reduce((s, d) => s + d.xuat, 0);
 
   return (
@@ -57,8 +60,10 @@ function Dashboard() {
         title="Tổng quan kho"
         description={<>Dữ liệu cập nhật lúc <span className="num font-medium text-foreground">{dataUpdatedAt}</span></>}
         actions={<>
-          <FilterSelect value={range === "14" ? "all" : range} onChange={(v) => setRange(v === "all" ? "14" : v)} options={ranges.slice(1)} allLabel="14 ngày gần nhất" className="w-44" />
-          <FilterSelect value={warehouse} onChange={setWarehouse} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-60" />
+          <FilterSelect value={f.draft.range === "14" ? "all" : f.draft.range} onChange={(v) => f.set("range", v === "all" ? "14" : v)} options={ranges.slice(1)} allLabel="14 ngày gần nhất" className="w-44" />
+          <FilterSelect value={f.draft.warehouse} onChange={(v) => f.set("warehouse", v)} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-60" />
+          <SearchButton onClick={f.apply} dirty={f.dirty} />
+          <ResetFilters onClick={f.reset} disabled={!f.hasApplied} />
         </>}
       />
 

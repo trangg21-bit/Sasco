@@ -1,11 +1,10 @@
-import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { FileSpreadsheet, FileText, Wallet, Warehouse, ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 import { KpiCard, KpiRow, Progress } from "@/components/app/KpiCard";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel } from "@/components/app/PageHeader";
-import { DataTable, FilterSelect, Th } from "@/components/app/table-kit";
+import { DataTable, FilterSelect, SearchButton, Th, useAppliedFilters, ResetFilters } from "@/components/app/table-kit";
 import { categories, issues, receipts, stock, warehouses } from "@/data/mock";
 import { fmtNum, fmtVnd, fmtVndShort } from "@/lib/format";
 
@@ -29,7 +28,7 @@ const reportList = [
 ];
 
 function ReportsPage() {
-  const [period, setPeriod] = useState("all");
+  const f = useAppliedFilters({ period: "all" });
   const byWh = warehouses.map((w) => {
     const s = stock.filter((x) => x.warehouse === w.code);
     return { w, skus: s.length, value: s.reduce((a, b) => a + b.value, 0), low: s.filter((x) => x.status !== "Đủ hàng").length,
@@ -43,7 +42,9 @@ function ReportsPage() {
     <>
       <PageHeader title="Báo cáo" description="Số liệu tổng hợp phục vụ kế toán kho và ban điều hành."
         actions={<>
-          <FilterSelect value={period} onChange={setPeriod} options={[{ value: "10", label: "Tháng 10/2026" }]} allLabel="Tháng 11/2026" className="w-44" />
+          <FilterSelect value={f.draft.period} onChange={(v) => f.set("period", v)} options={[{ value: "10", label: "Tháng 10/2026" }]} allLabel="Tháng 11/2026" className="w-44" />
+          <SearchButton onClick={f.apply} dirty={f.dirty} />
+          <ResetFilters onClick={f.reset} disabled={!f.hasApplied} />
           <Button onClick={() => toast.success("Đã xuất file Excel", { description: "BaoCaoTonKho_T11-2026.xlsx" })}><FileSpreadsheet className="size-4" />Xuất Excel</Button>
         </>} />
       <KpiRow>

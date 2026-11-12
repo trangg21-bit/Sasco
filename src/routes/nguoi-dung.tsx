@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, TablePagination, ResetFilters, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, SearchButton, TablePagination, ResetFilters, Th, toOptions, useAppliedFilters, useTable } from "@/components/app/table-kit";
 import { roles, users as seed, warehouses, type AppUser } from "@/data/mock";
 
 export const Route = createFileRoute("/nguoi-dung")({
@@ -37,11 +37,11 @@ const matrix: Record<string, boolean[]> = {
 
 function UsersPage() {
   const [data, setData] = useState<AppUser[]>(seed);
-  const [role, setRole] = useState("all");
+  const f = useAppliedFilters({ q: "", role: "all" });
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", role: "", wh: "Tất cả kho" });
-  const rows = useMemo(() => data.filter((u) => role === "all" || u.role === role), [data, role]);
-  const t = useTable(rows, { search: (u) => `${u.name} ${u.email}` });
+  const rows = useMemo(() => data.filter((u) => f.applied.role === "all" || u.role === f.applied.role), [data, f.applied]);
+  const t = useTable(rows, { search: (u) => `${u.name} ${u.email}`, query: f.applied.q });
   const emailOk = /^[^@\s]+@sasco\.com\.vn$/.test(form.email);
 
   return (
@@ -50,14 +50,15 @@ function UsersPage() {
         actions={<Button onClick={() => setOpen(true)}><Plus className="size-4" />Thêm người dùng</Button>} />
       <Panel>
         <Toolbar>
-          <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm họ tên, email" />
-          <FilterSelect value={role} onChange={setRole} options={toOptions(roles)} allLabel="Tất cả vai trò" className="w-56" />
-          <ResetFilters onClick={() => { t.setQuery(""); setRole("all"); }} disabled={!t.query && role==="all"} />
+          <SearchInput value={f.draft.q} onChange={(v) => f.set("q", v)} placeholder="Tìm họ tên, email" onEnter={f.apply} />
+          <FilterSelect value={f.draft.role} onChange={(v) => f.set("role", v)} options={toOptions(roles)} allLabel="Tất cả vai trò" className="w-56" />
+          <SearchButton onClick={f.apply} dirty={f.dirty} />
+          <ResetFilters onClick={f.reset} disabled={!f.hasApplied} />
         </Toolbar>
         <DataTable minWidth={900}>
           <thead><tr><Th>Họ tên</Th><Th>Email</Th><Th>Vai trò</Th><Th>Phạm vi kho</Th><Th>Đăng nhập gần nhất</Th><Th>Trạng thái</Th><Th align="right">Kích hoạt</Th></tr></thead>
           <tbody>
-            {t.pageRows.length === 0 ? <EmptyRow colSpan={7} onReset={() => { t.setQuery(""); setRole("all"); }} /> : t.pageRows.map((u) => (
+            {t.pageRows.length === 0 ? <EmptyRow colSpan={7} onReset={f.reset} /> : t.pageRows.map((u) => (
               <tr key={u.email} className="hover:bg-muted/40">
                 <td><NameCell name={u.name} sub={u.email} /></td><td className="text-muted-foreground">{u.email}</td><td><StatusBadge status={u.role} tone="brand" /></td><td>{u.warehouses}</td>
                 <td className="num text-muted-foreground">{u.lastLogin}</td><td><StatusBadge status={u.active ? "Hoạt động" : "Đã khóa"} /></td>

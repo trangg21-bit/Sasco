@@ -8,8 +8,11 @@ import { dateKey } from "@/lib/format";
 
 export type SortState<T> = { key: keyof T; dir: "asc" | "desc" } | null;
 
-export function useTable<T>(rows: T[], opts: { search: (r: T) => string; pageSize?: number; initialSort?: SortState<T> | undefined; query?: string | undefined }) {
-  const [query, setQuery] = useState(opts.query ?? "");
+export function useTable<T>(rows: T[], opts: { search: (r: T) => string; pageSize?: number; initialSort?: SortState<T> | undefined; query?: string }) {
+  const controlled = opts.query !== undefined;
+  const [internalQuery, setInternalQuery] = useState("");
+  const query = controlled ? (opts.query as string) : internalQuery;
+  const setQuery = (v: string) => { if (!controlled) setInternalQuery(v); };
   const [sort, setSort] = useState<SortState<T>>(opts.initialSort ?? null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(opts.pageSize ?? 10);
@@ -41,6 +44,24 @@ export function useTable<T>(rows: T[], opts: { search: (r: T) => string; pageSiz
     setSort((s) => (!s || s.key !== key ? { key, dir: "asc" } : s.dir === "asc" ? { key, dir: "desc" } : null));
 
   return { query, setQuery, sort, toggleSort, page: safePage, setPage, pageSize, setPageSize, pageCount, pageRows, filtered, total: filtered.length };
+}
+
+/**
+ * Bộ lọc chỉ áp dụng khi bấm "Tìm kiếm": draft là giá trị đang chọn trên giao diện,
+ * applied là giá trị bảng đang dùng để lọc. setLive dùng cho các control áp ngay (tab trạng thái).
+ */
+export function useAppliedFilters<T extends Record<string, string>>(start: T, opts?: { neutral?: Partial<T>; onApply?: (a: T) => void }) {
+  const [initial] = useState(() => ({ ...start, ...opts?.neutral }) as T);
+  const [draft, setDraft] = useState<T>(start);
+  const [applied, setApplied] = useState<T>(start);
+  const onApply = opts?.onApply;
+  const set = <K extends keyof T>(k: K, v: T[K]) => setDraft((d) => ({ ...d, [k]: v }));
+  const setLive = <K extends keyof T>(k: K, v: T[K]) => { setDraft((d) => ({ ...d, [k]: v })); setApplied((a) => ({ ...a, [k]: v })); };
+  const apply = () => { setApplied(draft); onApply?.(draft); };
+  const reset = () => { setDraft(initial); setApplied(initial); onApply?.(initial); };
+  const dirty = JSON.stringify(draft) !== JSON.stringify(applied);
+  const hasApplied = JSON.stringify(applied) !== JSON.stringify(initial);
+  return { draft, applied, set, setLive, apply, reset, dirty, hasApplied };
 }
 
 export function SortableHead<T>({ label, k, sort, onSort, align = "left", className }: {
@@ -113,11 +134,12 @@ export function TablePagination({ page, pageCount, total, pageSize, setPage, set
   );
 }
 
-export function SearchInput({ value, onChange, placeholder, className }: { value: string; onChange: (v: string) => void; placeholder: string; className?: string }) {
+export function SearchInput({ value, onChange, placeholder, className, onEnter }: { value: string; onChange: (v: string) => void; placeholder: string; className?: string; onEnter?: () => void }) {
   return (
     <div className={cn("relative w-72", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-10 rounded-full border-0 bg-muted pl-9 pr-8 focus-visible:bg-card" />
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-10 rounded-full border-0 bg-muted pl-9 pr-8 focus-visible:bg-card"
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onEnter?.(); } }} />
       {value && (
         <button type="button" onClick={() => onChange("")} aria-label="Xóa tìm kiếm" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground">
           <X className="size-3.5" />
@@ -143,10 +165,21 @@ export function FilterSelect({ value, onChange, options, allLabel, className }: 
 
 export const toOptions = (xs: readonly string[]) => xs.map((x) => ({ value: x, label: x }));
 
-export function ResetFilters({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+export function SearchButton({ onClick, dirty, className }: { onClick: () => void; dirty?: boolean; className?: string }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label="Xóa lọc" title="Xóa lọc" className="inline-flex size-10 items-center justify-center rounded-xl text-sm font-medium text-primary transition-colors hover:bg-primary-soft disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-60">
+    <Button type="button" onClick={onClick} className={cn("relative shrink-0", className)}>
+      <Search className="size-4" />
+      Tìm kiếm
+      {dirty && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-warning ring-2 ring-card" aria-hidden="true" />}
+    </Button>
+  );
+}
+
+export function ResetFilters({ onClick, disabled, className }: { onClick: () => void; disabled?: boolean; className?: string }) {
+  return (
+    <Button type="button" variant="outline" size="icon" onClick={onClick} disabled={disabled} aria-label="Xóa lọc" title="Xóa lọc"
+      className={cn("group size-10 shrink-0 text-muted-foreground hover:border-primary/40 hover:bg-primary-soft hover:text-primary active:scale-95 active:bg-primary/15 disabled:opacity-45 [&_svg]:transition-transform [&_svg]:duration-300 group-hover:[&_svg]:-rotate-180", className)}>
       <RotateCcw className="size-4" />
-    </button>
+    </Button>
   );
 }

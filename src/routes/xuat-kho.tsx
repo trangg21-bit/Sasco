@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { StatusTabs, countBy, nextCode } from "@/components/app/StatusTabs";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, ResetFilters, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, SearchButton, SortableHead, TablePagination, ResetFilters, Th, toOptions, useAppliedFilters, useTable } from "@/components/app/table-kit";
 import { RowActions } from "@/components/app/RowActions";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { VoucherDialog } from "@/components/app/VoucherDialog";
@@ -32,14 +32,16 @@ const statuses = ["Nháp", "Chờ duyệt", "Đã duyệt", "Hoàn tất", "Đã
 function IssuesPage() {
   const { warehouse, setWarehouse } = useWorkspace();
   const [data, setData] = useState<Issue[]>(seed);
-  const [status, setStatus] = useState("all");
-  const [reason, setReason] = useState("all");
+  const f = useAppliedFilters(
+    { q: "", warehouse, status: "all", reason: "all" },
+    { neutral: { warehouse: "all" }, onApply: (a) => setWarehouse(a.warehouse) },
+  );
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
 
-  const base = data.filter((r) => (warehouse === "all" || r.warehouse === warehouse) && (reason === "all" || r.reason === reason));
-  const rows = useMemo(() => base.filter((r) => status === "all" || r.status === status), [data, warehouse, reason, status]); // eslint-disable-line react-hooks/exhaustive-deps
-  const t = useTable(rows, { search: (r) => `${r.code} ${r.receiver} ${r.createdBy} ${r.reason}` });
+  const base = data.filter((r) => (f.applied.warehouse === "all" || r.warehouse === f.applied.warehouse) && (f.applied.reason === "all" || r.reason === f.applied.reason));
+  const rows = useMemo(() => base.filter((r) => f.applied.status === "all" || r.status === f.applied.status), [data, f.applied]); // eslint-disable-line react-hooks/exhaustive-deps
+  const t = useTable(rows, { search: (r) => `${r.code} ${r.receiver} ${r.createdBy} ${r.reason}`, query: f.applied.q });
   const selected = data.find((r) => r.code === sel);
 
   return (
@@ -56,12 +58,13 @@ function IssuesPage() {
         <KpiCard icon={Package} label="Tổng số lượng xuất" value={fmtNum(base.reduce((s, r) => s + r.totalQty, 0))} />
       </KpiRow>
       <Panel>
-        <StatusTabs value={status} onChange={setStatus} options={statuses} counts={countBy(base, (r) => r.status)} />
+        <StatusTabs value={f.draft.status} onChange={(v) => f.setLive("status", v)} options={statuses} counts={countBy(base, (r) => r.status)} />
         <Toolbar>
-          <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm số phiếu, đơn vị nhận, người tạo" />
-          <FilterSelect value={warehouse} onChange={setWarehouse} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-56" />
-          <FilterSelect value={reason} onChange={setReason} options={toOptions(issueReasons)} allLabel="Tất cả lý do xuất" className="w-60" />
-          <ResetFilters onClick={() => { t.setQuery(""); setStatus("all"); setReason("all"); setWarehouse("all"); }} disabled={!t.query && status==="all" && reason==="all" && warehouse==="all"} />
+          <SearchInput value={f.draft.q} onChange={(v) => f.set("q", v)} placeholder="Tìm số phiếu, đơn vị nhận, người tạo" onEnter={f.apply} />
+          <FilterSelect value={f.draft.warehouse} onChange={(v) => f.set("warehouse", v)} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-56" />
+          <FilterSelect value={f.draft.reason} onChange={(v) => f.set("reason", v)} options={toOptions(issueReasons)} allLabel="Tất cả lý do xuất" className="w-60" />
+          <SearchButton onClick={f.apply} dirty={f.dirty} />
+          <ResetFilters onClick={f.reset} disabled={!f.hasApplied} />
         </Toolbar>
         <DataTable minWidth={1040}>
           <thead><tr>
@@ -75,7 +78,7 @@ function IssuesPage() {
             <Th>Trạng thái</Th><Th />
           </tr></thead>
           <tbody>
-            {t.pageRows.length === 0 ? <EmptyRow colSpan={9} onReset={() => { t.setQuery(""); setStatus("all"); setReason("all"); setWarehouse("all"); }} /> : t.pageRows.map((r) => (
+            {t.pageRows.length === 0 ? <EmptyRow colSpan={9} onReset={f.reset} /> : t.pageRows.map((r) => (
               <tr key={r.code} tabIndex={0} onClick={() => setSel(r.code)} onKeyDown={(e) => e.key === "Enter" && setSel(r.code)} className="cursor-pointer hover:bg-muted/50 focus-visible:bg-primary-soft focus-visible:outline-none">
                 <td className="num font-medium text-primary">{r.code}</td>
                 <td>{r.reason}</td>

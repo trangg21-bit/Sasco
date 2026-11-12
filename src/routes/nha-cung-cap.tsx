@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, ResetFilters, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, SearchButton, SortableHead, TablePagination, ResetFilters, Th, toOptions, useAppliedFilters, useTable } from "@/components/app/table-kit";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { categories, receipts, suppliers, whName, type Supplier } from "@/data/mock";
 import { fmtVnd } from "@/lib/format";
@@ -24,21 +24,21 @@ export const Route = createFileRoute("/nha-cung-cap")({
 });
 
 function SuppliersPage() {
-  const [cat, setCat] = useState("all");
-  const [status, setStatus] = useState("all");
+  const f = useAppliedFilters({ q: "", cat: "all", status: "all" });
   const [sel, setSel] = useState<Supplier | null>(null);
-  const rows = useMemo(() => suppliers.filter((s) => (cat === "all" || s.categories === cat) && (status === "all" || s.status === status)), [cat, status]);
-  const t = useTable(rows, { search: (s) => `${s.code} ${s.name} ${s.taxCode} ${s.contact}` });
+  const rows = useMemo(() => suppliers.filter((s) => (f.applied.cat === "all" || s.categories === f.applied.cat) && (f.applied.status === "all" || s.status === f.applied.status)), [f.applied]);
+  const t = useTable(rows, { search: (s) => `${s.code} ${s.name} ${s.taxCode} ${s.contact}`, query: f.applied.q });
   return (
     <>
       <PageHeader title="Nhà cung cấp" description="Đối tác cung ứng hàng miễn thuế, đặc sản, đồ uống và vật tư."
         actions={<Button onClick={() => toast("Biểu mẫu thêm nhà cung cấp sẽ được kết nối khi có API")}><Plus className="size-4" />Thêm nhà cung cấp</Button>} />
       <Panel>
         <Toolbar>
-          <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm tên, mã số thuế, người liên hệ" />
-          <FilterSelect value={cat} onChange={setCat} options={toOptions(categories)} allLabel="Tất cả nhóm hàng" />
-          <FilterSelect value={status} onChange={setStatus} options={toOptions(["Đang hợp tác", "Tạm dừng"])} allLabel="Tất cả trạng thái" className="w-44" />
-          <ResetFilters onClick={() => { t.setQuery(""); setCat("all"); setStatus("all"); }} disabled={!t.query && cat==="all" && status==="all"} />
+          <SearchInput value={f.draft.q} onChange={(v) => f.set("q", v)} placeholder="Tìm tên, mã số thuế, người liên hệ" onEnter={f.apply} />
+          <FilterSelect value={f.draft.cat} onChange={(v) => f.set("cat", v)} options={toOptions(categories)} allLabel="Tất cả nhóm hàng" />
+          <FilterSelect value={f.draft.status} onChange={(v) => f.set("status", v)} options={toOptions(["Đang hợp tác", "Tạm dừng"])} allLabel="Tất cả trạng thái" className="w-44" />
+          <SearchButton onClick={f.apply} dirty={f.dirty} />
+          <ResetFilters onClick={f.reset} disabled={!f.hasApplied} />
         </Toolbar>
         <DataTable>
           <thead><tr>
@@ -50,7 +50,7 @@ function SuppliersPage() {
             <Th>Trạng thái</Th>
           </tr></thead>
           <tbody>
-            {t.pageRows.length === 0 ? <EmptyRow colSpan={9} onReset={() => { t.setQuery(""); setCat("all"); setStatus("all"); }} /> : t.pageRows.map((s) => (
+            {t.pageRows.length === 0 ? <EmptyRow colSpan={9} onReset={f.reset} /> : t.pageRows.map((s) => (
               <tr key={s.code} tabIndex={0} onClick={() => setSel(s)} onKeyDown={(e) => e.key === "Enter" && setSel(s)} className="cursor-pointer hover:bg-muted/50 focus-visible:bg-primary-soft focus-visible:outline-none">
                 <td className="num font-medium text-primary">{s.code}</td><td><NameCell name={s.name} /></td><td className="num text-muted-foreground">{s.taxCode}</td>
                 <td>{s.contact}</td><td className="num">{s.phone}</td><td className="text-muted-foreground">{s.categories}</td>
