@@ -5,7 +5,7 @@ import { KpiCard, KpiRow } from "@/components/app/KpiCard";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageHeader, Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, FilterSelect, SearchButton, ResetFilters, Th, useAppliedFilters } from "@/components/app/table-kit";
+import { DataTable, FilterSelect, Th, useAppliedFilters } from "@/components/app/table-kit";
 import { useWorkspace } from "@/components/app/workspace";
 import { categories, dataUpdatedAt, issues, movement, products, receipts, stock, transfers, warehouses, whName } from "@/data/mock";
 import { fmtNum, fmtVndShort } from "@/lib/format";
@@ -63,10 +63,8 @@ function Dashboard() {
         title="Tổng quan kho"
         description={<>Dữ liệu cập nhật lúc <span className="num font-medium text-foreground">{dataUpdatedAt}</span></>}
         actions={<>
-          <FilterSelect value={f.draft.range === "14" ? "all" : f.draft.range} onChange={(v) => f.set("range", v === "all" ? "14" : v)} options={ranges.slice(1)} allLabel="14 ngày gần nhất" className="w-44" />
-          <FilterSelect value={f.draft.warehouse} onChange={(v) => f.set("warehouse", v)} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-60" />
-          <SearchButton onClick={f.apply} dirty={f.dirty} />
-          <ResetFilters onClick={f.reset} disabled={!f.hasApplied} />
+          <FilterSelect value={f.applied.range === "14" ? "all" : f.applied.range} onChange={(v) => f.setLive("range", v === "all" ? "14" : v)} options={ranges.slice(1)} allLabel="14 ngày gần nhất" className="w-44" />
+          <FilterSelect value={f.applied.warehouse} onChange={(v) => { f.setLive("warehouse", v); setWarehouse(v); }} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-60" />
         </>}
       />
 
