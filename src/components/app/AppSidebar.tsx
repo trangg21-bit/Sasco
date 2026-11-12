@@ -15,10 +15,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
         {collapsed ? (
           <div className="h-8 w-8 overflow-hidden"><img src={logo} alt="SASCO" className="h-8 max-w-none" /></div>
         ) : (
-          <div className="flex items-center gap-3">
-            <img src={logo} alt="SASCO" className="h-8 w-auto" />
-            <span className="border-l border-border pl-3 text-[11px] font-medium uppercase leading-tight tracking-wide text-muted-foreground">Quản lý<br />kho hàng</span>
-          </div>
+          <img src={logo} alt="SASCO" className="h-8 w-auto" />
         )}
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Điều hướng chính">

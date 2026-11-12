@@ -8,6 +8,7 @@ import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { StatusTabs, countBy, nextCode } from "@/components/app/StatusTabs";
 import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { RowActions } from "@/components/app/RowActions";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { VoucherDialog } from "@/components/app/VoucherDialog";
 import { useWorkspace } from "@/components/app/workspace";
@@ -70,10 +71,10 @@ function ReceiptsPage() {
             <Th>Người tạo</Th>
             <SortableHead<Receipt> label="Tổng số lượng" k="totalQty" sort={t.sort} onSort={t.toggleSort} align="right" />
             <SortableHead<Receipt> label="Giá trị" k="totalValue" sort={t.sort} onSort={t.toggleSort} align="right" />
-            <Th>Trạng thái</Th>
+            <Th>Trạng thái</Th><Th />
           </tr></thead>
           <tbody>
-            {t.pageRows.length === 0 ? <EmptyRow colSpan={8} onReset={() => { t.setQuery(""); setStatus("all"); setSupplier("all"); setWarehouse("all"); }} /> : t.pageRows.map((r) => (
+            {t.pageRows.length === 0 ? <EmptyRow colSpan={9} onReset={() => { t.setQuery(""); setStatus("all"); setSupplier("all"); setWarehouse("all"); }} /> : t.pageRows.map((r) => (
               <tr key={r.code} tabIndex={0} onClick={() => setSel(r.code)} onKeyDown={(e) => e.key === "Enter" && setSel(r.code)} className="cursor-pointer hover:bg-muted/50 focus-visible:bg-primary-soft focus-visible:outline-none">
                 <td className="num font-medium text-primary">{r.code}</td>
                 <td className="font-medium">{r.supplier}</td>
@@ -83,6 +84,7 @@ function ReceiptsPage() {
                 <td className="num text-right">{fmtNum(r.totalQty)}</td>
                 <td className="num text-right">{fmtVnd(r.totalValue)}</td>
                 <td><StatusBadge status={r.status} /></td>
+                <RowActions code={r.code} onEdit={() => setSel(r.code)} onDelete={() => setData((d) => d.filter((x) => x.code !== r.code))} />
               </tr>
             ))}
           </tbody>

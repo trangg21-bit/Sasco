@@ -6,6 +6,7 @@ import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { StatusTabs, countBy } from "@/components/app/StatusTabs";
 import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { RowActions } from "@/components/app/RowActions";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { VoucherDialog } from "@/components/app/VoucherDialog";
 import { useWorkspace } from "@/components/app/workspace";
@@ -60,10 +61,10 @@ function CountsPage() {
             <Th align="right">Đã kiểm</Th>
             <SortableHead<StockCount> label="Chênh lệch SL" k="diffQty" sort={t.sort} onSort={t.toggleSort} align="right" />
             <SortableHead<StockCount> label="Chênh lệch giá trị" k="diffValue" sort={t.sort} onSort={t.toggleSort} align="right" />
-            <Th>Hạn hoàn thành</Th><Th>Trạng thái</Th>
+            <Th>Hạn hoàn thành</Th><Th>Trạng thái</Th><Th />
           </tr></thead>
           <tbody>
-            {t.pageRows.length === 0 ? <EmptyRow colSpan={9} onReset={() => { t.setQuery(""); setStatus("all"); setPeriod("all"); setWarehouse("all"); }} /> : t.pageRows.map((r) => (
+            {t.pageRows.length === 0 ? <EmptyRow colSpan={10} onReset={() => { t.setQuery(""); setStatus("all"); setPeriod("all"); setWarehouse("all"); }} /> : t.pageRows.map((r) => (
               <tr key={r.code} tabIndex={0} onClick={() => setSel(r.code)} onKeyDown={(e) => e.key === "Enter" && setSel(r.code)} className="cursor-pointer hover:bg-muted/50 focus-visible:bg-primary-soft focus-visible:outline-none">
                 <td className="num font-medium text-primary">{r.code}</td>
                 <td>{r.period}</td>
@@ -74,6 +75,7 @@ function CountsPage() {
                 <td className={diffCls(r.diffValue)}>{r.diffValue > 0 ? "+" : ""}{fmtVnd(r.diffValue)}</td>
                 <td className="num text-muted-foreground">{r.dueDate}</td>
                 <td><StatusBadge status={r.status} /></td>
+                <RowActions code={r.code} onEdit={() => setSel(r.code)} onDelete={() => setData((d) => d.filter((x) => x.code !== r.code))} />
               </tr>
             ))}
           </tbody>

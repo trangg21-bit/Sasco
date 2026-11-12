@@ -45,43 +45,6 @@ export function AppHeader() {
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
-        <Select value={warehouse} onValueChange={(v) => { setWarehouse(v); toast.success(`Đang làm việc tại: ${v === "all" ? "Tất cả kho" : warehouses.find((w) => w.code === v)?.name}`); }}>
-          <SelectTrigger className="h-10 w-56 gap-2 rounded-full border-0 bg-card shadow-card" aria-label="Kho đang làm việc">
-            <WhIcon className="size-4 text-primary" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tất cả kho (5)</SelectItem>
-            {warehouses.map((w) => <SelectItem key={w.code} value={w.code}>{w.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-
-        <Popover open={open && q.length > 0} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <div className="relative w-72">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={q}
-                onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-                onKeyDown={(e) => { if (e.key === "Enter" && results[0]) goTo(results[0].sku); }}
-                placeholder="Tìm mã hàng, tên, barcode…"
-                className="h-10 w-full rounded-full border-0 bg-card pl-9 pr-14 shadow-card text-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-card focus:ring-2 focus:ring-ring/30"
-              />
-              <kbd className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-border bg-card px-1.5 text-[10px] text-muted-foreground">Enter</kbd>
-            </div>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1" onOpenAutoFocus={(e) => e.preventDefault()}>
-            {results.length === 0 ? (
-              <p className="px-3 py-4 text-center text-sm text-muted-foreground">Không có mã hàng khớp “{q}”</p>
-            ) : results.map((p) => (
-              <button key={p.sku} onClick={() => goTo(p.sku)} className="flex w-full flex-col rounded px-3 py-2 text-left hover:bg-muted focus:bg-muted focus:outline-none">
-                <span className="text-sm font-medium">{p.name}</span>
-                <span className="num text-xs text-muted-foreground">{p.sku} · {p.category}</span>
-              </button>
-            ))}
-          </PopoverContent>
-        </Popover>
-
         <Popover>
           <PopoverTrigger asChild>
             <button className="relative grid size-10 place-items-center rounded-full bg-card text-muted-foreground shadow-card hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Thông báo, ${unread} chưa đọc`}>
