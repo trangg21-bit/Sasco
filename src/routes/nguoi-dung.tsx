@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, TablePagination, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, TablePagination, ResetFilters, Th, toOptions, useTable } from "@/components/app/table-kit";
 import { roles, users as seed, warehouses, type AppUser } from "@/data/mock";
 
 export const Route = createFileRoute("/nguoi-dung")({
@@ -52,6 +52,7 @@ function UsersPage() {
         <Toolbar>
           <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm họ tên, email" />
           <FilterSelect value={role} onChange={setRole} options={toOptions(roles)} allLabel="Tất cả vai trò" className="w-56" />
+          <ResetFilters onClick={() => { t.setQuery(""); setRole("all"); }} disabled={!t.query && role==="all"} />
         </Toolbar>
         <DataTable minWidth={900}>
           <thead><tr><Th>Họ tên</Th><Th>Email</Th><Th>Vai trò</Th><Th>Phạm vi kho</Th><Th>Đăng nhập gần nhất</Th><Th>Trạng thái</Th><Th align="right">Kích hoạt</Th></tr></thead>

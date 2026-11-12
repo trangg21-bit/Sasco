@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, ResetFilters, Th, toOptions, useTable } from "@/components/app/table-kit";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { categories, receipts, suppliers, whName, type Supplier } from "@/data/mock";
 import { fmtVnd } from "@/lib/format";
@@ -38,6 +38,7 @@ function SuppliersPage() {
           <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm tên, mã số thuế, người liên hệ" />
           <FilterSelect value={cat} onChange={setCat} options={toOptions(categories)} allLabel="Tất cả nhóm hàng" />
           <FilterSelect value={status} onChange={setStatus} options={toOptions(["Đang hợp tác", "Tạm dừng"])} allLabel="Tất cả trạng thái" className="w-44" />
+          <ResetFilters onClick={() => { t.setQuery(""); setCat("all"); setStatus("all"); }} disabled={!t.query && cat==="all" && status==="all"} />
         </Toolbar>
         <DataTable>
           <thead><tr>

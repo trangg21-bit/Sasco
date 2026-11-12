@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, ResetFilters, Th, toOptions, useTable } from "@/components/app/table-kit";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { categories, products as seed, stock, whName, type Product, type Category } from "@/data/mock";
 import { fmtNum, fmtVnd } from "@/lib/format";
@@ -64,6 +64,7 @@ function ProductsPage() {
           <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm SKU, tên hàng, barcode" />
           <FilterSelect value={cat} onChange={setCat} options={toOptions(categories)} allLabel="Tất cả nhóm hàng" />
           <FilterSelect value={active} onChange={setActive} options={toOptions(["Đang kinh doanh", "Tạm ngưng", "Ngừng kinh doanh"])} allLabel="Tất cả trạng thái" />
+          <ResetFilters onClick={() => { t.setQuery(""); setCat("all"); setActive("all"); }} disabled={!t.query && cat==="all" && active==="all"} />
         </Toolbar>
         <DataTable>
           <thead><tr>

@@ -142,3 +142,11 @@ export function FilterSelect({ value, onChange, options, allLabel, className }: 
 }
 
 export const toOptions = (xs: readonly string[]) => xs.map((x) => ({ value: x, label: x }));
+
+export function ResetFilters({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-primary transition-colors hover:bg-primary-soft disabled:pointer-events-none disabled:text-muted-foreground disabled:opacity-60">
+      <X className="size-4" />Xóa lọc
+    </button>
+  );
+}

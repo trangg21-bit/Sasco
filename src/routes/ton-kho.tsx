@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, ResetFilters, SortableHead, TablePagination, toOptions, useTable } from "@/components/app/table-kit";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { VoucherDialog, type VoucherKind } from "@/components/app/VoucherDialog";
 import { useWorkspace } from "@/components/app/workspace";
@@ -76,6 +76,7 @@ function StockPage() {
           <FilterSelect value={warehouse} onChange={setWarehouse} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-56" />
           <FilterSelect value={cat} onChange={setCat} options={toOptions(categories)} allLabel="Tất cả nhóm hàng" />
           <FilterSelect value={status} onChange={setStatus} options={toOptions(["Đủ hàng", "Sắp hết", "Hết hàng"])} allLabel="Tất cả trạng thái" className="w-40" />
+          <ResetFilters onClick={() => { reset(); }} disabled={!t.query && warehouse==="all" && cat==="all" && status==="all"} />
           <p className="num ml-auto text-sm text-muted-foreground">Giá trị tồn: <span className="font-semibold text-foreground">{fmtVnd(totalValue)}</span></p>
         </Toolbar>
         <DataTable minWidth={1120}>

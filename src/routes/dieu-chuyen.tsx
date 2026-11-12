@@ -55,17 +55,7 @@ function TransfersPage() {
             <div className="space-y-1.5"><span className="text-xs text-muted-foreground">Kho đến</span>
               <FilterSelect value={to} onChange={setTo} options={whOpts} allLabel="Tất cả kho" className="w-full" /></div>
             <div className="space-y-1.5"><span className="text-xs text-muted-foreground">Trạng thái</span>
-              <ul className="space-y-1">
-                {["all", ...statuses].map((o) => {
-                  const c = countBy(base, (r) => r.status);
-                  const n = o === "all" ? base.length : c[o] ?? 0;
-                  return (
-                    <li key={o}><button type="button" onClick={() => setStatus(o)} className={"flex h-9 w-full items-center justify-between rounded-xl px-3 text-sm transition-colors " + (status === o ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted")}>
-                      <span>{o === "all" ? "Tất cả" : o}</span><span className="num text-xs text-muted-foreground">{n}</span>
-                    </button></li>
-                  );
-                })}
-              </ul>
+              <FilterSelect value={status} onChange={setStatus} options={statuses.map((o) => ({ value: o, label: `${o} (${countBy(base, (r) => r.status)[o] ?? 0})` }))} allLabel={`Tất cả trạng thái (${base.length})`} className="w-full" />
             </div>
           </div>
         </Panel>

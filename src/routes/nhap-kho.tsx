@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, Toolbar } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { StatusTabs, countBy, nextCode } from "@/components/app/StatusTabs";
-import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, Th, toOptions, useTable } from "@/components/app/table-kit";
+import { DataTable, EmptyRow, FilterSelect, SearchInput, SortableHead, TablePagination, ResetFilters, Th, toOptions, useTable } from "@/components/app/table-kit";
 import { RowActions } from "@/components/app/RowActions";
 import { DetailSheet } from "@/components/app/DetailSheet";
 import { VoucherDialog } from "@/components/app/VoucherDialog";
@@ -61,6 +61,7 @@ function ReceiptsPage() {
           <SearchInput value={t.query} onChange={t.setQuery} placeholder="Tìm số phiếu, nhà cung cấp, người tạo" />
           <FilterSelect value={warehouse} onChange={setWarehouse} options={warehouses.map((w) => ({ value: w.code, label: w.name }))} allLabel="Tất cả kho" className="w-56" />
           <FilterSelect value={supplier} onChange={setSupplier} options={toOptions(suppliers.map((s) => s.name))} allLabel="Tất cả nhà cung cấp" className="w-56" />
+          <ResetFilters onClick={() => { t.setQuery(""); setStatus("all"); setSupplier("all"); setWarehouse("all"); }} disabled={!t.query && status==="all" && supplier==="all" && warehouse==="all"} />
         </Toolbar>
         <DataTable>
           <thead><tr>
