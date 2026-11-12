@@ -72,7 +72,7 @@ function UsersPage() {
         <DataTable minWidth={760}>
           <thead><tr><Th>Vai trò</Th>{perms.map((p) => <th key={p} className="h-10 px-3 text-center text-xs font-semibold text-muted-foreground">{p}</th>)}</tr></thead>
           <tbody>{roles.map((r) => (
-            <tr key={r}><td className="font-medium">{r}</td>{matrix[r].map((ok, i) => (
+            <tr key={r}><td className="font-medium">{r}</td>{(matrix[r] ?? []).map((ok, i) => (
               <td key={i} className="text-center">{ok ? <Check className="mx-auto size-4 text-success" aria-label="Có quyền" /> : <Minus className="mx-auto size-4 text-muted-foreground/50" aria-label="Không có quyền" />}</td>
             ))}</tr>
           ))}</tbody>

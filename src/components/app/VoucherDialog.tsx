@@ -24,7 +24,7 @@ const meta: Record<VoucherKind, { title: string; desc: string }> = {
   "kiem-ke": { title: "Tạo kỳ kiểm kê", desc: "Lập kế hoạch kiểm đếm tồn kho thực tế tại một kho." },
 };
 
-const Field = ({ label, children, required, error }: { label: string; children: React.ReactNode; required?: boolean; error?: string }) => (
+const Field = ({ label, children, required, error }: { label: string; children: React.ReactNode; required?: boolean | undefined; error?: string | undefined }) => (
   <div className="space-y-1.5">
     <Label className="text-xs font-medium text-muted-foreground">{label}{required && <span className="text-destructive"> *</span>}</Label>
     {children}
@@ -32,7 +32,7 @@ const Field = ({ label, children, required, error }: { label: string; children: 
   </div>
 );
 
-function Pick({ value, onChange, placeholder, options, invalid }: { value: string; onChange: (v: string) => void; placeholder: string; options: { value: string; label: string }[]; invalid?: boolean }) {
+function Pick({ value, onChange, placeholder, options, invalid }: { value: string; onChange: (v: string) => void; placeholder: string; options: { value: string; label: string }[]; invalid?: boolean | undefined }) {
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger className={invalid ? "border-destructive" : ""} aria-invalid={invalid}><SelectValue placeholder={placeholder} /></SelectTrigger>
@@ -45,7 +45,7 @@ const whOpts = warehouses.map((w) => ({ value: w.code, label: w.name }));
 const toOpts = (xs: readonly string[]) => xs.map((x) => ({ value: x, label: x }));
 
 export function VoucherDialog({ kind, open, onOpenChange, presetSku, onSaved }: {
-  kind: VoucherKind; open: boolean; onOpenChange: (o: boolean) => void; presetSku?: string; onSaved?: (d: VoucherDraft) => void;
+  kind: VoucherKind; open: boolean; onOpenChange: (o: boolean) => void; presetSku?: string | undefined; onSaved?: ((d: VoucherDraft) => void) | undefined;
 }) {
   const { warehouse: wsWarehouse } = useWorkspace();
   const blank = () => ({
@@ -60,7 +60,7 @@ export function VoucherDialog({ kind, open, onOpenChange, presetSku, onSaved }: 
   const set = <K extends keyof ReturnType<typeof blank>>(k: K, v: ReturnType<typeof blank>[K]) => setF((s) => ({ ...s, [k]: v }));
   const setLine = (i: number, patch: Partial<VoucherLine>) => set("lines", f.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
-  const errors: Record<string, string> = {};
+  const errors: Partial<Record<"warehouse" | "supplier" | "reason" | "receiver" | "to" | "owner" | "lines", string>> = {};
   if (!f.warehouse) errors.warehouse = "Chọn kho";
   if (kind === "nhap" && !f.supplier) errors.supplier = "Chọn nhà cung cấp";
   if (kind === "xuat" && !f.reason) errors.reason = "Chọn lý do xuất";
@@ -70,7 +70,7 @@ export function VoucherDialog({ kind, open, onOpenChange, presetSku, onSaved }: 
   if ((kind === "dieu-chuyen" || kind === "kiem-ke") && !f.owner) errors.owner = "Chọn người phụ trách";
   const validLines = f.lines.filter((l) => l.sku && l.qty > 0);
   if (kind !== "kiem-ke" && validLines.length === 0) errors.lines = "Thêm ít nhất một mã hàng với số lượng lớn hơn 0";
-  const e = (k: string) => (tried ? errors[k] : undefined);
+  const e = (k: keyof typeof errors) => (tried ? errors[k] : undefined);
 
   const totalQty = validLines.reduce((s, l) => s + l.qty, 0);
   const totalValue = validLines.reduce((s, l) => s + l.qty * productBySku(l.sku).price, 0);

@@ -66,7 +66,7 @@ function Dashboard() {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
         <Panel className="xl:col-span-2" title="Biến động nhập / xuất (số lượng đơn vị)" action={<p className="num text-xs text-muted-foreground">Nhập <b className="text-foreground">{fmtNum(sumIn)}</b> · Xuất <b className="text-foreground">{fmtNum(sumOut)}</b></p>}>
-          <div className="h-72 px-2 py-4">
+          <div className="h-[22rem] px-2 py-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chart} barGap={2} margin={{ left: 0, right: 12 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -83,16 +83,18 @@ function Dashboard() {
 
         <Panel title="Hoạt động gần đây">
           <ul>
-            {activities.map((a) => {
+            {activities.slice(0, 5).map((a) => {
               const Icon = kindIcon[a.kind];
               return (
                 <li key={a.code} className="flex gap-3 border-b border-border px-4 py-3 last:border-0">
                   <div className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><Icon className="size-4" /></div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm leading-snug">{a.text}</p>
-                    <p className="num mt-1 text-xs text-muted-foreground">{a.code} · {a.who} · {a.time}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <StatusBadge status={a.status} />
+                      <span className="num text-xs text-muted-foreground">{a.code} · {a.who} · {a.time}</span>
+                    </div>
                   </div>
-                  <StatusBadge status={a.status} className="self-start" />
                 </li>
               );
             })}

@@ -135,7 +135,7 @@ export type VoucherLine = { sku: string; qty: number };
 
 export type Receipt = {
   code: string; supplier: string; warehouse: string; createdAt: string; createdBy: string;
-  totalQty: number; totalValue: number; status: VoucherStatus; lines: VoucherLine[]; note?: string;
+  totalQty: number; totalValue: number; status: VoucherStatus; lines: VoucherLine[]; note?: string | undefined;
 };
 export const receipts: Receipt[] = [
   { code: "PN-2611-0148", supplier: "DKSH Việt Nam", warehouse: "MT-T2", createdAt: "12/11/2026", createdBy: "Trần Minh Khoa", totalQty: 180, totalValue: 89100000, status: "Chờ duyệt", lines: [{ sku: "MT-WHK-0012", qty: 60 }, { sku: "MT-CHO-0331", qty: 120 }] },

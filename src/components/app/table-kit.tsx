@@ -8,7 +8,7 @@ import { dateKey } from "@/lib/format";
 
 export type SortState<T> = { key: keyof T; dir: "asc" | "desc" } | null;
 
-export function useTable<T>(rows: T[], opts: { search: (r: T) => string; pageSize?: number; initialSort?: SortState<T>; query?: string }) {
+export function useTable<T>(rows: T[], opts: { search: (r: T) => string; pageSize?: number; initialSort?: SortState<T> | undefined; query?: string | undefined }) {
   const [query, setQuery] = useState(opts.query ?? "");
   const [sort, setSort] = useState<SortState<T>>(opts.initialSort ?? null);
   const [page, setPage] = useState(1);
@@ -65,7 +65,7 @@ export function Th({ children, align = "left", className }: { children?: ReactNo
 export function DataTable({ children, minWidth = 960 }: { children: ReactNode; minWidth?: number }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm [&_tbody_tr]:border-t [&_tbody_tr]:border-border [&_td]:px-3 [&_td]:py-2.5 [&_thead]:bg-muted/60" style={{ minWidth }}>
+      <table className="w-full text-left text-sm [&_tbody_tr]:border-t [&_tbody_tr]:border-border [&_td]:px-3 [&_td]:py-2.5 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_thead]:bg-muted/60" style={{ minWidth }}>
         {children}
       </table>
     </div>

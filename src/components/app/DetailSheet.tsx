@@ -7,8 +7,8 @@ import { fmtNum, fmtVnd } from "@/lib/format";
 import { StatusBadge } from "./StatusBadge";
 
 export function DetailSheet({ open, onOpenChange, title, subtitle, status, fields, lines, onStatusChange, children }: {
-  open: boolean; onOpenChange: (o: boolean) => void; title: string; subtitle?: string; status?: VoucherStatus;
-  fields: [string, ReactNode][]; lines?: VoucherLine[]; onStatusChange?: (s: VoucherStatus) => void; children?: ReactNode;
+  open: boolean; onOpenChange: (o: boolean) => void; title: string; subtitle?: string | undefined; status?: VoucherStatus | undefined;
+  fields: [string, ReactNode][]; lines?: VoucherLine[] | undefined; onStatusChange?: ((s: VoucherStatus) => void) | undefined; children?: ReactNode;
 }) {
   const act = (s: VoucherStatus, msg: string) => { onStatusChange?.(s); toast.success(msg, { description: title }); onOpenChange(false); };
   return (

@@ -44,7 +44,7 @@ function ProductsPage() {
 
   const save = () => {
     setTried(true);
-    if (!valid || dup) return toast.error(dup ? "Mã SKU đã tồn tại" : "Vui lòng nhập đủ các trường bắt buộc");
+    if (!valid || dup) { toast.error(dup ? "Mã SKU đã tồn tại" : "Vui lòng nhập đủ các trường bắt buộc"); return; }
     setData((d) => [{ sku: form.sku.trim().toUpperCase(), name: form.name, category: form.category as Category, unit: form.unit, barcode: form.barcode || "—", minStock: Number(form.minStock), price: 0, supplier: "—", active: "Đang kinh doanh" }, ...d]);
     toast.success("Đã thêm mã hàng mới", { description: form.name });
     setOpen(false); setTried(false); setForm({ sku: "", name: "", category: "", unit: "", barcode: "", minStock: "" });

@@ -14,7 +14,7 @@ import { fmtNum, fmtVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/ton-kho")({
-  validateSearch: (s: Record<string, unknown>): { q?: string } => (typeof s.q === "string" && s.q ? { q: s.q } : {}),
+  validateSearch: (s: Record<string, unknown>): { q?: string } => (typeof s["q"] === "string" && s["q"] ? { q: s["q"] } : {}),
   head: () => ({
     meta: [
       { title: "Tồn kho · SASCO Quản lý kho" },
