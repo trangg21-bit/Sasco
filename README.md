@@ -47,6 +47,15 @@ Kiểm tra backend: `GET http://localhost:3001/api/health` trả về:
 { "status": "ok", "service": "sasco-backend" }
 ```
 
+## Chạy bằng F5 trong VS Code
+
+Mở thư mục gốc `sasco/` trong VS Code và chạy `npm run setup` nếu chưa cài dependencies.
+Trong **Run and Debug**, chọn **SASCO: Backend + Frontend** rồi nhấn **F5**.
+Cấu hình này chạy đồng thời NestJS ở cổng `3001` và frontend ở
+`http://localhost:5173`, tự mở trình duyệt khi Vite sẵn sàng.
+Cả hai ứng dụng theo dõi thay đổi mã nguồn. Backend hỗ trợ breakpoint TypeScript.
+Nhấn **Shift+F5** để dừng cả hai phiên chạy.
+
 ## Build và kiểm tra
 
 ```sh
