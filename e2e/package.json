@@ -1,0 +1,21 @@
+{
+  "name": "sasco-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test tests/admin-journey.spec.ts --headed",
+    "test:headed": "npm test",
+    "test:regression": "playwright test --grep-invert @journey",
+    "test:ui": "playwright test tests/admin-journey.spec.ts --ui",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit",
+    "install:browser": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "^22.16.5",
+    "@types/pg": "^8.23.0",
+    "pg": "^8.23.1",
+    "typescript": "^5.8.3"
+  }
+}
