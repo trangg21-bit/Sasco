@@ -26,7 +26,7 @@ test("inventory audit schema: EPC counts, scope, approval and handover invariant
   // Also validates pending DDL before the real migration. No tables or fixtures survive rollback.
   try {
     const exists = (await client.query("SELECT to_regclass('sasco.inventory_audits') AS name")).rows[0].name;
-    if (!exists) await client.query(readFileSync(resolve(__dirname, "../database/migrations/007-inventory-audits.sql"), "utf8"));
+    if (!exists) await client.query(readFileSync(resolve(__dirname, "../database/migrations/010-inventory-audits.sql"), "utf8"));
     const actor = randomUUID(), warehouse = randomUUID(), otherWarehouse = randomUUID(), shift = randomUUID();
     const sku = randomUUID(), audit = randomUUID(), run = randomUUID(), area = randomUUID();
     const suffix = randomUUID().slice(0, 8);

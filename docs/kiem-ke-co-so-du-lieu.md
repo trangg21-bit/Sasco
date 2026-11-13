@@ -1,6 +1,6 @@
 # Cơ sở dữ liệu kiểm kê và giao ca
 
-Migration: [007-inventory-audits.sql](../backend/database/migrations/007-inventory-audits.sql).
+Migration: [010-inventory-audits.sql](../backend/database/migrations/010-inventory-audits.sql).
 Business keys: [inventory-audit.keys.ts](../backend/src/features/inventory-audits/inventory-audit.keys.ts).
 
 Phạm vi tài liệu này: cấu trúc PostgreSQL cho 6 màn kiểm kê. API và giao diện đã triển khai:

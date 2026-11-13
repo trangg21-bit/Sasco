@@ -24,9 +24,9 @@ test("live inventory audit workflow across shifts and EPC source synchronization
   await client.query("SELECT pg_advisory_xact_lock(73102747)");
   try {
     if (!(await client.query("SELECT to_regclass('sasco.inventory_source_events') AS name")).rows[0].name)
-      await client.query(readFileSync(resolve(__dirname, "../database/migrations/008-inventory-audit-workflow.sql"), "utf8"));
+      await client.query(readFileSync(resolve(__dirname, "../database/migrations/011-inventory-audit-workflow.sql"), "utf8"));
     if (!(await client.query("SELECT 1 FROM information_schema.columns WHERE table_schema='sasco' AND table_name='inventory_source_events' AND column_name='payload_hash'")).rowCount)
-      await client.query(readFileSync(resolve(__dirname, "../database/migrations/010-inventory-audit-source-integrity.sql"), "utf8"));
+      await client.query(readFileSync(resolve(__dirname, "../database/migrations/012-inventory-audit-source-integrity.sql"), "utf8"));
     const suffix = randomUUID().slice(0, 8), warehouse = randomUUID(), shift = randomUUID(), sku = randomUUID();
     const giverId = randomUUID(), receiverId = randomUUID();
     for (const [id, name] of [[giverId, "Giver"], [receiverId, "Receiver"]]) {
