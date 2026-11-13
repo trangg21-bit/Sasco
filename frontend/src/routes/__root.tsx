@@ -18,6 +18,7 @@ import { AppHeader } from "@/components/app/AppHeader";
 import { WorkspaceProvider } from "@/components/app/workspace";
 import { useState } from "react";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AuthProvider } from "@/components/app/AuthProvider";
 
 function NotFoundComponent() {
   return (
@@ -103,7 +104,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Montserrat:wght@600;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Montserrat:wght@600;700&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -141,22 +145,24 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <WorkspaceProvider>
-        <TooltipProvider delayDuration={200}>
-          <div className="flex min-h-screen w-full bg-background">
-            <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <AppHeader />
-              <main className="flex-1 px-6 pb-8 pt-2">
-                <div className="mx-auto max-w-[1440px]">
-                  <Outlet />
-                </div>
-              </main>
+      <AuthProvider>
+        <WorkspaceProvider>
+          <TooltipProvider delayDuration={200}>
+            <div className="flex min-h-screen w-full bg-background">
+              <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <AppHeader />
+                <main className="flex-1 px-5 pb-6 pt-1">
+                  <div className="mx-auto max-w-[1260px]">
+                    <Outlet />
+                  </div>
+                </main>
+              </div>
             </div>
-          </div>
-          <Toaster position="top-right" richColors={false} closeButton />
-        </TooltipProvider>
-      </WorkspaceProvider>
+            <Toaster position="top-right" richColors={false} closeButton />
+          </TooltipProvider>
+        </WorkspaceProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

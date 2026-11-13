@@ -9,6 +9,7 @@ MỤC TIÊU
 Tạo một mẫu giao diện quản lý kho doanh nghiệp có cảm giác đáng tin cậy, chỉn chu và tự nhiên như phần mềm nội bộ được thiết kế thật cho SASCO. Đây là hệ thống vận hành kho, vì vậy ưu tiên khả năng đọc dữ liệu, thao tác nhanh, kiểm soát tồn kho và xử lý nghiệp vụ; không biến giao diện thành landing page quảng cáo.
 
 NHẬN DIỆN THƯƠNG HIỆU
+
 - Dùng đúng logo SASCO từ website chính thức hoặc tài nguyên thương hiệu chính thức.
 - Giữ nguyên tỷ lệ, hình dáng và màu của logo; không vẽ lại, biến dạng, thêm hiệu ứng hoặc tự tạo logo gần giống.
 - Nếu không truy cập được file logo chính thức, đặt một vùng logo có kích thước hợp lý và ghi rõ “SASCO logo” để thay sau. Không tự chế logo.
@@ -17,6 +18,7 @@ NHẬN DIỆN THƯƠNG HIỆU
 - Cảm giác tổng thể: hiện đại, chuyên nghiệp, sáng sủa, đáng tin cậy, phù hợp với doanh nghiệp dịch vụ sân bay và bán lẻ.
 
 PHONG CÁCH GIAO DIỆN
+
 - Giao diện phần mềm vận hành nội bộ thực tế, có mật độ thông tin vừa phải.
 - Bố cục rõ ràng, căn chỉnh nhất quán, khoảng trắng hợp lý; bảng dữ liệu là thành phần quan trọng.
 - Sidebar trái màu trắng hoặc xanh đậm rất nhẹ, header gọn, vùng nội dung chính nền sáng.
@@ -26,6 +28,7 @@ PHONG CÁCH GIAO DIỆN
 - Thiết kế responsive, nhưng ưu tiên màn hình desktop 1440px; bảng có thể cuộn ngang trên màn hình nhỏ.
 
 TRÁNH TUYỆT ĐỐI
+
 - Không dùng gradient nhiều màu, glassmorphism, nền phát sáng, neon hoặc hiệu ứng 3D.
 - Không dùng bố cục dashboard mẫu đại trà với quá nhiều card màu sắc, biểu đồ trang trí hoặc vòng tròn phần trăm không có ý nghĩa.
 - Không dùng chữ quá lớn, hero banner, hình minh họa AI, robot, hình khối trừu tượng hoặc ảnh stock không liên quan.
@@ -34,6 +37,7 @@ TRÁNH TUYỆT ĐỐI
 - Không để các nút, bộ lọc, số liệu hay biểu đồ chỉ mang tính trang trí. Mỗi thành phần phải phục vụ một thao tác hoặc thông tin cụ thể.
 
 NGÔN NGỮ VÀ NỘI DUNG
+
 - Toàn bộ giao diện dùng tiếng Việt.
 - Dùng dữ liệu mẫu thực tế, thống nhất định dạng ngày dd/mm/yyyy và tiền VND khi cần.
 - Tên hàng hóa có thể gắn với hoạt động bán lẻ và dịch vụ sân bay SASCO, ví dụ: hàng miễn thuế, đặc sản địa phương, đồ uống, thực phẩm đóng gói, vật tư vận hành.
@@ -41,6 +45,7 @@ NGÔN NGỮ VÀ NỘI DUNG
 - Không dùng lorem ipsum.
 
 KHUNG GIAO DIỆN
+
 1. Sidebar trái:
    - Logo SASCO ở trên cùng.
    - Tổng quan
@@ -85,9 +90,10 @@ KHUNG GIAO DIỆN
    - Điều chuyển kho: kho đi, kho đến, ngày điều chuyển, trạng thái và người phụ trách.
    - Kiểm kê: kỳ kiểm kê, kho, số mã hàng cần kiểm, chênh lệch và trạng thái.
    - Hàng hóa: mã SKU, tên, nhóm, đơn vị tính, barcode, tồn tối thiểu và trạng thái kinh doanh.
-   Mỗi màn hình cần có tiêu đề, bộ lọc, bảng phù hợp và nút hành động chính. Không cần triển khai nghiệp vụ backend, nhưng các nút và chuyển trang trong prototype cần có phản hồi UI hợp lý.
+     Mỗi màn hình cần có tiêu đề, bộ lọc, bảng phù hợp và nút hành động chính. Không cần triển khai nghiệp vụ backend, nhưng các nút và chuyển trang trong prototype cần có phản hồi UI hợp lý.
 
 TƯƠNG TÁC PROTOTYPE
+
 - Sidebar chuyển được giữa các trang.
 - Tìm kiếm và bộ lọc có thể thao tác được ở mức giao diện.
 - Nút “Tạo phiếu nhập”, “Tạo phiếu xuất”, “Điều chuyển”, “Kiểm kê” mở modal hoặc trang biểu mẫu phù hợp.
@@ -97,6 +103,7 @@ TƯƠNG TÁC PROTOTYPE
 - Dùng dữ liệu mẫu có tình huống đa dạng: phiếu nháp, chờ duyệt, đã duyệt, đã hoàn tất; hàng đủ, sắp hết và hết hàng.
 
 YÊU CẦU KỸ THUẬT
+
 - Xây dựng bằng React và Tailwind CSS, chia component rõ ràng.
 - Dùng dữ liệu mẫu tập trung để dễ thay bằng API sau này.
 - Đảm bảo các bảng, biểu mẫu, modal và sidebar có thể sử dụng được trong prototype.

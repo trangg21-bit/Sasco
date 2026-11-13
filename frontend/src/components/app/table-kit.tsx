@@ -1,18 +1,44 @@
 import { useMemo, useState, useEffect, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Inbox, RotateCcw, Search, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Inbox,
+  RotateCcw,
+  Search,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { dateKey } from "@/lib/format";
 
 export type SortState<T> = { key: keyof T; dir: "asc" | "desc" } | null;
 
-export function useTable<T>(rows: T[], opts: { search: (r: T) => string; pageSize?: number; initialSort?: SortState<T> | undefined; query?: string }) {
+export function useTable<T>(
+  rows: T[],
+  opts: {
+    search: (r: T) => string;
+    pageSize?: number;
+    initialSort?: SortState<T> | undefined;
+    query?: string;
+  },
+) {
   const controlled = opts.query !== undefined;
   const [internalQuery, setInternalQuery] = useState("");
   const query = controlled ? (opts.query as string) : internalQuery;
-  const setQuery = (v: string) => { if (!controlled) setInternalQuery(v); };
+  const setQuery = (v: string) => {
+    if (!controlled) setInternalQuery(v);
+  };
   const [sort, setSort] = useState<SortState<T>>(opts.initialSort ?? null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(opts.pageSize ?? 10);
@@ -22,12 +48,16 @@ export function useTable<T>(rows: T[], opts: { search: (r: T) => string; pageSiz
     let r = q ? rows.filter((x) => opts.search(x).toLowerCase().includes(q)) : rows.slice();
     if (sort) {
       r = r.slice().sort((a, b) => {
-        const av = a[sort.key], bv = b[sort.key];
+        const av = a[sort.key],
+          bv = b[sort.key];
         let c: number;
         if (typeof av === "number" && typeof bv === "number") c = av - bv;
         else {
-          const as = String(av), bs = String(bv);
-          c = /^\d{2}\/\d{2}\/\d{4}/.test(as) ? dateKey(as) - dateKey(bs) : as.localeCompare(bs, "vi");
+          const as = String(av),
+            bs = String(bv);
+          c = /^\d{2}\/\d{2}\/\d{4}/.test(as)
+            ? dateKey(as) - dateKey(bs)
+            : as.localeCompare(bs, "vi");
         }
         return sort.dir === "asc" ? c : -c;
       });
@@ -41,37 +71,92 @@ export function useTable<T>(rows: T[], opts: { search: (r: T) => string; pageSiz
   const safePage = Math.min(page, pageCount);
   const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
   const toggleSort = (key: keyof T) =>
-    setSort((s) => (!s || s.key !== key ? { key, dir: "asc" } : s.dir === "asc" ? { key, dir: "desc" } : null));
+    setSort((s) =>
+      !s || s.key !== key ? { key, dir: "asc" } : s.dir === "asc" ? { key, dir: "desc" } : null,
+    );
 
-  return { query, setQuery, sort, toggleSort, page: safePage, setPage, pageSize, setPageSize, pageCount, pageRows, filtered, total: filtered.length };
+  return {
+    query,
+    setQuery,
+    sort,
+    toggleSort,
+    page: safePage,
+    setPage,
+    pageSize,
+    setPageSize,
+    pageCount,
+    pageRows,
+    filtered,
+    total: filtered.length,
+  };
 }
 
 /**
  * Bộ lọc chỉ áp dụng khi bấm "Tìm kiếm": draft là giá trị đang chọn trên giao diện,
  * applied là giá trị bảng đang dùng để lọc. setLive dùng cho các control áp ngay (tab trạng thái).
  */
-export function useAppliedFilters<T extends Record<string, string>>(start: T, opts?: { neutral?: Partial<T>; onApply?: (a: T) => void }) {
+export function useAppliedFilters<T extends Record<string, string>>(
+  start: T,
+  opts?: { neutral?: Partial<T>; onApply?: (a: T) => void },
+) {
   const [initial] = useState(() => ({ ...start, ...opts?.neutral }) as T);
   const [draft, setDraft] = useState<T>(start);
   const [applied, setApplied] = useState<T>(start);
   const onApply = opts?.onApply;
   const set = <K extends keyof T>(k: K, v: T[K]) => setDraft((d) => ({ ...d, [k]: v }));
-  const setLive = <K extends keyof T>(k: K, v: T[K]) => { setDraft((d) => ({ ...d, [k]: v })); setApplied((a) => ({ ...a, [k]: v })); };
-  const apply = () => { setApplied(draft); onApply?.(draft); };
-  const reset = () => { setDraft(initial); setApplied(initial); onApply?.(initial); };
+  const setLive = <K extends keyof T>(k: K, v: T[K]) => {
+    setDraft((d) => ({ ...d, [k]: v }));
+    setApplied((a) => ({ ...a, [k]: v }));
+  };
+  const apply = () => {
+    setApplied(draft);
+    onApply?.(draft);
+  };
+  const reset = () => {
+    setDraft(initial);
+    setApplied(initial);
+    onApply?.(initial);
+  };
   const dirty = JSON.stringify(draft) !== JSON.stringify(applied);
   const hasApplied = JSON.stringify(applied) !== JSON.stringify(initial);
   return { draft, applied, set, setLive, apply, reset, dirty, hasApplied };
 }
 
-export function SortableHead<T>({ label, k, sort, onSort, align = "left", className }: {
-  label: string; k: keyof T; sort: SortState<T>; onSort: (k: keyof T) => void; align?: "left" | "right"; className?: string;
+export function SortableHead<T>({
+  label,
+  k,
+  sort,
+  onSort,
+  align = "left",
+  className,
+}: {
+  label: string;
+  k: keyof T;
+  sort: SortState<T>;
+  onSort: (k: keyof T) => void;
+  align?: "left" | "right";
+  className?: string;
 }) {
   const active = sort?.key === k;
   const Icon = !active ? ArrowUpDown : sort!.dir === "asc" ? ArrowUp : ArrowDown;
   return (
-    <th className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" && "text-right", className)} aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" onClick={() => onSort(k)} className={cn("inline-flex items-center gap-1 rounded px-1 -mx-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active && "text-foreground", align === "right" && "flex-row-reverse")}>
+    <th
+      className={cn(
+        "h-9 px-3 text-xs font-medium text-muted-foreground",
+        align === "right" && "text-right",
+        className,
+      )}
+      aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(k)}
+        className={cn(
+          "inline-flex items-center gap-1 rounded px-1 -mx-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          active && "text-foreground",
+          align === "right" && "flex-row-reverse",
+        )}
+      >
         {label}
         <Icon className={cn("size-3.5", !active && "opacity-40")} />
       </button>
@@ -79,14 +164,41 @@ export function SortableHead<T>({ label, k, sort, onSort, align = "left", classN
   );
 }
 
-export function Th({ children, align = "left", className }: { children?: ReactNode; align?: "left" | "right"; className?: string }) {
-  return <th className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" ? "text-right" : "text-left", className)}>{children}</th>;
+export function Th({
+  children,
+  align = "left",
+  className,
+}: {
+  children?: ReactNode;
+  align?: "left" | "right";
+  className?: string;
+}) {
+  return (
+    <th
+      className={cn(
+        "h-9 px-3 text-xs font-medium text-muted-foreground",
+        align === "right" ? "text-right" : "text-left",
+        className,
+      )}
+    >
+      {children}
+    </th>
+  );
 }
 
-export function DataTable({ children, minWidth = 960 }: { children: ReactNode; minWidth?: number }) {
+export function DataTable({
+  children,
+  minWidth = 960,
+}: {
+  children: ReactNode;
+  minWidth?: number;
+}) {
   return (
     <div className="w-full overflow-x-auto">
-      <table className="w-full text-left text-sm [&_tbody_tr]:h-14 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/60 [&_td]:px-4 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-4 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold" style={{ minWidth }}>
+      <table
+        className="w-full text-left text-sm [&_tbody_tr]:h-11 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/60 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/60 [&_td]:px-3.5 [&_td]:py-1.5 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-3.5 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold"
+        style={{ minWidth }}
+      >
         {children}
       </table>
     </div>
@@ -96,68 +208,177 @@ export function DataTable({ children, minWidth = 960 }: { children: ReactNode; m
 export function EmptyRow({ colSpan, onReset }: { colSpan: number; onReset?: () => void }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="py-14 text-center">
-        <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted"><Inbox className="size-6 text-muted-foreground" /></div>
-        <p className="mt-3 font-medium">Không tìm thấy dữ liệu phù hợp</p>
-        <p className="text-sm text-muted-foreground">Thử thay đổi từ khóa hoặc bộ lọc.</p>
-        {onReset && <Button variant="outline" size="sm" className="mt-3" onClick={onReset}>Xóa bộ lọc</Button>}
+      <td colSpan={colSpan} className="py-12 text-center">
+        <div className="mx-auto grid size-11 place-items-center rounded-xl bg-muted">
+          <Inbox className="size-5 text-muted-foreground" />
+        </div>
+        <p className="mt-2.5 text-sm font-medium">Không tìm thấy dữ liệu phù hợp</p>
+        <p className="text-xs text-muted-foreground">Thử thay đổi từ khóa hoặc bộ lọc.</p>
+        {onReset && (
+          <Button variant="outline" size="sm" className="mt-2.5 h-8 text-xs" onClick={onReset}>
+            Xóa bộ lọc
+          </Button>
+        )}
       </td>
     </tr>
   );
 }
 
-export function TablePagination({ page, pageCount, total, pageSize, setPage, setPageSize }: {
-  page: number; pageCount: number; total: number; pageSize: number; setPage: (p: number) => void; setPageSize: (n: number) => void;
+export function TablePagination({
+  page,
+  pageCount,
+  total,
+  pageSize,
+  setPage,
+  setPageSize,
+}: {
+  page: number;
+  pageCount: number;
+  total: number;
+  pageSize: number;
+  setPage: (p: number) => void;
+  setPageSize: (n: number) => void;
 }) {
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-5 py-3 text-sm text-muted-foreground">
-      <span>Hiển thị <span className="num font-medium text-foreground">{from}–{to}</span> trên <span className="num font-medium text-foreground">{total}</span> dòng</span>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
+      <span>
+        Hiển thị{" "}
+        <span className="num font-medium text-foreground">
+          {from}–{to}
+        </span>{" "}
+        trên <span className="num font-medium text-foreground">{total}</span> dòng
+      </span>
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
           <span>Số dòng</span>
           <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
-            <SelectTrigger className="h-8 w-[72px]"><SelectValue /></SelectTrigger>
-            <SelectContent>{[10, 20, 50].map((n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent>
+            <SelectTrigger className="h-7 w-[68px] text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[10, 20, 50].map((n) => (
+                <SelectItem key={n} value={String(n)} className="text-xs">
+                  {n}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" className="size-8" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Trang trước"><ChevronLeft className="size-4" /></Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-7"
+            disabled={page <= 1}
+            onClick={() => setPage(page - 1)}
+            aria-label="Trang trước"
+          >
+            <ChevronLeft className="size-3.5" />
+          </Button>
           {Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
-            <Button key={p} variant={p === page ? "default" : "ghost"} size="icon" className="num size-8" onClick={() => setPage(p)}>{p}</Button>
+            <Button
+              key={p}
+              variant={p === page ? "default" : "ghost"}
+              size="icon"
+              className="num size-7 text-xs"
+              onClick={() => setPage(p)}
+            >
+              {p}
+            </Button>
           ))}
-          <Button variant="outline" size="icon" className="size-8" disabled={page >= pageCount} onClick={() => setPage(page + 1)} aria-label="Trang sau"><ChevronRight className="size-4" /></Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-7"
+            disabled={page >= pageCount}
+            onClick={() => setPage(page + 1)}
+            aria-label="Trang sau"
+          >
+            <ChevronRight className="size-3.5" />
+          </Button>
         </div>
       </div>
     </div>
   );
 }
 
-export function SearchInput({ value, onChange, placeholder, className, onEnter }: { value: string; onChange: (v: string) => void; placeholder: string; className?: string; onEnter?: () => void }) {
+export function SearchInput({
+  value,
+  onChange,
+  placeholder,
+  className,
+  onEnter,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  className?: string;
+  onEnter?: () => void;
+}) {
   return (
-    <div className={cn("relative w-72", className)}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-10 rounded-full border-0 bg-muted pl-9 pr-8 focus-visible:bg-card"
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onEnter?.(); } }} />
+    <div className={cn("relative w-64", className)}>
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="h-9 rounded-full border-0 bg-muted pl-8 pr-7 text-xs focus-visible:bg-card"
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            onEnter?.();
+          }
+        }}
+      />
       {value && (
-        <button type="button" onClick={() => onChange("")} aria-label="Xóa tìm kiếm" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground">
-          <X className="size-3.5" />
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Xóa tìm kiếm"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+        >
+          <X className="size-3" />
         </button>
       )}
     </div>
   );
 }
 
-export function FilterSelect({ value, onChange, options, allLabel, className }: {
-  value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; allLabel: string; className?: string;
+export function FilterSelect({
+  value,
+  onChange,
+  options,
+  allLabel,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  allLabel: string;
+  className?: string;
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className={cn("h-10 w-48 bg-card", value !== "all" && "border-primary/40 text-primary", className)}><SelectValue /></SelectTrigger>
+      <SelectTrigger
+        className={cn(
+          "h-9 w-44 bg-card text-xs",
+          value !== "all" && "border-primary/40 text-primary",
+          className,
+        )}
+      >
+        <SelectValue />
+      </SelectTrigger>
       <SelectContent>
-        <SelectItem value="all">{allLabel}</SelectItem>
-        {options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+        <SelectItem value="all" className="text-xs">
+          {allLabel}
+        </SelectItem>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value} className="text-xs">
+            {o.label}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );
@@ -165,21 +386,57 @@ export function FilterSelect({ value, onChange, options, allLabel, className }: 
 
 export const toOptions = (xs: readonly string[]) => xs.map((x) => ({ value: x, label: x }));
 
-export function SearchButton({ onClick, dirty, className }: { onClick: () => void; dirty?: boolean; className?: string }) {
+export function SearchButton({
+  onClick,
+  dirty,
+  className,
+}: {
+  onClick: () => void;
+  dirty?: boolean;
+  className?: string;
+}) {
   return (
-    <Button type="button" onClick={onClick} className={cn("relative shrink-0", className)}>
-      <Search className="size-4" />
+    <Button
+      type="button"
+      onClick={onClick}
+      className={cn("relative h-9 shrink-0 text-xs", className)}
+    >
+      <Search className="size-3.5" />
       Tìm kiếm
-      {dirty && <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-warning ring-2 ring-card" aria-hidden="true" />}
+      {dirty && (
+        <span
+          className="absolute -right-1 -top-1 size-2 rounded-full bg-warning ring-2 ring-card"
+          aria-hidden="true"
+        />
+      )}
     </Button>
   );
 }
 
-export function ResetFilters({ onClick, disabled, className }: { onClick: () => void; disabled?: boolean; className?: string }) {
+export function ResetFilters({
+  onClick,
+  disabled,
+  className,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
   return (
-    <Button type="button" variant="outline" size="icon" onClick={onClick} disabled={disabled} aria-label="Xóa lọc" title="Xóa lọc"
-      className={cn("group size-10 shrink-0 text-muted-foreground hover:border-primary/40 hover:bg-primary-soft hover:text-primary active:scale-95 active:bg-primary/15 disabled:opacity-45 [&_svg]:transition-transform [&_svg]:duration-300 group-hover:[&_svg]:-rotate-180", className)}>
-      <RotateCcw className="size-4" />
+    <Button
+      type="button"
+      variant="outline"
+      size="icon"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label="Xóa lọc"
+      title="Xóa lọc"
+      className={cn(
+        "group size-9 shrink-0 text-muted-foreground hover:border-primary/40 hover:bg-primary-soft hover:text-primary active:scale-95 active:bg-primary/15 disabled:opacity-45 [&_svg]:transition-transform [&_svg]:duration-300 group-hover:[&_svg]:-rotate-180",
+        className,
+      )}
+    >
+      <RotateCcw className="size-3.5" />
     </Button>
   );
 }

@@ -1,4 +1,15 @@
-import { LayoutDashboard, Package, Boxes, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ClipboardCheck, Truck, FileBarChart, UsersRound } from "lucide-react";
+import {
+  LayoutDashboard,
+  Package,
+  Boxes,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  ArrowLeftRight,
+  ClipboardCheck,
+  Truck,
+  FileBarChart,
+  UsersRound,
+} from "lucide-react";
 
 export const navItems = [
   { to: "/", label: "Tổng quan", icon: LayoutDashboard },
@@ -13,4 +24,5 @@ export const navItems = [
   { to: "/nguoi-dung", label: "Người dùng & phân quyền", icon: UsersRound },
 ] as const;
 
-export const pageTitle = (path: string) => (path === "/" ? "Tổng quan kho" : navItems.find((n) => n.to === path)?.label ?? "");
+export const pageTitle = (path: string) =>
+  path === "/" ? "Tổng quan kho" : (navItems.find((n) => n.to === path)?.label ?? "");

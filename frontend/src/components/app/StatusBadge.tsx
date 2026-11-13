@@ -11,17 +11,43 @@ const toneClass: Record<Tone, string> = {
 };
 
 const statusTone: Record<string, Tone> = {
-  "Đủ hàng": "success", "Sắp hết": "warning", "Hết hàng": "danger",
-  "Nháp": "neutral", "Chờ duyệt": "warning", "Đã duyệt": "info", "Đang vận chuyển": "brand",
-  "Đang kiểm": "brand", "Hoàn tất": "success", "Đã hủy": "neutral",
-  "Đang kinh doanh": "success", "Tạm ngưng": "warning", "Ngừng kinh doanh": "neutral",
-  "Đang hợp tác": "success", "Tạm dừng": "neutral", "Hoạt động": "success", "Đã khóa": "neutral",
+  "Đủ hàng": "success",
+  "Sắp hết": "warning",
+  "Hết hàng": "danger",
+  Nháp: "neutral",
+  "Chờ duyệt": "warning",
+  "Đã duyệt": "info",
+  "Đang vận chuyển": "brand",
+  "Đang kiểm": "brand",
+  "Hoàn tất": "success",
+  "Đã hủy": "neutral",
+  "Đang kinh doanh": "success",
+  "Tạm ngưng": "warning",
+  "Ngừng kinh doanh": "neutral",
+  "Đang hợp tác": "success",
+  "Tạm dừng": "neutral",
+  "Hoạt động": "success",
+  "Đã khóa": "neutral",
 };
 
-export function StatusBadge({ status, className, tone: forced }: { status: string; className?: string; tone?: Tone }) {
+export function StatusBadge({
+  status,
+  className,
+  tone: forced,
+}: {
+  status: string;
+  className?: string;
+  tone?: Tone;
+}) {
   const tone = forced ?? statusTone[status] ?? "neutral";
   return (
-    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold", toneClass[tone], className)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold",
+        toneClass[tone],
+        className,
+      )}
+    >
       <span className="size-1.5 rounded-full bg-current opacity-80" aria-hidden />
       {status}
     </span>
