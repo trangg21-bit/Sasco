@@ -280,14 +280,27 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
       fields.push(["Thành viên", names((row.entity as AdminWarehouse).userIds, data!.users)]);
     if (resource === AdminResource.Groups) {
       const group = row.entity as AdminGroup;
+      const grantedPermissions = data!.permissionCatalog.filter((p) =>
+        group.permissions.includes(p.key),
+      );
       fields.push(
         ["Thành viên", names(group.userIds, data!.users)],
         [
           "Chi tiết quyền",
-          data!.permissionCatalog
-            .filter((p) => group.permissions.includes(p.key))
-            .map((p) => p.label)
-            .join(", ") || "Chưa cấp quyền",
+          grantedPermissions.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {grantedPermissions.map((p) => (
+                <span
+                  key={p.key}
+                  className="inline-flex items-center rounded-md border border-border/70 bg-muted/60 px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs"
+                >
+                  {p.label}
+                </span>
+              ))}
+            </div>
+          ) : (
+            "Chưa cấp quyền"
+          ),
         ],
       );
     }
@@ -516,10 +529,10 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
                   if (!open) setSelected(null);
                 }}
               >
-                <DialogContent className="sm:max-w-lg">
-                  <DialogHeader className="border-b border-border/60 pb-3 text-left">
+                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                  <DialogHeader className="border-b border-border/60 pb-3.5 text-left">
                     <div className="flex items-center gap-2.5">
-                      <DialogTitle className="num text-lg font-semibold">
+                      <DialogTitle className="num text-xl font-bold">
                         {selected.name}
                       </DialogTitle>
                       {selected.status && <StatusBadge status={selected.status} />}
@@ -528,13 +541,16 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
                       Chi tiết {info.single}
                     </DialogDescription>
                   </DialogHeader>
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-3.5 py-3 text-sm">
-                    {detailFields(selected).map(([k, v]) => (
-                      <div key={k}>
-                        <dt className="text-xs text-muted-foreground">{k}</dt>
-                        <dd className="mt-0.5 font-medium text-foreground">{v}</dd>
-                      </div>
-                    ))}
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-4 py-4 sm:grid-cols-2 text-sm">
+                    {detailFields(selected).map(([k, v]) => {
+                      const isFull = k === "Chi tiết quyền" || k === "Mô tả" || k === "Địa chỉ";
+                      return (
+                        <div key={k} className={cn(isFull && "sm:col-span-2")}>
+                          <dt className="text-xs font-medium text-muted-foreground">{k}</dt>
+                          <dd className="mt-1 font-medium text-foreground">{v}</dd>
+                        </div>
+                      );
+                    })}
                   </dl>
                   <DialogFooter className="flex items-center justify-end gap-2 border-t border-border/60 pt-3">
                     <Button variant="outline" onClick={() => setSelected(null)}>

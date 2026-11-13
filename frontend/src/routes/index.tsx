@@ -381,7 +381,7 @@ function Dashboard() {
           }
           action={
             <Link
-              to="/ton-kho"
+              to="/inventory"
               className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
             >
               Xem tồn kho <ChevronRight className="size-3.5" />
