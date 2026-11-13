@@ -84,8 +84,6 @@ export const RECEIPT_STATUS_OPTIONS = Object.values(ReceiptStatus).map((s) => ({
 /** Giới hạn khớp backend. */
 export const MAX_RECEIPT_LINES = 1000;
 export const MAX_RECEIPT_QUANTITY = 1_000_000;
-export const MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
-export const IMPORT_FILE_EXTENSION = ".xlsx";
 export const SUPPLIER_MAX_LENGTH = 150;
 export const INVOICE_MAX_LENGTH = 50;
 export const LOT_MAX_LENGTH = 50;

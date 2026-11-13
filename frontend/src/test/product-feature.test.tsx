@@ -1,0 +1,144 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ProductAction, ProductApi, productCategoryPath, productPath } from "@/constants/product.constants";
+import { ProductPage } from "@/features/products";
+import { CategoryKind } from "@/types/category.types";
+import { ProductStatus } from "@/types/product.types";
+
+vi.mock("@/components/app/AuthProvider", () => ({ useAuth: () => ({ can: () => true, user: null }) }));
+
+const product = {
+  id: "p1", code: "AO-THUN", name: "Áo thun SASCO", unitName: "Cái", unitId: "u1", productTypeId: "t1", productTypeName: "Hàng miễn thuế",
+  productGroupId: "g1", productGroupName: "Rượu", description: "Áo cotton", attributes: [{ name: "Size", values: ["S", "M"] }],
+  status: ProductStatus.Active, skuCount: 2, createdAt: "2026-11-12T03:00:00.000Z", updatedAt: "2026-11-12T03:00:00.000Z",
+};
+const sku = (code: string, size: string) => ({ id: code, code, name: `Áo thun - ${size}`, attributes: { Size: size }, barcode: null, active: true });
+
+const calls: { path: string; method: string; search: URLSearchParams; body?: unknown }[] = [];
+const last = (method: string) => calls.filter((c) => c.method === method).at(-1);
+
+beforeEach(() => {
+  calls.length = 0;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const u = new URL(url);
+    const path = u.pathname.replace(/^\/api/, "");
+    const method = init?.method ?? "GET";
+    calls.push({ path, method, search: u.searchParams, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
+    const json = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
+    if (path === ProductApi.Base && method === "GET") return json({ items: [product], total: 1, page: 1, pageSize: 10 });
+    if (path === ProductApi.Summary) return json({ total: 7, active: 5, discontinued: 2, skuCount: 31 });
+    if (path === productPath("p1") && method === "GET") return json({ ...product, skus: [sku("AO-THUN-S", "S"), sku("AO-THUN-M", "M")] });
+    if (path === productCategoryPath(CategoryKind.ProductTypes)) return json([{ id: "t1", code: "MIEN-THUE", name: "Hàng miễn thuế" }]);
+    if (path === productCategoryPath(CategoryKind.ProductGroups)) return json([{ id: "g1", code: "RUOU", name: "Rượu", productTypeId: "t1", productTypeName: "Hàng miễn thuế" }]);
+    if (path === productCategoryPath(CategoryKind.Units)) return json([{ id: "u1", code: "CAI", name: "Cái" }]);
+    if (path === ProductApi.Base && method === "POST") return json({ ...product, skuCount: 2 });
+    if (path === productPath("p1") && method === "PUT") return json(product);
+    if (path === productPath("p1", ProductAction.Status)) return json({ ...product, status: ProductStatus.Discontinued });
+    if (path === productPath("p1") && method === "DELETE") return json({ deleted: true });
+    return { ok: false, status: 404, json: async () => ({ message: `unmocked ${method} ${path}` }) };
+  }));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const renderPage = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ProductPage /></QueryClientProvider>);
+
+const openRowMenu = async (name: RegExp) => {
+  const trigger = (await screen.findAllByRole("button", { name: "Thao tác" }))[0]!;
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+};
+
+describe("Quản lý sản phẩm", () => {
+  it("hiện thẻ số liệu và danh sách sản phẩm kèm loại, nhóm, số SKU, trạng thái", async () => {
+    renderPage();
+    expect(await screen.findByText("AO-THUN")).toBeInTheDocument();
+    expect(await screen.findByText("31")).toBeInTheDocument();
+    expect(screen.getByText("Hàng miễn thuế", { selector: "td" })).toBeInTheDocument();
+    expect(screen.getByText("Kích hoạt", { selector: "td span" })).toBeInTheDocument();
+  });
+
+  it("thẻ số liệu và xuất Excel dùng cùng bộ lọc với danh sách", async () => {
+    renderPage();
+    await screen.findByText("AO-THUN");
+    fireEvent.change(screen.getByPlaceholderText("Mã hoặc tên sản phẩm"), { target: { value: "áo" } });
+    fireEvent.click(screen.getByRole("button", { name: /Tìm kiếm/ }));
+    await waitFor(() => expect(calls.some((c) => c.path === ProductApi.Summary && c.search.get("q") === "áo")).toBe(true));
+    expect(calls.some((c) => c.path === ProductApi.Base && c.method === "GET" && c.search.get("q") === "áo")).toBe(true);
+  });
+
+  it("xem chi tiết: tải sản phẩm kèm danh sách SKU", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByText("AO-THUN"));
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: /SKU \(2\)/ }), { button: 0 });
+    expect(await screen.findByText("AO-THUN-S")).toBeInTheDocument();
+    expect(screen.getByText("AO-THUN-M")).toBeInTheDocument();
+  });
+
+  it("thêm sản phẩm: chặn khi thiếu thông tin, rồi gửi đúng thân yêu cầu (có cờ tạo SKU)", async () => {
+    renderPage();
+    await screen.findByText("AO-THUN");
+    fireEvent.click(screen.getByRole("button", { name: /Thêm sản phẩm/ }));
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Thêm sản phẩm" }));
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    expect(within(dialog).getAllByRole("alert").length).toBeGreaterThan(0);
+
+    fireEvent.change(within(dialog).getByLabelText(/Mã sản phẩm/), { target: { value: "ao-polo" } });
+    fireEvent.change(within(dialog).getByLabelText(/Tên sản phẩm/), { target: { value: "Áo polo" } });
+    fireEvent.click(within(dialog).getAllByRole("combobox")[0]!);
+    fireEvent.click(await screen.findByText("Hàng miễn thuế › Rượu"));
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    fireEvent.click(within(dialog).getAllByRole("combobox")[1]!);
+    fireEvent.click(within(await screen.findByRole("listbox")).getByText("Cái"));
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    fireEvent.click(within(dialog).getByRole("button", { name: /Thêm đặc tính/ }));
+    fireEvent.change(within(dialog).getByPlaceholderText("VD: Size"), { target: { value: "Size" } });
+    fireEvent.change(within(dialog).getByPlaceholderText("VD: S, M, L"), { target: { value: "S, M" } });
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Thêm sản phẩm" }));
+
+    await waitFor(() => expect(last("POST")).toBeDefined());
+    expect(last("POST")?.body).toEqual({
+      code: "ao-polo", name: "Áo polo", productGroupId: "g1", unitId: "u1", description: "", attributes: [{ name: "Size", values: ["S", "M"] }], generateSkus: true,
+    });
+  });
+
+  it("sửa sản phẩm: nạp sẵn dữ liệu, không gửi mã sản phẩm", async () => {
+    renderPage();
+    await screen.findByText("AO-THUN");
+    await openRowMenu(/Chỉnh sửa/);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/Tên sản phẩm/)).toHaveValue("Áo thun SASCO");
+    fireEvent.change(within(dialog).getByLabelText(/Tên sản phẩm/), { target: { value: "Áo thun mới" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu thay đổi" }));
+    await waitFor(() => expect(last("PUT")).toBeDefined());
+    expect(last("PUT")?.body).toEqual({
+      name: "Áo thun mới", productGroupId: "g1", unitId: "u1", description: "Áo cotton", attributes: [{ name: "Size", values: ["S", "M"] }],
+    });
+  });
+
+  it("ngừng bán: hỏi xác nhận (cảnh báo SKU) rồi mới gọi API đổi trạng thái", async () => {
+    renderPage();
+    await screen.findByText("AO-THUN");
+    await openRowMenu(/Ngừng bán/);
+    const confirm = await screen.findByRole("alertdialog");
+    expect(within(confirm).getByText(/SKU của sản phẩm cũng bị ngưng dùng/)).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Ngừng bán" }));
+    await waitFor(() => expect(last("PATCH")).toBeDefined());
+    expect(last("PATCH")?.path).toBe(productPath("p1", ProductAction.Status));
+    expect(last("PATCH")?.body).toEqual({ status: ProductStatus.Discontinued });
+  });
+
+  it("xóa sản phẩm: hỏi xác nhận rồi gọi API xóa", async () => {
+    renderPage();
+    await screen.findByText("AO-THUN");
+    await openRowMenu(/Xóa/);
+    fireEvent.click(await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Xóa sản phẩm" }));
+    await waitFor(() => expect(last("DELETE")?.path).toBe(productPath("p1")));
+  });
+});

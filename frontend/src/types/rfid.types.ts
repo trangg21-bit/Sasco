@@ -11,6 +11,10 @@ export interface RfidTag {
   id: string;
   epc: string;
   skuId: string;
+  skuCode: string;
+  skuName: string;
+  productName: string;
+  unit: string;
   status: RfidStatus;
   warehouseId: string | null;
   warehouseName: string | null;

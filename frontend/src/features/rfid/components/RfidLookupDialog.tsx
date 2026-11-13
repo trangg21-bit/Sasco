@@ -14,7 +14,9 @@ import type { RfidTag } from "@/types/rfid.types";
 
 const columns: TableColumn<RfidTag>[] = [
   { key: "epc", title: "Mã RFID", allowCopy: true, bold: true },
-  { key: "skuId", title: "SKU", maxLength: 12 },
+  { key: "skuCode", title: "SKU" },
+  { key: "skuName", title: "Tên hàng", maxLength: 30 },
+  { key: "unit", title: "ĐVT" },
   { key: "status", title: "Trạng thái", type: "status", statusMap: RFID_STATUS_MAP },
   { key: "warehouseName", title: "Kho hiện tại", render: (t) => t.warehouseName ?? "—" },
   { key: "labelTemplateName", title: "Mẫu tem", render: (t) => t.labelTemplateName ?? "—" },

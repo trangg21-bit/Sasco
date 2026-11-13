@@ -14,6 +14,12 @@ export const Permission = {
   ReceiptsRead: "receipts.read",
   ReceiptsWrite: "receipts.write",
   InventoryRead: "inventory.read",
+  ProductsRead: "products.read",
+  ProductsWrite: "products.write",
+  SkusRead: "skus.read",
+  SkusWrite: "skus.write",
+  CategoriesRead: "categories.read",
+  CategoriesWrite: "categories.write",
 } as const;
 export const AdminResource = {
   Users: "users",
@@ -45,7 +51,12 @@ export const AdminStatus = { Active: "Hoạt động", Locked: "Đã khóa", Sus
 export const AppRoute = {
   Overview: "/",
   Products: "/products",
+  Skus: "/skus",
+  ProductTypes: "/categories/product-types",
+  ProductGroups: "/categories/product-groups",
+  Units: "/categories/units",
   Inventory: "/inventory",
+  InventoryMovements: "/inventory-movements",
   Receipts: "/receipts",
   Issues: "/issues",
   Transfers: "/transfers",
@@ -57,7 +68,7 @@ export const AppRoute = {
   Shifts: "/shifts",
   Warehouses: "/warehouses",
   Rfid: "/rfid",
-  LabelTemplates: "/cau-hinh-tem",
+  LabelTemplates: "/label-templates",
 } as const;
 export interface AdminUser {
   id: string;

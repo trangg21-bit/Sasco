@@ -7,6 +7,7 @@ const base = "/rfid";
 export interface RfidListParams {
   q?: unknown;
   status?: unknown;
+  skuId?: unknown;
   warehouseId?: unknown;
   labelTemplateId?: unknown;
   /** "tênCột asc|desc" — lấy từ SearchRequest.sorting của CommonTable */

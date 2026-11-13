@@ -7,6 +7,7 @@ import { listAssignedWarehouses } from "../../common/warehouses";
 import { likeContains, offsetOf, orderBy, Page } from "../../common/pagination";
 import { DatabaseService } from "../../database.service";
 import { LabelTemplatesService } from "../label-templates/label-templates.service";
+import { SkusService } from "../skus/skus.service";
 import { AssignLabelInput, ChangeStatusInput, GenerateRfidInput, RfidListQuery } from "./dto/rfid.dto";
 import { RFID_TRANSITIONS, RfidStatus, RfidStatusValue, RfidTagView } from "./entities/rfid-tag.entity";
 
@@ -14,16 +15,18 @@ const STATUS_LABEL: Record<RfidStatusValue, string> = {
   created: "Mới tạo", in_stock: "Trong kho", sold: "Đã bán", lost: "Thất lạc", void: "Ngưng sử dụng",
 };
 
-const SELECT = `SELECT t.id, t.epc, t.sku_id AS "skuId", t.status, t.warehouse_id AS "warehouseId", w.name AS "warehouseName",
+const SELECT = `SELECT t.id, t.epc, t.sku_id AS "skuId", k.code AS "skuCode", k.name AS "skuName", pr.name AS "productName", pr.unit, t.status, t.warehouse_id AS "warehouseId", w.name AS "warehouseName",
   t.receipt_line_id AS "receiptLineId", t.label_template_id AS "labelTemplateId", lt.name AS "labelTemplateName",
   t.stocked_at AS "stockedAt", t.void_reason AS "voidReason", ${auditColumns("t")}
   FROM sasco.rfid_tags t
   LEFT JOIN sasco.warehouses w ON w.id = t.warehouse_id
+  LEFT JOIN sasco.skus k ON k.id = t.sku_id
+  LEFT JOIN sasco.products pr ON pr.id = k.product_id
   LEFT JOIN sasco.label_templates lt ON lt.id = t.label_template_id`;
 
 /** Cột client được phép sắp xếp → biểu thức SQL. */
 const SORTABLE = {
-  epc: "t.epc", skuId: "t.sku_id", status: "t.status", warehouseName: "w.name", labelTemplateName: "lt.name",
+  epc: "t.epc", skuCode: "k.code", skuName: "k.name", status: "t.status", warehouseName: "w.name", labelTemplateName: "lt.name",
   stockedAt: "t.stocked_at", createdAt: "t.created_at", updatedAt: "t.updated_at",
 };
 
@@ -38,7 +41,7 @@ const INSERT_CHUNK = 5000;
 
 @Injectable()
 export class RfidService {
-  constructor(private readonly db: DatabaseService, private readonly labels: LabelTemplatesService) {}
+  constructor(private readonly db: DatabaseService, private readonly labels: LabelTemplatesService, private readonly skus: SkusService) {}
 
   async list(actor: SessionUser, query: RfidListQuery): Promise<Page<RfidTagView>> {
     const values: unknown[] = [actor.warehouseIds];
@@ -58,6 +61,9 @@ export class RfidService {
     return { items: rows, total, page: query.page, pageSize: query.pageSize };
   }
 
+  /** SKU đang hoạt động khớp từ khóa, cho ô chọn SKU khi tạo / lọc RFID. */
+  skuOptions(q: string | undefined) { return this.skus.options(q); }
+
   myWarehouses(actor: SessionUser) { return listAssignedWarehouses(this.db.pool, actor); }
 
   async get(actor: SessionUser, id: string, client?: Pick<PoolClient, "query">): Promise<RfidTagView> {
@@ -76,6 +82,7 @@ export class RfidService {
   /** Tạo hàng loạt RFID `created` cho SKU. Chưa kiểm tra SKU tồn tại vì bảng SKU chưa có trong database. */
   async generate(actor: SessionUser, input: GenerateRfidInput): Promise<{ skuId: string; quantity: number; labelTemplateId: string | null; items: { id: string; epc: string }[] }> {
     return this.db.transaction(async client => {
+      await this.skus.assertUsable(client, [input.skuId]);
       const labelTemplateId = await this.labels.usableId(client, input.labelTemplateId);
       const items = await this.insertTags(client, { skuId: input.skuId, quantity: input.quantity, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });
       return { skuId: input.skuId, quantity: items.length, labelTemplateId, items };

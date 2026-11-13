@@ -37,10 +37,13 @@ export class ReceiptLine extends AuditEntity {
   expiryDate!: string | null;
 }
 
+/** Dòng phiếu kèm mã và tên SKU (khi xem chi tiết). */
+export interface ReceiptLineView extends ReceiptLine { skuCode: string; skuName: string }
+
 /** Phiếu kèm tên kho / người dùng; `lines` chỉ có khi xem chi tiết. */
 export interface ReceiptView extends Receipt {
   warehouseName: string;
   createdByName: string;
   completedByName: string | null;
-  lines?: ReceiptLine[];
+  lines?: ReceiptLineView[];
 }

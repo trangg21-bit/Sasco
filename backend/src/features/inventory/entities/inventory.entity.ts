@@ -24,9 +24,11 @@ export class InventoryMovement extends AuditEntity {
   note!: string | null;
 }
 
-export interface InventoryBalanceView extends InventoryBalance { warehouseName: string }
+export interface InventoryBalanceView extends InventoryBalance { warehouseName: string; skuCode: string; skuName: string }
 export interface InventoryMovementView extends InventoryMovement {
   warehouseName: string;
+  skuCode: string;
+  skuName: string;
   /** Mã chứng từ (vd mã phiếu nhập) nếu tra được */
   refCode: string | null;
   createdByName: string;

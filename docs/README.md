@@ -7,6 +7,15 @@ Tài liệu tổng quan cho các chức năng do **Hậu** phụ trách trong b�
 | [chuc-nang.md](chuc-nang.md) | Chi tiết 4 chức năng: quyền, thao tác, trạng thái, quy tắc, mẫu import, API đề xuất |
 | [co-so-du-lieu.md](co-so-du-lieu.md) | 7 bảng của Hậu (đều có trường audit), sơ đồ quan hệ, các bảng liên quan |
 
+## Tài liệu bổ sung: phần của Toàn
+
+| Tài liệu | Nội dung |
+| --- | --- |
+| [danh-muc.md](danh-muc.md) | Quản lý danh mục: Loại hàng hóa, Nhóm hàng hóa, Đơn vị tính (menu cha "Danh mục" có 3 mục con, mỗi danh mục một màn hình) |
+| [san-pham.md](san-pham.md) | Quản lý sản phẩm: danh sách, tạo tay, import Excel, chi tiết, cập nhật, kích hoạt / ngừng bán, xuất danh sách; liên kết với danh mục và SKU |
+
+Thứ tự làm: danh mục trước, sản phẩm sau (sản phẩm chọn danh mục), SKU đã có.
+
 ## Phạm vi
 
 | # | Nhóm | Chức năng | Ghi chú phối hợp |

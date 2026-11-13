@@ -6,7 +6,10 @@ import type { RfidTag } from "@/types/rfid.types";
 const fields: ViewField[] = [
   { key: "epc", label: "Mã RFID (EPC)", layout: { columns: 12 } },
   { key: "status", label: "Trạng thái", type: "status", statusMap: RFID_STATUS_MAP },
-  { key: "skuId", label: "SKU" },
+  { key: "skuCode", label: "SKU" },
+  { key: "skuName", label: "Tên hàng" },
+  { key: "productName", label: "Sản phẩm" },
+  { key: "unit", label: "Đơn vị tính" },
   { key: "warehouseName", label: "Kho hiện tại" },
   { key: "labelTemplateName", label: "Mẫu tem" },
   { key: "stockedAt", label: "Vào kho lúc", type: "datetime" },

@@ -28,7 +28,8 @@ const fields: ViewField[] = [
   { key: key("createdAt"), label: "Tạo lúc", type: "datetime" },
   { key: key("lines"), label: "Chi tiết sản phẩm", type: "array", layout: { columns: 12 },
     columns: [
-      { key: lineKey("skuId"), label: "SKU" },
+      { key: lineKey("skuCode"), label: "SKU" },
+      { key: lineKey("skuName"), label: "Tên hàng" },
       { key: lineKey("quantity"), label: "Số lượng", type: "number" },
       { key: lineKey("unitCost"), label: "Giá nhập", type: "money" },
       { key: lineKey("lineAmount"), label: "Thành tiền", type: "money" },

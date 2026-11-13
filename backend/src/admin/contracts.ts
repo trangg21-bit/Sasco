@@ -17,6 +17,12 @@ export const permissionCatalog = [
   { key: Permission.ReceiptsRead, label: "Xem, xuất danh sách phiếu nhập" },
   { key: Permission.ReceiptsWrite, label: "Tạo, sửa, hoàn tất, hủy phiếu nhập" },
   { key: Permission.InventoryRead, label: "Xem tồn kho và lịch sử biến động" },
+  { key: Permission.SkusRead, label: "Xem sản phẩm và SKU" },
+  { key: Permission.SkusWrite, label: "Tạo sản phẩm, tự động sinh và quản lý SKU" },
+  { key: Permission.CategoriesRead, label: "Xem danh mục (loại, nhóm hàng hóa, đơn vị tính)" },
+  { key: Permission.CategoriesWrite, label: "Quản lý danh mục (loại, nhóm hàng hóa, đơn vị tính)" },
+  { key: Permission.ProductsRead, label: "Xem, xuất danh sách sản phẩm" },
+  { key: Permission.ProductsWrite, label: "Thêm, import, sửa, đổi trạng thái sản phẩm" },
 ] as const;
 export const permissionKeys = permissionCatalog.map(p => p.key);
 const name = z.string().trim().min(1, "Tên không được để trống").max(150);

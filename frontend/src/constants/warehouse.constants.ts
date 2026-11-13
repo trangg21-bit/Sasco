@@ -2,6 +2,7 @@
 export enum WarehouseRoute {
   Rfid = "/rfid/warehouses",
   Receipts = "/receipts/warehouses",
+  Inventory = "/inventory/warehouses",
 }
 
 export enum WarehouseQueryKey {

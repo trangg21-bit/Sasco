@@ -1,10 +1,20 @@
 import { BadRequestException } from "@nestjs/common";
 import * as ExcelJS from "exceljs";
+import { ExcelCell, findColumn, ImportError, normalizeHeader, styleHeaderRow, workbookToBuffer } from "../../common/excel";
 import { MAX_LINES, receiptLineSchema, ReceiptLineInput } from "./dto/receipt.dto";
 import { RECEIPT_STATUS_LABEL, ReceiptStatusValue } from "./entities/receipt.entity";
 
-export interface ImportError { row: number; message: string }
-export interface ImportResult { lines: ReceiptLineInput[]; errors: ImportError[]; totalRows: number }
+/** Dòng import đã tra được SKU: kèm mã và tên SKU để hiển thị trên form. */
+export type { ImportError };
+export interface ImportedLine extends ReceiptLineInput { skuCode: string; skuName: string }
+export interface ImportResult { lines: ImportedLine[]; errors: ImportError[]; totalRows: number }
+
+/** Dòng Excel đã kiểm tra số lượng / giá / lô / hạn dùng; `sku` là mã hoặc ID người dùng nhập, chưa tra database. */
+export interface ParsedImportRow { row: number; sku: string; quantity: number; unitCost: number | null; lotNo: string | null; expiryDate: string | null }
+export interface ParsedImport { parsed: ParsedImportRow[]; errors: ImportError[]; totalRows: number }
+
+/** SKU tra được từ database (khóa là mã hoặc ID viết thường). */
+export interface SkuRef { id: string; code: string; name: string }
 
 export interface ReceiptExportRow {
   code: string; warehouseName: string; supplierName: string; receiptDate: string; invoiceNo: string | null; status: ReceiptStatusValue;
@@ -20,43 +30,11 @@ const HEADERS = {
   expiryDate: ["hạn dùng", "han dung", "expiry", "expiry date"],
 } as const;
 
-/** Giá trị ô Excel (có thể là Date, công thức, rich text…) → chuỗi / số / Date đơn giản. */
-function cellValue(v: ExcelJS.CellValue): string | number | Date | null {
-  if (v === null || v === undefined) return null;
-  if (typeof v === "string") return v.trim() || null;
-  if (typeof v === "number" || v instanceof Date) return v;
-  if (typeof v === "boolean") return v ? "true" : "false";
-  if (typeof v === "object") {
-    if ("result" in v) return cellValue(v.result as ExcelJS.CellValue);
-    if ("richText" in v) return v.richText.map(t => t.text).join("").trim() || null;
-    if ("text" in v) return String(v.text).trim() || null;
-  }
-  return null;
-}
-
-/** Đọc sheet đầu tiên của file .xlsx thành mảng dòng (chỉ số 0 = cột A). */
-export async function readSheetRows(buffer: Buffer): Promise<(string | number | Date | null)[][]> {
-  const workbook = new ExcelJS.Workbook();
-  try {
-    await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer);
-  } catch {
-    throw new BadRequestException("Không đọc được file. Vui lòng dùng file Excel (.xlsx) theo mẫu.");
-  }
-  const sheet = workbook.worksheets[0];
-  if (!sheet) throw new BadRequestException("File Excel không có dữ liệu.");
-  const rows: (string | number | Date | null)[][] = [];
-  sheet.eachRow({ includeEmpty: true }, (row, rowNumber) => {
-    const cells: (string | number | Date | null)[] = [];
-    for (let c = 1; c <= row.cellCount; c++) cells.push(cellValue(row.getCell(c).value));
-    rows[rowNumber - 1] = cells;
-  });
-  return Array.from(rows, r => r ?? []);
-}
-
-const normalize = (v: unknown) => String(v ?? "").trim().toLowerCase();
+/** Giữ chỗ để dùng lại `receiptLineSchema` khi kiểm tra dòng import (SKU thật được tra sau). */
+const PLACEHOLDER_SKU_ID = "00000000-0000-4000-8000-000000000000";
 
 /** `Date` của Excel (UTC) hoặc chuỗi dd/MM/yyyy, yyyy-MM-dd → yyyy-MM-dd; sai thì `undefined`. */
-export function parseDateCell(v: string | number | Date | null): string | null | undefined {
+export function parseDateCell(v: ExcelCell): string | null | undefined {
   if (v === null) return null;
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : v.toISOString().slice(0, 10);
   const text = String(v).trim();
@@ -70,26 +48,24 @@ export function parseDateCell(v: string | number | Date | null): string | null |
 }
 
 /**
- * Kiểm tra từng dòng của file import (hàm thuần, không đụng database).
- * Dòng hợp lệ vào `lines`, dòng lỗi vào `errors` kèm số dòng Excel để người dùng sửa.
+ * Kiểm tra từng dòng của file import (hàm thuần, không đụng database): số lượng, giá nhập, số lô, hạn dùng.
+ * Mã SKU chỉ được lấy ra; việc tra SKU và phát hiện trùng làm ở `resolveImportRows`.
  */
-export function buildImportResult(rows: (string | number | Date | null)[][], opts: { duplicates: "error" | "merge"; receiptDate?: string | undefined }): ImportResult {
+export function parseImportRows(rows: ExcelCell[][]): ParsedImport {
   const headerIndex = rows.findIndex(r => r.some(c => c !== null));
   if (headerIndex < 0) throw new BadRequestException("File Excel không có dữ liệu.");
-  const header = rows[headerIndex]!.map(normalize);
-  const col = (names: readonly string[]) => header.findIndex(h => names.includes(h));
+  const header = rows[headerIndex]!.map(normalizeHeader);
+  const col = (names: readonly string[]) => findColumn(header, names);
   const idx = { sku: col(HEADERS.sku), quantity: col(HEADERS.quantity), unitCost: col(HEADERS.unitCost), lotNo: col(HEADERS.lotNo), expiryDate: col(HEADERS.expiryDate) };
   if (idx.sku < 0 || idx.quantity < 0) throw new BadRequestException("File thiếu cột bắt buộc: Mã SKU, Số lượng. Vui lòng dùng file mẫu.");
 
   const data = rows.slice(headerIndex + 1).map((cells, i) => ({ cells, row: headerIndex + i + 2 })).filter(r => r.cells.some(c => c !== null));
   if (data.length > MAX_LINES) throw new BadRequestException(`File tối đa ${MAX_LINES} dòng dữ liệu.`);
 
-  const lines: ReceiptLineInput[] = [];
+  const parsed: ParsedImportRow[] = [];
   const errors: ImportError[] = [];
-  const seen = new Map<string, number>(); // skuId → vị trí trong `lines`
-  const seenRow = new Map<string, number>();
   const fail = (row: number, message: string) => errors.push({ row, message });
-  const pick = (cells: (string | number | Date | null)[], i: number) => (i < 0 ? null : (cells[i] ?? null));
+  const pick = (cells: ExcelCell[], i: number) => (i < 0 ? null : (cells[i] ?? null));
 
   for (const { cells, row } of data) {
     const sku = String(pick(cells, idx.sku) ?? "").trim();
@@ -103,36 +79,34 @@ export function buildImportResult(rows: (string | number | Date | null)[][], opt
     if (unitCost !== null && !Number.isFinite(unitCost)) { fail(row, "Giá nhập không hợp lệ"); continue; }
     if (expiry === undefined) { fail(row, "Hạn dùng không hợp lệ (dd/MM/yyyy)"); continue; }
 
-    const parsed = receiptLineSchema.safeParse({ skuId: sku, quantity, unitCost, lotNo: pick(cells, idx.lotNo) === null ? null : String(pick(cells, idx.lotNo)), expiryDate: expiry });
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      fail(row, issue?.path[0] === "skuId" ? "Mã SKU không hợp lệ (cần ID dạng UUID)" : (issue?.message ?? "Dòng không hợp lệ"));
-      continue;
-    }
-    const line = parsed.data;
-    if (opts.receiptDate && line.expiryDate && line.expiryDate <= opts.receiptDate) { fail(row, "Hạn dùng phải sau ngày chứng từ"); continue; }
-
-    const at = seen.get(line.skuId);
-    if (at !== undefined) {
-      if (opts.duplicates === "error") { fail(row, `Trùng SKU với dòng ${seenRow.get(line.skuId)}`); continue; }
-      lines[at]!.quantity += line.quantity;
-      continue;
-    }
-    seen.set(line.skuId, lines.length);
-    seenRow.set(line.skuId, row);
-    lines.push(line);
+    // Dùng lại schema của dòng phiếu; skuId chỉ là chỗ giữ chỗ vì SKU được tra riêng.
+    const checked = receiptLineSchema.safeParse({ skuId: PLACEHOLDER_SKU_ID, quantity, unitCost, lotNo: pick(cells, idx.lotNo) === null ? null : String(pick(cells, idx.lotNo)), expiryDate: expiry });
+    if (!checked.success) { fail(row, checked.error.issues[0]?.message ?? "Dòng không hợp lệ"); continue; }
+    parsed.push({ row, sku, quantity: checked.data.quantity, unitCost: checked.data.unitCost, lotNo: checked.data.lotNo, expiryDate: checked.data.expiryDate });
   }
-  return { lines, errors, totalRows: data.length };
+  return { parsed, errors, totalRows: data.length };
 }
 
-const toBuffer = async (wb: ExcelJS.Workbook) => Buffer.from(await wb.xlsx.writeBuffer());
-const styleHeader = (sheet: ExcelJS.Worksheet) => {
-  const head = sheet.getRow(1);
-  head.font = { bold: true };
-  head.alignment = { vertical: "middle" };
-  head.eachCell(c => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEEF3FA" } }; });
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
-};
+/** Tra mã SKU của các dòng đã đọc, báo SKU không tồn tại và xử lý SKU trùng (báo lỗi hoặc cộng dồn). */
+export function resolveImportRows(input: ParsedImport, lookup: Map<string, SkuRef>, opts: { duplicates: "error" | "merge"; receiptDate?: string | undefined }): ImportResult {
+  const lines: ImportedLine[] = [];
+  const errors = [...input.errors];
+  const firstRow = new Map<string, number>();
+  for (const p of input.parsed) {
+    const sku = lookup.get(p.sku.toLowerCase());
+    if (!sku) { errors.push({ row: p.row, message: `Không tìm thấy SKU "${p.sku}" (hoặc SKU đã ngưng dùng)` }); continue; }
+    if (opts.receiptDate && p.expiryDate && p.expiryDate <= opts.receiptDate) { errors.push({ row: p.row, message: "Hạn dùng phải sau ngày chứng từ" }); continue; }
+    const existing = lines.find(l => l.skuId === sku.id);
+    if (existing) {
+      if (opts.duplicates === "error") { errors.push({ row: p.row, message: `Trùng SKU với dòng ${firstRow.get(sku.id)}` }); continue; }
+      existing.quantity += p.quantity;
+      continue;
+    }
+    firstRow.set(sku.id, p.row);
+    lines.push({ skuId: sku.id, skuCode: sku.code, skuName: sku.name, quantity: p.quantity, unitCost: p.unitCost, lotNo: p.lotNo, expiryDate: p.expiryDate });
+  }
+  return { lines, errors: errors.sort((x, y) => x.row - y.row), totalRows: input.totalRows };
+}
 
 /** File mẫu để người dùng điền rồi import. */
 export async function buildImportTemplate(): Promise<Buffer> {
@@ -142,9 +116,9 @@ export async function buildImportTemplate(): Promise<Buffer> {
     { header: "Mã SKU", key: "sku", width: 40 }, { header: "Số lượng", key: "quantity", width: 12 },
     { header: "Giá nhập", key: "unitCost", width: 14 }, { header: "Số lô", key: "lotNo", width: 14 }, { header: "Hạn dùng", key: "expiryDate", width: 14 },
   ];
-  sheet.addRow({ sku: "00000000-0000-4000-8000-000000000000", quantity: 10, unitCost: 125000, lotNo: "LOT-01", expiryDate: "31/12/2027" });
-  styleHeader(sheet);
-  return toBuffer(wb);
+  sheet.addRow({ sku: "SKU-0001", quantity: 10, unitCost: 125000, lotNo: "LOT-01", expiryDate: "31/12/2027" });
+  styleHeaderRow(sheet);
+  return workbookToBuffer(wb);
 }
 
 /** Danh sách phiếu nhập → file Excel. */
@@ -162,6 +136,6 @@ export async function buildReceiptExport(rows: ReceiptExportRow[]): Promise<Buff
   for (const r of rows) {
     sheet.addRow({ ...r, receiptDate: new Date(`${r.receiptDate}T00:00:00Z`), invoiceNo: r.invoiceNo ?? "", status: RECEIPT_STATUS_LABEL[r.status] });
   }
-  styleHeader(sheet);
-  return toBuffer(wb);
+  styleHeaderRow(sheet);
+  return workbookToBuffer(wb);
 }

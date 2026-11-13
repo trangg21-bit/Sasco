@@ -28,6 +28,10 @@ export class RfidTag extends AuditEntity {
 
 /** RFID kèm tên kho và tên mẫu tem, dùng cho danh sách / chi tiết / tra cứu. */
 export interface RfidTagView extends RfidTag {
+  skuCode: string;
+  skuName: string;
+  productName: string;
+  unit: string;
   warehouseName: string | null;
   labelTemplateName: string | null;
 }

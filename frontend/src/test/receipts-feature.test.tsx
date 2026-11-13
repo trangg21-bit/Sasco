@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReceiptApi, receiptPath, ReceiptAction } from "@/constants/receipt.constants";
+import { SkuOptionsRoute } from "@/constants/sku.constants";
 import { WarehouseRoute } from "@/constants/warehouse.constants";
 import { ReceiptPage } from "@/features/receipts";
 import { ReceiptStatus } from "@/types/receipt.types";
@@ -16,7 +17,7 @@ const receipt = (over: Record<string, unknown> = {}) => ({
   id: "r1", code: "PN-2611-0001", warehouseId: WAREHOUSE.id, warehouseName: WAREHOUSE.name, supplierName: "DKSH", receiptDate: "2026-11-12",
   invoiceNo: null, note: "", status: ReceiptStatus.Draft, totalQuantity: 10, totalAmount: 1_500_000, completedAt: null, completedByName: null,
   cancelledAt: null, cancelReason: null, createdByName: "admin", createdAt: "2026-11-12T03:00:00.000Z", updatedAt: "2026-11-12T03:00:00.000Z",
-  lines: [{ id: "l1", receiptId: "r1", lineNo: 1, skuId: SKU, quantity: 10, unitCost: 150_000, lineAmount: 1_500_000, lotNo: null, expiryDate: null }], ...over,
+  lines: [{ id: "l1", receiptId: "r1", lineNo: 1, skuId: SKU, skuCode: "AO-S-DO", skuName: "Áo thun - S, Đỏ", quantity: 10, unitCost: 150_000, lineAmount: 1_500_000, lotNo: null, expiryDate: null }], ...over,
 });
 
 const calls: { path: string; method: string; body?: unknown; search: URLSearchParams }[] = [];
@@ -30,6 +31,7 @@ function mockApi() {
     if (path === ReceiptApi.Base && method === "GET")
       return json({ items: [receipt(), receipt({ id: "r2", code: "PN-2611-0002", status: ReceiptStatus.Completed })], total: 2, page: 1, pageSize: 10 });
     if (path === WarehouseRoute.Receipts) return json([WAREHOUSE]);
+    if (path === SkuOptionsRoute.Receipts) return json([{ id: SKU, code: "AO-S-DO", name: "Áo thun - S, Đỏ" }]);
     if (path === ReceiptApi.Base && method === "POST") return json(receipt());
     if (path === receiptPath("r1", ReceiptAction.Complete)) return json(receipt({ status: ReceiptStatus.Completed }));
     return json({ message: `unmocked ${method} ${path}` }, 404);
@@ -98,7 +100,9 @@ describe("Quản lý phiếu nhập", () => {
     fireEvent.change(within(dialog).getByLabelText(/Nhà cung cấp/), { target: { value: "  DKSH  " } });
     fireEvent.click(within(dialog).getByRole("button", { name: /Thêm dòng/ }));
     const row = within(dialog).getAllByRole("row")[1]!;
-    fireEvent.change(within(row).getByPlaceholderText("ID của SKU"), { target: { value: SKU } });
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    fireEvent.click(within(row).getByRole("combobox"));
+    fireEvent.click(await screen.findByText("AO-S-DO · Áo thun - S, Đỏ"));
     fireEvent.change(within(row).getAllByRole("spinbutton")[0]!, { target: { value: "10" } });
     fireEvent.change(within(row).getAllByRole("spinbutton")[1]!, { target: { value: "150000" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu nháp" }));

@@ -2,6 +2,22 @@ import type { Tone } from "@/components/app/StatusBadge";
 import { RfidStatus } from "@/types/rfid.types";
 
 
+/** Khóa ô lọc danh sách RFID, trùng tên tham số của API `/rfid`. */
+export enum RfidFilterKey {
+  Query = "q",
+  Status = "status",
+  Sku = "skuId",
+  Warehouse = "warehouseId",
+  LabelTemplate = "labelTemplateId",
+}
+
+/** Khóa field của form tạo RFID. */
+export enum GenerateRfidField {
+  Sku = "skuId",
+  Quantity = "quantity",
+  LabelTemplate = "labelTemplateId",
+}
+
 export const RFID_STATUS_LABEL: Record<RfidStatus, string> = {
   [RfidStatus.Created]: "Mới tạo",
   [RfidStatus.InStock]: "Trong kho",
@@ -36,4 +52,3 @@ export const RFID_TRANSITIONS: Record<RfidStatus, readonly RfidStatus[]> = {
 
 export const MAX_GENERATE = 5000;
 export const MAX_LOOKUP = 100;
-export const UUID_PATTERN = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";

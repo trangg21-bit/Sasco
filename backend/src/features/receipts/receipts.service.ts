@@ -10,7 +10,9 @@ import { MovementType } from "../inventory/entities/inventory.entity";
 import { RfidService } from "../rfid/rfid.service";
 import { ImportQuery, ReceiptExportQuery, ReceiptInput, ReceiptLineInput, ReceiptListQuery } from "./dto/receipt.dto";
 import { ReceiptLine, ReceiptStatus, ReceiptStatusValue, ReceiptView } from "./entities/receipt.entity";
-import { buildImportResult, buildImportTemplate, buildReceiptExport, ImportResult, readSheetRows } from "./receipts.excel";
+import { SkusService } from "../skus/skus.service";
+import { buildImportTemplate, buildReceiptExport, ImportResult, parseImportRows, resolveImportRows } from "./receipts.excel";
+import { readSheetRows } from "../../common/excel";
 
 const SELECT = `SELECT r.id, r.code, r.warehouse_id AS "warehouseId", w.name AS "warehouseName", r.supplier_name AS "supplierName",
   to_char(r.receipt_date, 'YYYY-MM-DD') AS "receiptDate", r.invoice_no AS "invoiceNo", r.note, r.status,
@@ -39,6 +41,7 @@ export class ReceiptsService {
     private readonly db: DatabaseService,
     private readonly inventory: InventoryService,
     private readonly rfid: RfidService,
+    private readonly skus: SkusService,
   ) {}
 
   /* ───────────── Đọc ───────────── */
@@ -74,9 +77,10 @@ export class ReceiptsService {
     const found = await db.query(`${SELECT} WHERE r.id = $2 AND ${notDeleted("r")} AND r.warehouse_id = ANY($1::uuid[])`, [actor.warehouseIds, id]);
     if (!found.rowCount) throw new NotFoundException("Không tìm thấy phiếu nhập.");
     const lines = await db.query(
-      `SELECT id, receipt_id AS "receiptId", line_no AS "lineNo", sku_id AS "skuId", quantity, unit_cost::float8 AS "unitCost",
-         line_amount::float8 AS "lineAmount", lot_no AS "lotNo", to_char(expiry_date, 'YYYY-MM-DD') AS "expiryDate", ${auditColumns()}
-       FROM sasco.receipt_lines WHERE receipt_id = $1 ORDER BY line_no`, [id]);
+      `SELECT l.id, l.receipt_id AS "receiptId", l.line_no AS "lineNo", l.sku_id AS "skuId", k.code AS "skuCode", k.name AS "skuName",
+         l.quantity, l.unit_cost::float8 AS "unitCost", l.line_amount::float8 AS "lineAmount", l.lot_no AS "lotNo",
+         to_char(l.expiry_date, 'YYYY-MM-DD') AS "expiryDate", ${auditColumns("l")}
+       FROM sasco.receipt_lines l JOIN sasco.skus k ON k.id = l.sku_id WHERE l.receipt_id = $1 ORDER BY l.line_no`, [id]);
     return { ...found.rows[0], lines: lines.rows as ReceiptLine[] };
   }
 
@@ -85,6 +89,7 @@ export class ReceiptsService {
   async create(actor: SessionUser, input: ReceiptInput): Promise<ReceiptView> {
     return this.db.transaction(async client => {
       await this.assertWarehouse(client, actor, input.warehouseId);
+      await this.skus.assertUsable(client, input.lines.map(l => l.skuId));
       const id = newEntityId();
       const audit = insertAudit(9);
       const totals = totalsOf(input.lines);
@@ -102,6 +107,7 @@ export class ReceiptsService {
     return this.db.transaction(async client => {
       await this.lockDraft(client, actor, id, "Chỉ sửa được phiếu ở trạng thái Nháp.");
       await this.assertWarehouse(client, actor, input.warehouseId);
+      await this.skus.assertUsable(client, input.lines.map(l => l.skuId));
       const totals = totalsOf(input.lines);
       await client.query(
         `UPDATE sasco.receipts SET warehouse_id = $2, supplier_name = $3, receipt_date = $4::date, invoice_no = $5, note = $6,
@@ -166,8 +172,13 @@ export class ReceiptsService {
 
   /** Kiểm tra file Excel và trả về các dòng hợp lệ + lỗi theo dòng. Chưa ghi gì vào database. */
   async importLines(buffer: Buffer, query: ImportQuery): Promise<ImportResult> {
-    return buildImportResult(await readSheetRows(buffer), { duplicates: query.duplicates, receiptDate: query.receiptDate });
+    const parsed = parseImportRows(await readSheetRows(buffer));
+    const lookup = await this.skus.resolveRefs(parsed.parsed.map(p => p.sku));
+    return resolveImportRows(parsed, lookup, { duplicates: query.duplicates, receiptDate: query.receiptDate });
   }
+
+  /** SKU đang hoạt động theo từ khóa (mã / tên), cho ô chọn SKU trong form phiếu. */
+  skuOptions(q: string | undefined) { return this.skus.options(q); }
 
   importTemplate() { return buildImportTemplate(); }
 

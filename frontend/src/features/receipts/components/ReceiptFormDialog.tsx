@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
-import { FormDialog, type FormValues } from "@/components/common";
+import { FormDialog, type FormValues, type Option } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { ReceiptFormAction } from "@/constants/receipt.constants";
 import { useReceiptDetail, useSaveAndCompleteReceipt, useSaveReceipt } from "@/hooks/receipt.hooks";
 import { getErrorMessage } from "@/lib/admin-api";
-import type { ReceiptLineInput } from "@/types/receipt.types";
+import { skuLabel } from "@/hooks/sku.hooks";
+import type { ImportedLine } from "@/types/receipt.types";
 import type { AssignedWarehouse } from "@/types/warehouse.types";
 import { mergeImportedLines, receiptFormConfig, toReceiptInput } from "../receipt.form";
 import { ImportLinesDialog } from "./ImportLinesDialog";
@@ -27,7 +28,13 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone }: {
   const finish = () => { onClose(); onDone(); };
   const save = useSaveReceipt(receipt, finish);
   const saveAndComplete = useSaveAndCompleteReceipt(receipt, finish);
-  const [importInto, setImportInto] = useState<((lines: ReceiptLineInput[]) => void) | null>(null);
+  const [importInto, setImportInto] = useState<((lines: ImportedLine[]) => void) | null>(null);
+  /** Nhãn SKU của dòng đã nhập vào form từ file import (dòng đã lưu lấy từ chi tiết phiếu) */
+  const [importedLabels, setImportedLabels] = useState<Option[]>([]);
+  const skuLabels: Option[] = [
+    ...(receipt?.lines ?? []).map((l) => ({ value: l.skuId, label: skuLabel({ code: l.skuCode, name: l.skuName }) })),
+    ...importedLabels,
+  ];
 
   if (!mode || (mode.kind === "edit" && !receipt)) return null;
 
@@ -36,7 +43,7 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone }: {
       <FormDialog
         open
         onOpenChange={(o) => !o && onClose()}
-        width="2xl"
+        width="3xl"
         saving={save.isPending || saveAndComplete.isPending}
         actions={[
           { key: ReceiptFormAction.SaveDraft, label: "Lưu nháp" },
@@ -50,8 +57,12 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone }: {
         config={receiptFormConfig({
           receipt,
           warehouses,
+          skuLabels,
           linesToolbar: ({ rows, setRows }) => (
-            <Button type="button" variant="outline" size="sm" onClick={() => setImportInto(() => (lines: ReceiptLineInput[]) => setRows(mergeImportedLines(rows, lines)))}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setImportInto(() => (lines: ImportedLine[]) => {
+              setImportedLabels((prev) => [...prev, ...lines.map((l) => ({ value: l.skuId, label: skuLabel({ code: l.skuCode, name: l.skuName }) }))]);
+              setRows(mergeImportedLines(rows, lines));
+            })}>
               <FileSpreadsheet className="size-4" />Import Excel
             </Button>
           ),

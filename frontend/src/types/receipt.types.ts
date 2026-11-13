@@ -1,3 +1,5 @@
+import type { ImportError } from "./import.types";
+
 export enum ReceiptStatus {
   Draft = "draft",
   Completed = "completed",
@@ -16,6 +18,8 @@ export interface ReceiptLine {
   receiptId: string;
   lineNo: number;
   skuId: string;
+  skuCode: string;
+  skuName: string;
   quantity: number;
   unitCost: number | null;
   lineAmount: number | null;
@@ -63,13 +67,14 @@ export interface ReceiptInput {
   lines: ReceiptLineInput[];
 }
 
-export interface ImportError {
-  row: number;
-  message: string;
+/** Dòng import đã tra được SKU: kèm mã và tên SKU để hiển thị trên form. */
+export interface ImportedLine extends ReceiptLineInput {
+  skuCode: string;
+  skuName: string;
 }
 
 export interface ImportResult {
-  lines: ReceiptLineInput[];
+  lines: ImportedLine[];
   errors: ImportError[];
   totalRows: number;
 }

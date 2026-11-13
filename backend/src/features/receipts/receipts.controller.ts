@@ -3,6 +3,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { Permission } from "../../admin/keys";
 import { AuthRequest, OriginGuard, RequirePermission, SessionGuard } from "../../admin/security";
 import { cancelReceiptSchema, importQuery, receiptExportQuery, receiptIdSchema, receiptListQuery, receiptSchema } from "./dto/receipt.dto";
+import { skuOptionsQuery } from "../skus/dto/sku.dto";
 import { ReceiptsService } from "./receipts.service";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -20,6 +21,10 @@ export class ReceiptsController {
   /** Kho người dùng được gán, cho ô chọn kho khi tạo phiếu / lọc. */
   @Get("warehouses") @RequirePermission(Permission.ReceiptsRead)
   warehouses(@Req() req: AuthRequest) { return this.service.myWarehouses(req.user); }
+
+  /** SKU đang hoạt động theo từ khóa (mã / tên), cho ô chọn SKU. */
+  @Get("skus") @RequirePermission(Permission.ReceiptsRead)
+  skus(@Query() query: unknown) { return this.service.skuOptions(skuOptionsQuery.parse(query).q); }
 
   /** Các route cố định (export, import-template, import-lines) phải khai báo trước `:id`. */
   @Get("export") @RequirePermission(Permission.ReceiptsRead)

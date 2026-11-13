@@ -3,7 +3,9 @@ import type { PoolClient } from "pg";
 import { SessionUser } from "../../admin/contracts";
 import { auditColumns, insertAudit, newEntityId } from "../../common/entities";
 import { offsetOf, orderBy, Page } from "../../common/pagination";
+import { listAssignedWarehouses } from "../../common/warehouses";
 import { DatabaseService } from "../../database.service";
+import { SkusService } from "../skus/skus.service";
 import { BalanceListQuery, MovementListQuery } from "./dto/inventory.dto";
 import { InventoryBalanceView, InventoryMovementView, MovementTypeValue } from "./entities/inventory.entity";
 
@@ -20,12 +22,12 @@ export interface StockChange {
   actorId: string;
 }
 
-const BALANCE_SORTABLE = { warehouseName: "w.name", skuId: "b.sku_id", quantity: "b.quantity", lastMovementAt: "b.last_movement_at", updatedAt: "b.updated_at" };
-const MOVEMENT_SORTABLE = { createdAt: "m.created_at", warehouseName: "w.name", skuId: "m.sku_id", type: "m.type", quantityChange: "m.quantity_change", quantityAfter: "m.quantity_after" };
+const BALANCE_SORTABLE = { warehouseName: "w.name", skuCode: "k.code", quantity: "b.quantity", lastMovementAt: "b.last_movement_at", updatedAt: "b.updated_at" };
+const MOVEMENT_SORTABLE = { createdAt: "m.created_at", warehouseName: "w.name", skuCode: "k.code", type: "m.type", quantityChange: "m.quantity_change", quantityAfter: "m.quantity_after" };
 
 @Injectable()
 export class InventoryService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService, private readonly skus: SkusService) {}
 
   /**
    * Ghi một biến động tồn: cập nhật `inventory_balances` và thêm một dòng `inventory_movements`.
@@ -58,6 +60,12 @@ export class InventoryService {
     return after;
   }
 
+  /** SKU đang hoạt động theo từ khóa (mã / tên), cho ô chọn SKU khi lọc. */
+  skuOptions(q: string | undefined) { return this.skus.options(q); }
+
+  /** Kho người dùng được gán, cho ô chọn kho khi lọc. */
+  myWarehouses(actor: SessionUser) { return listAssignedWarehouses(this.db.pool, actor); }
+
   /** Tồn hiện tại theo (kho, SKU). Chỉ thấy kho được gán cho người dùng. */
   async balances(actor: SessionUser, query: BalanceListQuery): Promise<Page<InventoryBalanceView>> {
     const values: unknown[] = [actor.warehouseIds];
@@ -69,9 +77,9 @@ export class InventoryService {
     const clause = where.join(" AND ");
     const total = Number((await this.db.pool.query(`SELECT count(*) FROM sasco.inventory_balances b WHERE ${clause}`, values)).rows[0].count);
     const rows = (await this.db.pool.query(
-      `SELECT b.warehouse_id AS "warehouseId", w.name AS "warehouseName", b.sku_id AS "skuId", b.quantity,
+      `SELECT b.warehouse_id AS "warehouseId", w.name AS "warehouseName", b.sku_id AS "skuId", k.code AS "skuCode", k.name AS "skuName", b.quantity,
          b.last_movement_at AS "lastMovementAt", ${auditColumns("b")}
-       FROM sasco.inventory_balances b JOIN sasco.warehouses w ON w.id = b.warehouse_id
+       FROM sasco.inventory_balances b JOIN sasco.warehouses w ON w.id = b.warehouse_id JOIN sasco.skus k ON k.id = b.sku_id
        WHERE ${clause}
        ORDER BY ${orderBy(query.sorting, BALANCE_SORTABLE, "w.name, b.sku_id")}, b.warehouse_id, b.sku_id
        LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
@@ -95,11 +103,12 @@ export class InventoryService {
     const clause = where.join(" AND ");
     const total = Number((await this.db.pool.query(`SELECT count(*) FROM sasco.inventory_movements m WHERE ${clause}`, values)).rows[0].count);
     const rows = (await this.db.pool.query(
-      `SELECT m.id, m.warehouse_id AS "warehouseId", w.name AS "warehouseName", m.sku_id AS "skuId", m.type,
+      `SELECT m.id, m.warehouse_id AS "warehouseId", w.name AS "warehouseName", m.sku_id AS "skuId", k.code AS "skuCode", k.name AS "skuName", m.type,
          m.quantity_change AS "quantityChange", m.quantity_after AS "quantityAfter", m.ref_type AS "refType", m.ref_id AS "refId",
          CASE WHEN m.ref_type = 'receipt' THEN r.code END AS "refCode", m.note, u.name AS "createdByName", ${auditColumns("m")}
        FROM sasco.inventory_movements m
        JOIN sasco.warehouses w ON w.id = m.warehouse_id
+       JOIN sasco.skus k ON k.id = m.sku_id
        JOIN sasco.users u ON u.id = m.created_by
        LEFT JOIN sasco.receipts r ON m.ref_type = 'receipt' AND r.id = m.ref_id
        WHERE ${clause}
