@@ -58,13 +58,15 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
             : {}
         }
         className={cn(
-          "group flex items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+          "group flex items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
           nested ? "h-9" : "h-10",
-          active && "bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+          active
+            ? "bg-primary text-primary-foreground font-semibold shadow-xs hover:bg-primary hover:text-primary-foreground"
+            : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
           collapsed && "justify-center px-0",
         )}
       >
-        <item.icon className={cn("size-[18px] shrink-0", active ? "text-sidebar-accent-foreground" : "text-muted-foreground group-hover:text-foreground")} />
+        <item.icon className={cn("size-[18px] shrink-0", active ? "text-primary-foreground" : "text-muted-foreground group-hover:text-foreground")} />
         {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
       </Link>
     );
@@ -81,7 +83,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
   return (
     <aside
       className={cn(
-        "sticky top-0 flex h-screen shrink-0 flex-col bg-sidebar shadow-card transition-[width] duration-200",
+        "sticky top-0 flex h-screen shrink-0 flex-col bg-sidebar border-r border-border shadow-xs transition-[width] duration-200",
         collapsed ? "w-16" : "w-64",
       )}
     >
@@ -146,7 +148,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
       </nav>
       <div className="border-t border-sidebar-border p-2.5">
         {!collapsed ? (
-          <div className="flex items-center gap-2.5 rounded-lg border border-border/50 bg-muted/40 p-2">
+          <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-muted/20 p-2">
             <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow-xs">
               {currentUser.initials}
             </div>
@@ -158,7 +160,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
               type="button"
               onClick={onToggle}
               aria-label="Thu gọn thanh điều hướng"
-              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             >
               <ChevronsLeft className="size-4" />
             </button>

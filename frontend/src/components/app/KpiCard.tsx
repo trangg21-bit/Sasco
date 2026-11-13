@@ -63,7 +63,7 @@ export function KpiCard({
       </div>
     </>
   );
-  const cls = "flex items-center gap-3.5 rounded-xl bg-card p-3.5 sm:p-4 shadow-card";
+  const cls = "flex items-center gap-3.5 rounded-2xl border border-border/70 bg-card p-3.5 sm:p-4 shadow-xs";
   return to ? (
     <Link
       to={to}

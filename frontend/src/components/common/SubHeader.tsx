@@ -48,13 +48,13 @@ export function SubHeader({ title, description, breadcrumbs, actions, children }
             ))}
           </nav>
         )}
-        <h1 className="text-xl font-semibold leading-tight text-foreground">{title}</h1>
-        {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {(visible.length > 0 || children) && (
         <div className="flex flex-wrap items-center gap-2">
           {visible.map((a) => (
-            <Button key={a.label} variant={a.variant ?? "default"} disabled={a.disabled?.() ?? false} onClick={a.onClick}>
+            <Button key={a.label} variant={a.variant ?? "default"} disabled={a.disabled?.() ?? false} onClick={a.onClick} className="rounded-xl shadow-xs">
               {a.icon}
               {a.label}
             </Button>

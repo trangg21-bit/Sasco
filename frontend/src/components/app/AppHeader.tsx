@@ -94,20 +94,20 @@ export function AppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 bg-background/90 px-6 backdrop-blur">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-border bg-card px-6">
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
-        <Link to={AppRoute.Overview} className="text-muted-foreground hover:text-foreground">
+        <Link to={AppRoute.Overview} className="text-muted-foreground transition-colors hover:text-foreground">
           Kho hàng
         </Link>
         <ChevronRight className="size-3.5 text-muted-foreground/60" />
-        <span className="truncate font-medium text-foreground">{pageTitle(path)}</span>
+        <span className="truncate font-semibold text-foreground">{pageTitle(path)}</span>
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
         <Popover>
           <PopoverTrigger asChild>
             <button
-              className="relative grid size-10 place-items-center rounded-full bg-card text-muted-foreground shadow-card hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative grid size-10 place-items-center rounded-full border border-border/60 bg-muted/20 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={`Thông báo, ${unread} chưa đọc`}
             >
               <Bell className="size-[18px]" />
@@ -153,7 +153,7 @@ export function AppHeader() {
         </Popover>
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <div className="grid size-9 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
               {currentUser.initials}
             </div>

@@ -14,13 +14,18 @@ import {
   Boxes,
   Eye,
   EyeOff,
+  Headphones,
   LoaderCircle,
   LockKeyhole,
   Mail,
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
+import { toast } from "sonner";
 import logo from "@/assets/sasco-logo.png";
+import loginBg from "@/assets/login-bg.jpg";
+import loginHero from "@/assets/login-hero.jpg";
+import loginPetal from "@/assets/login-petal.png";
 import {
   api,
   ApiRoute,
@@ -129,6 +134,7 @@ function LoginScreen({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async (event: FormEvent) => {
@@ -155,218 +161,200 @@ function LoginScreen({
     }
   };
   return (
-    <main className="relative isolate flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background px-4 py-8 sm:px-8 lg:p-12">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <svg className="absolute inset-0 size-full text-primary/[0.035]" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <pattern id="login-grid" width="64" height="64" patternUnits="userSpaceOnUse">
-              <path d="M 64 0 H 0 V 64" fill="none" stroke="currentColor" strokeWidth="1" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#login-grid)" />
-        </svg>
-        <div className="absolute -left-60 -top-72 size-[680px] rounded-full border border-primary/10 bg-primary/[0.025]" />
-        <div className="absolute -left-36 -top-48 size-[680px] rounded-full border border-primary/[0.06]" />
-        <div className="absolute -bottom-80 -right-52 size-[720px] rounded-full border border-accent/15 bg-accent/[0.025]" />
-        <div className="absolute -bottom-56 -right-28 size-[720px] rounded-full border border-accent/10" />
-      </div>
-      <section data-busy={busy} className="login-panel grid w-full max-w-md overflow-hidden rounded-3xl border border-border/70 bg-card shadow-pop lg:max-w-[1440px] lg:grid-cols-[1.2fr_1fr]">
-        <aside className="hidden flex-col bg-primary p-10 text-primary-foreground lg:flex xl:p-12">
-          <div className="w-fit rounded-xl bg-white px-4 py-3">
-            <img src={logo} alt="SASCO" className="h-9 w-auto" />
-          </div>
-          <div className="mb-5 mt-8">
-            <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-foreground/65">
-              Nền tảng vận hành nội bộ
-            </p>
-            <h2 className="text-[36px] font-semibold leading-tight tracking-tight xl:text-[44px]">
-              Quản lý kho
-              <br />& cửa hàng
-            </h2>
-            <p className="mt-4 max-w-md text-sm leading-6 text-primary-foreground/75">
-              Không gian làm việc tập trung cho đội ngũ vận hành SASCO.
-            </p>
-          </div>
-          <svg aria-hidden="true" viewBox="0 0 600 230" className="login-warehouse h-48 w-full text-primary-foreground" fill="none">
-            <path d="M12 148H588M34 142V49L300 12L566 49V142" stroke="currentColor" strokeOpacity=".25" strokeWidth="2" />
-            <path d="M61 139V64H539V139M61 103H539M220 64V139M380 64V139" stroke="currentColor" strokeOpacity=".45" strokeWidth="2" />
-            {[80, 140, 240, 300, 400, 460].map((x, index) => (
-              <g key={x} className="login-shelf" style={{ animationDelay: `${index * 0.7}s` }}>
-                <rect x={x} y="73" width="42" height="28" rx="3" fill="currentColor" fillOpacity=".09" stroke="currentColor" strokeOpacity=".4" />
-                <path d={`M${x + 17} 74v9h8v-9`} stroke="currentColor" strokeOpacity=".5" />
-                <rect x={x} y="111" width="42" height="27" rx="3" fill="currentColor" fillOpacity=".14" stroke="currentColor" strokeOpacity=".4" />
-              </g>
-            ))}
-            <path className="login-scan" d="M44 58V142" stroke="currentColor" strokeWidth="3" strokeOpacity=".8" />
-            <circle className="login-beacon" cx="300" cy="38" r="4" fill="currentColor" fillOpacity=".7" />
-            <rect x="40" y="204" width="305" height="8" rx="4" stroke="currentColor" strokeOpacity=".5" />
-            {[55, 80, 105, 130, 155, 180, 205, 230, 255, 280, 305, 330].map((x) => (
-              <circle key={x} cx={x} cy="208" r="2" fill="currentColor" fillOpacity=".45" />
-            ))}
-            <path d="M60 213v10M325 213v10M365 208h26m-5-5 5 5-5 5" stroke="currentColor" strokeOpacity=".4" strokeWidth="2" />
-            {[0, -2, -4].map((delay) => (
-              <g key={delay} className="login-parcel" style={{ animationDelay: `${delay}s` }}>
-                <rect x="48" y="174" width="33" height="29" rx="3" fill="currentColor" fillOpacity=".2" stroke="currentColor" strokeOpacity=".7" />
-                <path d="M60 175v9h9v-9M53 196h7" stroke="currentColor" strokeOpacity=".7" />
-              </g>
-            ))}
-            <g className="login-forklift" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-              <path d="M435 202v-23h30v23h-30ZM440 179v-20h20l8 20M478 156v47h25M473 161v42" fill="currentColor" fillOpacity=".12" />
-              <path d="M448 179v-12M449 171h9M465 193h8" />
-              <circle cx="441" cy="207" r="5" fill="var(--primary)" />
-              <circle cx="465" cy="207" r="5" fill="var(--primary)" />
-              <g className="login-forklift-load">
-                <rect x="482" y="173" width="26" height="27" rx="2" fill="currentColor" fillOpacity=".2" />
-                <path d="M492 174v8h7v-8" strokeOpacity=".7" />
-              </g>
-            </g>
-            <path d="M408 220h152" stroke="currentColor" strokeOpacity=".2" />
-          </svg>
-          <p className="mb-6 text-[10px] text-primary-foreground/60">
-            Nhập kho · Lưu trữ · Xuất kho
-          </p>
-          <div className="grid gap-5 xl:grid-cols-3 xl:gap-4">
-            {loginAreas.map((area) => (
-              <div key={area.title} className="flex items-start gap-3.5 xl:flex-col xl:gap-2.5">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-primary-foreground/15 bg-primary-foreground/10">
-                  <area.icon className="size-[18px]" strokeWidth={1.7} />
-                </span>
-                <div className="pt-0.5">
-                  <p className="text-sm font-medium">{area.title}</p>
-                  <p className="mt-1 text-xs leading-5 text-primary-foreground/65">
-                    {area.description}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-8 flex items-center gap-2 border-t border-primary-foreground/15 pt-5 text-xs text-primary-foreground/65">
-            <ShieldCheck className="size-4 shrink-0" />
-            Dành cho nhân sự được cấp quyền truy cập
-          </div>
-        </aside>
+    <main
+      className="relative flex min-h-screen flex-col items-center justify-center bg-cover bg-center bg-no-repeat p-4 sm:p-6 lg:p-8"
+      style={{ backgroundImage: `url(${loginBg})` }}
+    >
+      <section
+        data-busy={busy}
+        className="login-panel relative w-full max-w-[1020px] overflow-hidden rounded-[28px] border border-white/70 bg-white shadow-2xl shadow-blue-950/15"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-2">
+          {/* Cột trái: Ảnh giới thiệu kho vận SASCO hoàn chỉnh theo thiết kế */}
+          <aside className="relative hidden select-none overflow-hidden bg-[#042856] lg:block">
+            <img
+              src={loginHero}
+              alt="Hệ thống quản lý kho & cửa hàng SASCO"
+              className="h-full w-full object-cover object-center"
+            />
+          </aside>
 
-        <div className="flex flex-col justify-center px-6 py-9 sm:px-10 lg:px-14 lg:py-12">
-          <img src={logo} alt="SASCO" className="mb-9 h-9 w-auto self-start lg:hidden" />
-          <div className="mb-8">
-            <div className="mb-5 flex size-11 items-center justify-center rounded-xl border border-primary/10 bg-primary-soft text-primary">
-              <LockKeyhole className="size-5" strokeWidth={1.8} />
-            </div>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.13em] text-muted-foreground">
-              {needsSetup ? "Bắt đầu thiết lập" : "Chào mừng bạn trở lại"}
-            </p>
-            <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-foreground">
-              {needsSetup ? "Khởi tạo quản trị viên" : "Đăng nhập hệ thống kho"}
-            </h1>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">
-              {needsSetup
-                ? "Tạo tài khoản quản trị đầu tiên để thiết lập và quản lý hệ thống."
-                : "Sử dụng tài khoản được quản trị viên cấp."}
-            </p>
-          </div>
+          {/* Cột phải: Form đăng nhập / khởi tạo */}
+          <div className="relative flex flex-col justify-between overflow-hidden bg-white p-7 sm:p-9 lg:p-10">
+            {/* Logo cánh hoa SASCO làm mờ ở góc trên bên phải (Ảnh 1) */}
+            <img
+              src={loginPetal}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-8 -top-8 size-48 select-none opacity-45"
+            />
 
-          <form onSubmit={submit} className="login-form space-y-5" aria-busy={busy}>
-            <fieldset disabled={busy} className="space-y-5">
-              {needsSetup && (
-                <div className="space-y-2">
-                  <Label htmlFor={LoginField.Name}>Họ tên</Label>
-                  <Input
-                    id={LoginField.Name}
-                    className="h-12 shadow-none"
-                    autoComplete="name"
-                    required
-                    maxLength={150}
-                    placeholder="Nhập họ và tên"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
+            <div className="relative z-10">
+              <img src={logo} alt="SASCO" className="mb-6 h-7 w-auto lg:hidden" />
+
+              <div className="mb-6">
+                <div className="mb-3 inline-flex size-10 items-center justify-center rounded-xl border border-sky-100 bg-sky-50 text-[#0B448C]">
+                  <LockKeyhole className="size-5" strokeWidth={2} />
                 </div>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor={LoginField.Email}>{needsSetup ? "Email" : "Tên đăng nhập"}</Label>
-                <div className="relative">
-                  <Mail
-                    className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground/70"
-                    strokeWidth={1.7}
-                  />
-                  <Input
-                    id={LoginField.Email}
-                    className="h-12 pl-11 shadow-none"
-                    type={needsSetup ? "email" : "text"}
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    required={needsSetup}
-                    maxLength={needsSetup ? 254 : undefined}
-                    placeholder={needsSetup ? "Nhập email của bạn" : "Nhập tên đăng nhập"}
-                    value={email}
-                    aria-describedby={error ? LoginField.Error : undefined}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#0B448C]">
+                  {needsSetup ? "BẮT ĐẦU THIẾT LẬP" : "CHÀO MỪNG BẠN TRỞ LẠI"}
+                </p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-800">
+                  {needsSetup ? "Khởi tạo quản trị viên" : "Đăng nhập hệ thống kho"}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {needsSetup
+                    ? "Tạo tài khoản quản trị đầu tiên để thiết lập và quản lý hệ thống."
+                    : "Sử dụng tài khoản được quản trị viên cấp."}
+                </p>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor={LoginField.Password}>Mật khẩu</Label>
-                <LoginPasswordInput
-                  id={LoginField.Password}
-                  value={password}
-                  onChange={setPassword}
-                  autoComplete={needsSetup ? "new-password" : "current-password"}
-                  minLength={needsSetup ? 10 : undefined}
+
+              <form onSubmit={submit} className="login-form space-y-4" aria-busy={busy}>
+                <fieldset disabled={busy} className="space-y-4">
+                  {needsSetup && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor={LoginField.Name} className="text-xs font-semibold text-slate-700">
+                        Họ tên
+                      </Label>
+                      <Input
+                        id={LoginField.Name}
+                        className="h-11 rounded-xl border border-slate-200 text-sm shadow-none focus-visible:border-[#0B448C] focus-visible:ring-[#0B448C]/15"
+                        autoComplete="name"
+                        required
+                        maxLength={150}
+                        placeholder="Nhập họ và tên"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={LoginField.Email} className="text-xs font-semibold text-slate-700">
+                      {needsSetup ? "Email" : "Tên đăng nhập"}
+                    </Label>
+                    <div className="relative">
+                      <Mail
+                        className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                        strokeWidth={1.7}
+                      />
+                      <Input
+                        id={LoginField.Email}
+                        className="h-11 rounded-xl border border-slate-200 pl-10 pr-3 text-sm shadow-none placeholder:text-slate-400 focus-visible:border-[#0B448C] focus-visible:ring-[#0B448C]/15"
+                        type={needsSetup ? "email" : "text"}
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        required={needsSetup}
+                        maxLength={needsSetup ? 254 : undefined}
+                        placeholder={needsSetup ? "Nhập email của bạn" : "Nhập tên đăng nhập"}
+                        value={email}
+                        aria-describedby={error ? LoginField.Error : undefined}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={LoginField.Password} className="text-xs font-semibold text-slate-700">
+                      Mật khẩu
+                    </Label>
+                    <LoginPasswordInput
+                      id={LoginField.Password}
+                      value={password}
+                      onChange={setPassword}
+                      autoComplete={needsSetup ? "new-password" : "current-password"}
+                      minLength={needsSetup ? 10 : undefined}
+                      disabled={busy}
+                      describedBy={error ? LoginField.Error : undefined}
+                    />
+                    {needsSetup && <p className="text-[11px] text-muted-foreground">Tối thiểu 10 ký tự.</p>}
+                  </div>
+
+                  {needsSetup && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor={LoginField.Confirm} className="text-xs font-semibold text-slate-700">
+                        Xác nhận mật khẩu
+                      </Label>
+                      <LoginPasswordInput
+                        id={LoginField.Confirm}
+                        value={confirm}
+                        onChange={setConfirm}
+                        autoComplete="new-password"
+                        minLength={10}
+                        disabled={busy}
+                      />
+                    </div>
+                  )}
+
+                  {!needsSetup && (
+                    <div className="flex items-center justify-between pt-0.5 text-xs">
+                      <label className="flex cursor-pointer select-none items-center gap-2 text-slate-600">
+                        <input
+                          type="checkbox"
+                          checked={remember}
+                          onChange={(e) => setRemember(e.target.checked)}
+                          className="size-4 rounded border-slate-300 text-[#0B448C] focus:ring-[#0B448C]/20"
+                        />
+                        <span>Ghi nhớ đăng nhập</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => toast.info("Vui lòng liên hệ quản trị viên để được đặt lại mật khẩu.")}
+                        className="font-medium text-[#0B448C] hover:underline"
+                      >
+                        Quên mật khẩu?
+                      </button>
+                    </div>
+                  )}
+                </fieldset>
+
+                {error && (
+                  <div
+                    id={LoginField.Error}
+                    role="alert"
+                    className="login-error flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+                  >
+                    <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                    <p>{error}</p>
+                  </div>
+                )}
+
+                <Button
+                  className="login-submit relative h-11 w-full rounded-xl bg-gradient-to-r from-[#0C58A9] to-[#083E7D] text-sm font-semibold text-white shadow-sm transition-all hover:from-[#0B4B90] hover:to-[#07346A] hover:shadow-md"
                   disabled={busy}
-                  describedBy={error ? LoginField.Error : undefined}
-                />
-                {needsSetup && <p className="text-xs text-muted-foreground">Tối thiểu 10 ký tự.</p>}
-              </div>
-              {needsSetup && (
-                <div className="space-y-2">
-                  <Label htmlFor={LoginField.Confirm}>Xác nhận mật khẩu</Label>
-                  <LoginPasswordInput
-                    id={LoginField.Confirm}
-                    value={confirm}
-                    onChange={setConfirm}
-                    autoComplete="new-password"
-                    minLength={10}
-                    disabled={busy}
-                  />
-                </div>
-              )}
-            </fieldset>
-            {error && (
-              <div
-                id={LoginField.Error}
-                role="alert"
-                className="login-error flex items-start gap-2.5 rounded-xl border border-destructive/15 bg-danger-soft px-3.5 py-3 text-sm text-destructive"
-              >
-                <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                <p>{error}</p>
-              </div>
-            )}
-            <Button
-              className="login-submit relative h-12 w-full justify-between overflow-hidden rounded-xl px-4 text-sm font-semibold"
-              disabled={busy}
-              type="submit"
-            >
-              <span>
-                {busy ? "Đang xử lý…" : needsSetup ? "Tạo tài khoản quản trị" : "Đăng nhập"}
-              </span>
-              {busy ? (
-                <LoaderCircle className="size-[18px] animate-spin" />
-              ) : (
-                <ArrowRight className="size-[18px]" />
-              )}
-            </Button>
-          </form>
+                  type="submit"
+                >
+                  <span>
+                    {busy ? "Đang xử lý…" : needsSetup ? "Tạo tài khoản quản trị" : "Đăng nhập"}
+                  </span>
+                  {busy ? (
+                    <LoaderCircle className="ml-2 size-4 animate-spin" />
+                  ) : (
+                    <ArrowRight className="ml-2 size-4" />
+                  )}
+                </Button>
+              </form>
+            </div>
 
-          <div className="mt-7 border-t border-border/70 pt-5 text-xs leading-5 text-muted-foreground">
-            {needsSetup
-              ? "Tài khoản này sẽ quản lý người dùng, nhóm quyền và cấu hình vận hành."
-              : "Chưa có tài khoản hoặc quên mật khẩu? Liên hệ quản trị viên hệ thống để được hỗ trợ."}
+            {/* Khối hỗ trợ kỹ thuật ở đáy form */}
+            <div className="relative z-10 mt-6 flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/90 p-3">
+              <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200/60 bg-white text-[#0B448C] shadow-xs">
+                <Headphones className="size-4" />
+              </div>
+              <div className="text-left text-xs leading-tight">
+                <p className="text-[11px] text-slate-500">Chưa có tài khoản hoặc quên mật khẩu?</p>
+                <p className="mt-0.5 font-medium text-[#0B448C]">
+                  Liên hệ quản trị viên để được hỗ trợ.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
-      <p className="mt-6 text-center text-[11px] text-muted-foreground/70">
-        SASCO · Hệ thống quản lý kho nội bộ
+
+      <p className="mt-4 text-center text-xs text-slate-500/80">
+        SASCO – Hệ thống quản lý kho nội bộ
       </p>
     </main>
   );
@@ -393,13 +381,13 @@ function LoginPasswordInput({
   return (
     <div className="relative">
       <LockKeyhole
-        className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground/70"
+        className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
         strokeWidth={1.7}
       />
       <Input
         id={id}
         type={visible ? "text" : "password"}
-        className="h-12 pl-11 pr-12 shadow-none"
+        className="h-11 rounded-xl border border-slate-200 pl-10 pr-10 text-sm shadow-none placeholder:text-slate-400 focus-visible:border-[#0B448C] focus-visible:ring-[#0B448C]/15"
         autoComplete={autoComplete}
         required={minLength !== undefined}
         minLength={minLength}
@@ -412,13 +400,13 @@ function LoginPasswordInput({
       />
       <button
         type="button"
-        className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-xl text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+        className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-xl text-slate-400 hover:text-slate-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
         aria-pressed={visible}
         onClick={() => setVisible((previous) => !previous)}
         disabled={disabled}
       >
-        {visible ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+        {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
     </div>
   );

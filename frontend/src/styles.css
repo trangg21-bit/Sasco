@@ -131,7 +131,7 @@
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: var(--brand);
   --sidebar-accent-foreground: oklch(0.99 0 0);
-  --sidebar-border: oklch(0.94 0.005 260);
+  --sidebar-border: oklch(0.92 0.005 250);
   --sidebar-ring: oklch(0.6 0.12 245);
   --shadow-card: 0 1px 3px 0 rgb(16 24 40 / 0.06);
   --shadow-pop: 0 8px 24px -8px oklch(0.3 0.04 255 / 0.18);

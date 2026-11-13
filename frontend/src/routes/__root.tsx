@@ -20,6 +20,7 @@ import { useState } from "react";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/components/app/AuthProvider";
 import { AppRoute } from "@/lib/admin-api";
+import appBg from "@/assets/app-bg.jpg";
 
 function NotFoundComponent() {
   return (
@@ -153,8 +154,11 @@ function RootComponent() {
               <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <AppHeader />
-                <main className="flex-1 px-5 pb-6 pt-1">
-                  <div className="w-full min-w-0">
+                <main
+                  className="relative flex-1 bg-cover bg-[right_top] bg-fixed bg-no-repeat px-6 py-6"
+                  style={{ backgroundImage: `url(${appBg})` }}
+                >
+                  <div className="relative z-10 w-full min-w-0">
                     <Outlet />
                   </div>
                 </main>

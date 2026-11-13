@@ -246,7 +246,7 @@ export function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-9 rounded-full border-0 bg-muted pl-8 pr-7 text-xs focus-visible:bg-card"
+        className="h-10 rounded-full border border-input/60 bg-muted/40 pl-9 pr-7 text-xs focus-visible:bg-card focus-visible:border-primary"
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
@@ -321,7 +321,7 @@ export function SearchButton({
     <Button
       type="button"
       onClick={onClick}
-      className={cn("relative h-9 shrink-0 text-xs", className)}
+      className={cn("relative h-10 shrink-0 text-xs rounded-xl shadow-xs px-4 font-medium", className)}
     >
       <Search className="size-3.5" />
       Tìm kiếm
@@ -354,7 +354,7 @@ export function ResetFilters({
       aria-label="Xóa lọc"
       title="Xóa lọc"
       className={cn(
-        "group size-9 shrink-0 text-muted-foreground hover:border-primary/40 hover:bg-primary-soft hover:text-primary active:scale-95 active:bg-primary/15 disabled:opacity-45 [&_svg]:transition-transform [&_svg]:duration-300 group-hover:[&_svg]:-rotate-180",
+        "group size-10 shrink-0 rounded-xl text-muted-foreground hover:border-primary/40 hover:bg-primary-soft hover:text-primary active:scale-95 active:bg-primary/15 disabled:opacity-45 [&_svg]:transition-transform [&_svg]:duration-300 group-hover:[&_svg]:-rotate-180",
         className,
       )}
     >
