@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BaoCaoRouteImport } from './routes/bao-cao'
 import { Route as CaLamViecRouteImport } from './routes/ca-lam-viec'
+import { Route as CauHinhTemRouteImport } from './routes/cau-hinh-tem'
 import { Route as DieuChuyenRouteImport } from './routes/dieu-chuyen'
 import { Route as HangHoaRouteImport } from './routes/hang-hoa'
 import { Route as KhoCuaHangRouteImport } from './routes/kho-cua-hang'
@@ -20,6 +21,7 @@ import { Route as NguoiDungRouteImport } from './routes/nguoi-dung'
 import { Route as NhaCungCapRouteImport } from './routes/nha-cung-cap'
 import { Route as NhapKhoRouteImport } from './routes/nhap-kho'
 import { Route as NhomNguoiDungRouteImport } from './routes/nhom-nguoi-dung'
+import { Route as RfidRouteImport } from './routes/rfid'
 import { Route as TonKhoRouteImport } from './routes/ton-kho'
 import { Route as XuatKhoRouteImport } from './routes/xuat-kho'
 
@@ -36,6 +38,11 @@ const BaoCaoRoute = BaoCaoRouteImport.update({
 const CaLamViecRoute = CaLamViecRouteImport.update({
   id: '/ca-lam-viec',
   path: '/ca-lam-viec',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CauHinhTemRoute = CauHinhTemRouteImport.update({
+  id: '/cau-hinh-tem',
+  path: '/cau-hinh-tem',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DieuChuyenRoute = DieuChuyenRouteImport.update({
@@ -78,6 +85,11 @@ const NhomNguoiDungRoute = NhomNguoiDungRouteImport.update({
   path: '/nhom-nguoi-dung',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RfidRoute = RfidRouteImport.update({
+  id: '/rfid',
+  path: '/rfid',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TonKhoRoute = TonKhoRouteImport.update({
   id: '/ton-kho',
   path: '/ton-kho',
@@ -93,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/bao-cao': typeof BaoCaoRoute
   '/ca-lam-viec': typeof CaLamViecRoute
+  '/cau-hinh-tem': typeof CauHinhTemRoute
   '/dieu-chuyen': typeof DieuChuyenRoute
   '/hang-hoa': typeof HangHoaRoute
   '/kho-cua-hang': typeof KhoCuaHangRoute
@@ -101,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/nha-cung-cap': typeof NhaCungCapRoute
   '/nhap-kho': typeof NhapKhoRoute
   '/nhom-nguoi-dung': typeof NhomNguoiDungRoute
+  '/rfid': typeof RfidRoute
   '/ton-kho': typeof TonKhoRoute
   '/xuat-kho': typeof XuatKhoRoute
 }
@@ -108,6 +122,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/bao-cao': typeof BaoCaoRoute
   '/ca-lam-viec': typeof CaLamViecRoute
+  '/cau-hinh-tem': typeof CauHinhTemRoute
   '/dieu-chuyen': typeof DieuChuyenRoute
   '/hang-hoa': typeof HangHoaRoute
   '/kho-cua-hang': typeof KhoCuaHangRoute
@@ -116,6 +131,7 @@ export interface FileRoutesByTo {
   '/nha-cung-cap': typeof NhaCungCapRoute
   '/nhap-kho': typeof NhapKhoRoute
   '/nhom-nguoi-dung': typeof NhomNguoiDungRoute
+  '/rfid': typeof RfidRoute
   '/ton-kho': typeof TonKhoRoute
   '/xuat-kho': typeof XuatKhoRoute
 }
@@ -124,6 +140,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/bao-cao': typeof BaoCaoRoute
   '/ca-lam-viec': typeof CaLamViecRoute
+  '/cau-hinh-tem': typeof CauHinhTemRoute
   '/dieu-chuyen': typeof DieuChuyenRoute
   '/hang-hoa': typeof HangHoaRoute
   '/kho-cua-hang': typeof KhoCuaHangRoute
@@ -132,6 +149,7 @@ export interface FileRoutesById {
   '/nha-cung-cap': typeof NhaCungCapRoute
   '/nhap-kho': typeof NhapKhoRoute
   '/nhom-nguoi-dung': typeof NhomNguoiDungRoute
+  '/rfid': typeof RfidRoute
   '/ton-kho': typeof TonKhoRoute
   '/xuat-kho': typeof XuatKhoRoute
 }
@@ -141,6 +159,7 @@ export interface FileRouteTypes {
     | '/'
     | '/bao-cao'
     | '/ca-lam-viec'
+    | '/cau-hinh-tem'
     | '/dieu-chuyen'
     | '/hang-hoa'
     | '/kho-cua-hang'
@@ -149,6 +168,7 @@ export interface FileRouteTypes {
     | '/nha-cung-cap'
     | '/nhap-kho'
     | '/nhom-nguoi-dung'
+    | '/rfid'
     | '/ton-kho'
     | '/xuat-kho'
   fileRoutesByTo: FileRoutesByTo
@@ -156,6 +176,7 @@ export interface FileRouteTypes {
     | '/'
     | '/bao-cao'
     | '/ca-lam-viec'
+    | '/cau-hinh-tem'
     | '/dieu-chuyen'
     | '/hang-hoa'
     | '/kho-cua-hang'
@@ -164,6 +185,7 @@ export interface FileRouteTypes {
     | '/nha-cung-cap'
     | '/nhap-kho'
     | '/nhom-nguoi-dung'
+    | '/rfid'
     | '/ton-kho'
     | '/xuat-kho'
   id:
@@ -171,6 +193,7 @@ export interface FileRouteTypes {
     | '/'
     | '/bao-cao'
     | '/ca-lam-viec'
+    | '/cau-hinh-tem'
     | '/dieu-chuyen'
     | '/hang-hoa'
     | '/kho-cua-hang'
@@ -179,6 +202,7 @@ export interface FileRouteTypes {
     | '/nha-cung-cap'
     | '/nhap-kho'
     | '/nhom-nguoi-dung'
+    | '/rfid'
     | '/ton-kho'
     | '/xuat-kho'
   fileRoutesById: FileRoutesById
@@ -187,6 +211,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BaoCaoRoute: typeof BaoCaoRoute
   CaLamViecRoute: typeof CaLamViecRoute
+  CauHinhTemRoute: typeof CauHinhTemRoute
   DieuChuyenRoute: typeof DieuChuyenRoute
   HangHoaRoute: typeof HangHoaRoute
   KhoCuaHangRoute: typeof KhoCuaHangRoute
@@ -195,6 +220,7 @@ export interface RootRouteChildren {
   NhaCungCapRoute: typeof NhaCungCapRoute
   NhapKhoRoute: typeof NhapKhoRoute
   NhomNguoiDungRoute: typeof NhomNguoiDungRoute
+  RfidRoute: typeof RfidRoute
   TonKhoRoute: typeof TonKhoRoute
   XuatKhoRoute: typeof XuatKhoRoute
 }
@@ -220,6 +246,13 @@ declare module '@tanstack/react-router' {
       path: '/ca-lam-viec'
       fullPath: '/ca-lam-viec'
       preLoaderRoute: typeof CaLamViecRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cau-hinh-tem': {
+      id: '/cau-hinh-tem'
+      path: '/cau-hinh-tem'
+      fullPath: '/cau-hinh-tem'
+      preLoaderRoute: typeof CauHinhTemRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dieu-chuyen': {
@@ -278,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NhomNguoiDungRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rfid': {
+      id: '/rfid'
+      path: '/rfid'
+      fullPath: '/rfid'
+      preLoaderRoute: typeof RfidRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ton-kho': {
       id: '/ton-kho'
       path: '/ton-kho'
@@ -299,6 +339,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BaoCaoRoute: BaoCaoRoute,
   CaLamViecRoute: CaLamViecRoute,
+  CauHinhTemRoute: CauHinhTemRoute,
   DieuChuyenRoute: DieuChuyenRoute,
   HangHoaRoute: HangHoaRoute,
   KhoCuaHangRoute: KhoCuaHangRoute,
@@ -307,6 +348,7 @@ const rootRouteChildren: RootRouteChildren = {
   NhaCungCapRoute: NhaCungCapRoute,
   NhapKhoRoute: NhapKhoRoute,
   NhomNguoiDungRoute: NhomNguoiDungRoute,
+  RfidRoute: RfidRoute,
   TonKhoRoute: TonKhoRoute,
   XuatKhoRoute: XuatKhoRoute,
 }

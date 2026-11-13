@@ -7,6 +7,10 @@ export const Permission = {
   ShiftsWrite: "shifts.write",
   WarehousesRead: "warehouses.read",
   WarehousesWrite: "warehouses.write",
+  RfidRead: "rfid.read",
+  RfidWrite: "rfid.write",
+  LabelsRead: "labels.read",
+  LabelsWrite: "labels.write",
 } as const;
 export const AdminResource = {
   Users: "users",
@@ -35,7 +39,7 @@ export const FilterValue = {
   None: "none",
 } as const;
 export const AdminStatus = { Active: "Hoạt động", Locked: "Đã khóa", Suspended: "Tạm ngưng", SystemGroup: "Nhóm hệ thống", CustomGroup: "Nhóm tùy chỉnh" } as const;
-export const AppRoute = { Users: "/nguoi-dung", Groups: "/nhom-nguoi-dung", Shifts: "/ca-lam-viec", Warehouses: "/kho-cua-hang" } as const;
+export const AppRoute = { Users: "/nguoi-dung", Groups: "/nhom-nguoi-dung", Shifts: "/ca-lam-viec", Warehouses: "/kho-cua-hang", Rfid: "/rfid", LabelTemplates: "/cau-hinh-tem" } as const;
 export interface AdminUser {
   id: string;
   name: string;

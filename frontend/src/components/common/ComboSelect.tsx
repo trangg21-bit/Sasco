@@ -21,6 +21,8 @@ type Base = {
   className?: string | undefined;
   /** "sm": thấp 32px, dùng trong ô bảng */
   size?: "sm" | "md" | undefined;
+  /** Tô màu chữ + viền chính khi đã chọn (kiểu ô lọc trên thanh công cụ) */
+  highlight?: boolean | undefined;
   /** Chữ hiển thị khi nhiều hơn `maxTags` giá trị được chọn (multi) */
   selectedLabel?: ((count: number) => string) | undefined;
 };
@@ -92,6 +94,7 @@ export function ComboSelect(props: ComboSelectProps) {
               "flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-xl border border-input bg-card px-3 py-2 text-left text-sm shadow-sm transition-colors cursor-pointer",
               "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
               selected.length > 0 && "border-primary/40",
+              selected.length > 0 && props.highlight && "text-primary",
               invalid && "border-destructive focus-visible:ring-destructive",
             )}
           >

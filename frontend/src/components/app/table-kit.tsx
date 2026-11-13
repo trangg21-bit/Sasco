@@ -228,7 +228,10 @@ export function SearchInput({
   placeholder,
   className,
   onEnter,
+  label,
 }: {
+  /** aria-label cho ô nhập */
+  label?: string;
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
@@ -239,6 +242,7 @@ export function SearchInput({
     <div className={cn("relative w-64", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
       <Input
+        {...(label ? { "aria-label": label } : {})}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}

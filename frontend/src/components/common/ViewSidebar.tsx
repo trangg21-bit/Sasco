@@ -88,7 +88,7 @@ export type ViewSidebarProps = {
   side?: "right" | "left";
   width?: "md" | "lg" | "xl";
   /** Hiện nút ‹ › để chuyển qua lại giữa các bản ghi trong danh sách */
-  navigation?: ViewNavigation;
+  navigation?: ViewNavigation | undefined;
   onTabChange?: (key: string) => void;
   className?: string;
 };

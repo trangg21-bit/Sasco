@@ -19,3 +19,4 @@ export {
   type ViewAction, type ViewConfig, type ViewData, type ViewField, type ViewFieldType, type ViewNavigation, type ViewSidebarProps, type ViewTab,
 } from "./ViewSidebar";
 export { FormDialog, type FormDialogAction, type FormDialogProps } from "./FormDialog";
+export { ConfirmDialog } from "./ConfirmDialog";

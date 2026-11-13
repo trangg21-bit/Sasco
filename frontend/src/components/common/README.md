@@ -12,7 +12,7 @@ import { CommonTable, FilterBar, FormSidebar, ViewSidebar, SubHeader } from "@/c
 | Angular cũ | React | Ghi chú |
 | --- | --- | --- |
 | `sub-header` | `SubHeader` | breadcrumb + tiêu đề + mô tả + `actions` khai báo; `children` = slot `div[role=actions]` |
-| `table-filter`, `table-filter-custom` | `FilterBar` | `variant="stacked"` (nút dưới) hoặc `"inline"` (nút cùng hàng) |
+| `table-filter`, `table-filter-custom` | `FilterBar` | mặc định `variant="toolbar"`: một hàng gọn trong `Panel` ngay trên bảng (giống màn Xuất kho); còn `"stacked"` / `"inline"` là thẻ riêng có nhãn |
 | `common-table` | `CommonTable` | chế độ client (`data`) hoặc server (`fetcher`) |
 | `dynamic-form-sidebar` | `FormSidebar` | form theo cấu hình trong `Sheet` |
 | `dynamic-view-sidebar` | `ViewSidebar` | xem chi tiết chỉ đọc trong `Sheet` |
@@ -31,9 +31,12 @@ import { CommonTable, FilterBar, FormSidebar, ViewSidebar, SubHeader } from "@/c
 
 ## FilterBar + CommonTable
 
+Bố cục chuẩn của một màn hình danh sách (giống Xuất kho): `SubHeader` → `Panel` chứa `FilterBar` (toolbar) rồi `CommonTable`. Bảng mặc định có cột STT (`showIndex={false}` để ẩn), cột định danh dùng `primary: true`, ngày tháng tự làm mờ.
+
 ```tsx
 const [applied, setApplied] = useState<FilterValues>({});
 
+<Panel>
 <FilterBar
   filters={[
     { key: "q", label: "Tìm kiếm", type: "text", placeholder: "Số phiếu, người phụ trách" },
@@ -42,7 +45,7 @@ const [applied, setApplied] = useState<FilterValues>({});
     { key: "qty", label: "Số lượng", type: "numberRange" },       // → minQty / maxQty
     { key: "owner", label: "Người phụ trách", type: "select", loadOptions: searchUsers, isAdvanced: true },
   ]}
-  onSearch={setApplied}
+  onSearch={setApplied}                                         // toolbar: lọc khi bấm "Tìm kiếm"
 />
 
 <CommonTable<Transfer>

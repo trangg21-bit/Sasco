@@ -9,5 +9,7 @@ import { OriginGuard, SessionGuard } from "./security";
 @Module({
   controllers: [AdminController, AuthController],
   providers: [DatabaseService, AuthService, AdminService, OriginGuard, SessionGuard],
+  // Các module nghiệp vụ (rfid, label-templates…) import AdminModule để dùng chung kết nối DB và guard đăng nhập/phân quyền.
+  exports: [DatabaseService, AuthService, OriginGuard, SessionGuard],
 })
 export class AdminModule {}

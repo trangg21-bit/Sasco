@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { format, isValid, parseISO } from "date-fns";
-import { Copy, ImageOff, Loader2, MoreHorizontal, RotateCcw } from "lucide-react";
+import { Copy, ImageOff, Inbox, Loader2, MoreHorizontal, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { StatusBadge, type Tone } from "@/components/app/StatusBadge";
-import { DataTable, EmptyRow, SortableHead, TablePagination, Th, type SortState } from "@/components/app/table-kit";
+import { DataTable, SortableHead, TablePagination, Th, type SortState } from "@/components/app/table-kit";
 import { fmtNum, fmtVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { RowAction } from "./types";
@@ -36,6 +36,8 @@ export type TableColumn<T> = {
   /** Cắt chữ dài quá số ký tự này và hiện tooltip đầy đủ */
   maxLength?: number;
   bold?: boolean;
+  /** Cột định danh (vd. số phiếu): chữ đậm màu chính */
+  primary?: boolean;
   /** Hiện nút sao chép giá trị */
   allowCopy?: boolean;
   /** Ánh xạ giá trị thô → chữ hiển thị (type text) */
@@ -94,10 +96,15 @@ export type CommonTableProps<T> = {
   actionsAsMenu?: boolean;
 
   headerGroups?: HeaderGroup[];
-  hideIndex?: boolean;
+  /** Cột STT cố định bên trái (mặc định hiện; đặt false để ẩn) */
+  showIndex?: boolean;
   minWidth?: number;
   /** Chiều cao tối đa của vùng bảng; vượt thì cuộn và cố định hàng tiêu đề */
   maxHeight?: number | string;
+  /** Chiều cao tối thiểu của cả bảng (kể cả khi ít dòng / không có dữ liệu): bảng kéo dài gần hết màn hình, phân trang nằm cuối. Mặc định gần cao bằng màn hình; đặt 0 để co theo nội dung */
+  minHeight?: number | string;
+  /** Kẻ thêm đường dọc giữa các ô (mặc định không: chỉ kẻ ngang giữa các dòng như các màn hình danh sách phiếu) */
+  bordered?: boolean;
   /** Các <tr> chèn vào <tfoot> */
   footer?: ReactNode;
   emptyText?: string;
@@ -164,6 +171,9 @@ function Truncated({ text, max }: { text: string; max: number }) {
   );
 }
 
+/** Viền ô trong bảng: kẻ dọc + ngang giữa các ô, bỏ viền ở mép trái/phải/trên của bảng. */
+const BORDERED = "[&_th]:border [&_td]:border [&_th]:border-border [&_td]:border-border [&_tr>*:first-child]:border-l-0 [&_tr>*:last-child]:border-r-0 [&_thead_tr:first-child>*]:border-t-0";
+
 const stickyHead = "sticky z-[1] bg-card";
 const stickyCell = `${stickyHead} group-hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]`;
 
@@ -177,7 +187,7 @@ const stickyCell = `${stickyHead} group-hover:bg-[color-mix(in_oklab,var(--muted
 export function CommonTable<T>(props: CommonTableProps<T>) {
   const {
     columns, rowKey = "id" as keyof T, data, fetcher, params, enablePaging = true, defaultSort, selection = "none", isSelectable,
-    onSelectionChange, onRowClick, rowClassName, actions, actionsAsMenu = true, headerGroups, hideIndex, minWidth = 960, maxHeight, footer,
+    onSelectionChange, onRowClick, rowClassName, actions, actionsAsMenu = true, headerGroups, showIndex = true, minWidth = 960, maxHeight, minHeight = "calc(100vh - 19rem)", bordered = false, footer,
     emptyText, onLoaded, ref,
   } = props;
 
@@ -268,7 +278,7 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
 
   const rowActions = (r: T) => (actions ?? []).filter((a) => !a.hide?.(r));
   const hasActions = (actions?.length ?? 0) > 0;
-  const colCount = cols.length + (selection !== "none" ? 1 : 0) + (hideIndex ? 0 : 1) + (hasActions ? 1 : 0);
+  const colCount = cols.length + (selection !== "none" ? 1 : 0) + (showIndex ? 1 : 0) + (hasActions ? 1 : 0);
 
   const renderCell = (c: TableColumn<T>, r: T, i: number): ReactNode => {
     if (c.render) return c.render(r, i);
@@ -282,7 +292,7 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
     const body = c.maxLength ? <Truncated text={text} max={c.maxLength} /> : text;
     const numeric = c.type === "number" || c.type === "money";
     return (
-      <span className={cn("inline-flex items-center", (numeric || c.type === "date" || c.type === "datetime") && "num", c.bold && "font-semibold")}>
+      <span className={cn("inline-flex items-center", (numeric || c.type === "date" || c.type === "datetime") && "num", (c.type === "date" || c.type === "datetime") && !c.primary && "text-muted-foreground", c.primary ? "num font-medium text-primary" : c.bold && "font-semibold")}>
         {body}
         {c.allowCopy && text && <CopyButton text={text} />}
       </span>
@@ -308,13 +318,14 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
           {selection === "multiple" && <Checkbox aria-label="Chọn tất cả" checked={allChecked ? true : someChecked ? "indeterminate" : false} onCheckedChange={toggleAll} disabled={selectableRows.length === 0} />}
         </Th>
       )}
-      {!hideIndex && <Th className={cn("w-16 text-center", stickyHead, "left-0")} {...(rowSpan ? { rowSpan } : {})}>STT</Th>}
+      {showIndex && <Th className={cn("w-16 text-center", stickyHead, "left-0")} {...(rowSpan ? { rowSpan } : {})}>STT</Th>}
     </>
   );
   const trailingHead = (rowSpan?: number) => hasActions && <Th className={cn("w-16", stickyHead, "right-0")} {...(rowSpan ? { rowSpan } : {})}><span className="sr-only">Thao tác</span></Th>;
 
   return (
-    <div>
+    <div className="flex flex-col" style={{ minHeight }}>
+      <div className={cn("flex flex-1 flex-col [&_thead_tr]:border-b [&_thead_tr]:border-border/70", bordered && BORDERED)}>
       <DataTable minWidth={minWidth} {...(maxHeight != null ? { maxHeight } : {})}>
         <thead>
           {grouped ? (
@@ -335,16 +346,7 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
           )}
         </thead>
         <tbody className={cn(loading && "opacity-60 transition-opacity")}>
-          {error ? (
-            <tr><td colSpan={colCount} className="py-14 text-center">
-              <p className="font-medium text-destructive">Không tải được dữ liệu</p>
-              <Button variant="outline" size="sm" className="mt-3" onClick={() => setReloadTick((t) => t + 1)}><RotateCcw className="size-3.5" />Thử lại</Button>
-            </td></tr>
-          ) : loading && pageRows.length === 0 ? (
-            <tr><td colSpan={colCount} className="py-14 text-center text-muted-foreground"><Loader2 className="mx-auto size-5 animate-spin" /><span className="sr-only">Đang tải</span></td></tr>
-          ) : pageRows.length === 0 ? (
-            <EmptyRow colSpan={colCount} />
-          ) : pageRows.map((r, i) => {
+          {error || pageRows.length === 0 ? null : pageRows.map((r, i) => {
             const k = keyOf(r);
             const acts = rowActions(r);
             return (
@@ -355,7 +357,7 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
                     {selectable(r) && <Checkbox aria-label="Chọn dòng" checked={!!picked[k]} onCheckedChange={() => toggleRow(r)} />}
                   </td>
                 )}
-                {!hideIndex && <td className={cn("num w-16 text-center text-muted-foreground", stickyCell, "left-0")}>{offset + i + 1}</td>}
+                {showIndex && <td className={cn("num w-16 text-center text-muted-foreground", stickyCell, "left-0")}>{offset + i + 1}</td>}
                 {cols.map((c) => {
                   const extra = typeof c.cellClassName === "function" ? c.cellClassName(r) : c.cellClassName;
                   return (
@@ -376,8 +378,26 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
         </tbody>
         {footer && <tfoot>{footer}</tfoot>}
       </DataTable>
+      {(error || pageRows.length === 0) && (
+        <div className="grid flex-1 place-items-center px-4 py-10 text-center">
+          {error ? (
+            <div>
+              <p className="font-medium text-destructive">Không tải được dữ liệu</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => setReloadTick((t) => t + 1)}><RotateCcw className="size-3.5" />Thử lại</Button>
+            </div>
+          ) : loading ? (
+            <div className="text-muted-foreground"><Loader2 className="mx-auto size-5 animate-spin" /><span className="sr-only">Đang tải</span></div>
+          ) : (
+            <div>
+              <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted"><Inbox className="size-6 text-muted-foreground" /></div>
+              <p className="mt-3 font-medium">{emptyText ?? "Không tìm thấy dữ liệu phù hợp"}</p>
+              <p className="text-sm text-muted-foreground">Thử thay đổi từ khóa hoặc bộ lọc.</p>
+            </div>
+          )}
+        </div>
+      )}
+      </div>
       {enablePaging && total > 0 && <TablePagination page={safePage} pageCount={pageCount} total={total} pageSize={pageSize} setPage={setPage} setPageSize={(n) => { setPageSize(n); setPage(1); }} />}
-      {emptyText && pageRows.length === 0 && !loading && !error && <p className="sr-only">{emptyText}</p>}
     </div>
   );
 }

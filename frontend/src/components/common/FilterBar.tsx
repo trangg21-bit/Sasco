@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { ResetFilters, SearchButton, SearchInput } from "@/components/app/table-kit";
 import { cn } from "@/lib/utils";
 import { ComboSelect } from "./ComboSelect";
 import { DateField } from "./DateField";
@@ -72,10 +73,13 @@ export type FilterBarProps = {
   /** Gọi khi bấm Tìm kiếm / Enter / (nếu autoSearch) đổi giá trị. Giá trị chuỗi đã được cắt khoảng trắng */
   onSearch: (values: FilterValues) => void;
   onValuesChange?: (values: FilterValues) => void;
-  /** Tự tìm kiếm khi đổi select / multiSelect / checkbox / date. Mặc định true */
+  /** Tự tìm kiếm khi đổi select / multiSelect / checkbox / date. Mặc định: false với "toolbar" (bấm Tìm kiếm mới lọc), true với các kiểu còn lại */
   autoSearch?: boolean;
-  /** "stacked": nút nằm hàng riêng bên dưới; "inline": nút cùng hàng với các ô lọc */
-  variant?: "stacked" | "inline";
+  /**
+   * "toolbar" (mặc định): một hàng gọn đặt trong Panel ngay trên bảng, không nhãn, ô tìm kiếm bo tròn, nút Tìm kiếm + Xóa lọc
+   * (giống màn hình Xuất kho). "stacked": thẻ riêng, có nhãn, nút ở hàng dưới. "inline": thẻ riêng, nút cùng hàng.
+   */
+  variant?: "toolbar" | "stacked" | "inline";
   /** Số cột trên màn lớn (mặc định 4) */
   columns?: 2 | 3 | 4;
   advancedLabel?: { show: string; hide: string };
@@ -120,14 +124,18 @@ const numOrUndef = (s: string) => (s === "" ? undefined : Number(s));
  * Thanh bộ lọc dùng chung cho các bảng (gộp table-filter và table-filter-custom).
  * Giá trị nằm trong component; lấy ra qua `onSearch(values)`. Dùng `ref` để đặt giá trị / xóa lọc từ bên ngoài.
  */
-export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSearch = true, variant = "stacked", columns = 4, advancedLabel, className, ref }: FilterBarProps) {
+export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSearch, variant = "toolbar", columns = 4, advancedLabel, className, ref }: FilterBarProps) {
   const [values, setValues] = useState<FilterValues>(() => initialValues(filters));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [applied, setApplied] = useState<FilterValues>(() => initialValues(filters));
+  const auto = autoSearch ?? variant !== "toolbar";
 
   const visible = useMemo(() => filters.filter((f) => !f.hidden && (!f.isAdvanced || showAdvanced)), [filters, showAdvanced]);
   const hasAdvanced = filters.some((f) => f.isAdvanced && !f.hidden);
-  const list = controls ?? ([{ type: "reset" }, { type: "search" }] as FilterControl[]);
+  const list = controls ?? ((variant === "toolbar" ? [{ type: "search" }, { type: "reset" }] : [{ type: "reset" }, { type: "search" }]) as FilterControl[]);
+  const dirty = JSON.stringify(trimAll(values)) !== JSON.stringify(applied);
+  const hasApplied = JSON.stringify(applied) !== JSON.stringify(initialValues(filters));
 
   const commit = (next: FilterValues) => { setValues(next); onValuesChange?.(next); };
 
@@ -138,10 +146,11 @@ export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSea
     if (Object.keys(errs).length > 0) return;
     const trimmed = trimAll(v);
     if (trimmed !== v) setValues(trimmed);
+    setApplied(trimmed);
     onSearch(trimmed);
   };
 
-  const reset = () => { const init = initialValues(filters); setErrors({}); commit(init); onSearch(init); };
+  const reset = () => { const init = initialValues(filters); setErrors({}); commit(init); setApplied(init); onSearch(init); };
 
   useImperativeHandle(ref, () => ({
     getValues: () => values,
@@ -156,7 +165,7 @@ export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSea
     commit(next);
     if (errors[f.key]) setErrors(({ [f.key]: _drop, ...rest }) => rest);
     f.onValueChange?.(f.type === "dateRange" || f.type === "numberRange" ? patch : Object.values(patch)[0]);
-    if (live && autoSearch && !f.preventSearchOnChange) runSearch(next);
+    if (live && auto && !f.preventSearchOnChange) runSearch(next);
   };
 
   const cell = (f: FilterField): ReactNode => {
@@ -194,7 +203,7 @@ export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSea
             placeholder={f.placeholder ?? "Tất cả"} />
         );
       case "date":
-        return <DateField id={id} value={v as string | undefined} onChange={(x) => setKeys(f, { [f.key]: x ?? undefined }, true)} min={f.minDate} max={f.maxDate} disabled={f.disabled} invalid={bad} clearable={!f.required} placeholder={f.placeholder} />;
+        return <DateField id={id} value={v as string | undefined} onChange={(x) => setKeys(f, { [f.key]: x ?? undefined }, true)} min={f.minDate} max={f.maxDate} disabled={f.disabled} invalid={bad} clearable={!f.required} placeholder={f.placeholder ?? (variant === "toolbar" ? f.label : undefined)} />;
       case "dateRange": {
         const from = values[minKey] as string | undefined, to = values[maxKey] as string | undefined;
         return (
@@ -229,6 +238,32 @@ export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSea
     }
   };
 
+  /** Ô lọc dạng thanh công cụ: không nhãn, nhãn thành placeholder ("Tất cả …"). */
+  const toolbarCell = (f: FilterField): ReactNode => {
+    const v = values[f.key];
+    const bad = !!errors[f.key];
+    switch (f.type) {
+      case "text":
+        return (
+          <SearchInput key={f.key} {...(f.label ? { label: f.label } : {})} {...(f.className ? { className: f.className } : {})} value={(v as string | undefined) ?? ""}
+            placeholder={f.placeholder ?? (f.label ? `Nhập ${f.label.toLowerCase()}` : "")}
+            onChange={(x) => setKeys(f, { [f.key]: x }, false)} onEnter={() => runSearch(values)} />
+        );
+      case "select":
+      case "multiSelect": {
+        const placeholder = f.placeholder ?? (f.label ? `Tất cả ${f.label.toLowerCase()}` : "Tất cả");
+        const shared = { highlight: true, options: f.options, searchable: f.searchable, clearable: f.clearable ?? !f.required, disabled: f.disabled, invalid: bad, placeholder, className: cn("w-48", f.className) };
+        return f.type === "select"
+          ? <ComboSelect key={f.key} {...shared} loadOptions={f.loadOptions} value={v as OptionValue | null | undefined} onChange={(x) => setKeys(f, { [f.key]: x ?? undefined }, true)} />
+          : <ComboSelect key={f.key} {...shared} multiple value={(v as OptionValue[] | undefined) ?? []} onChange={(x) => setKeys(f, { [f.key]: x }, true)} />;
+      }
+      default: {
+        const width = f.type === "dateRange" ? "w-80" : f.type === "numberRange" ? "w-64" : f.type === "custom" || f.type === "checkbox" ? "" : "w-44";
+        return <div key={f.key} className={cn(width, f.className)}>{cell(f)}</div>;
+      }
+    }
+  };
+
   const controlsView = (
     <div className={cn("flex flex-wrap items-center justify-end gap-2", variant === "inline" && "lg:ml-auto")}>
       {hasAdvanced && (
@@ -253,6 +288,31 @@ export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSea
       })}
     </div>
   );
+
+  if (variant === "toolbar") {
+    const messages = visible.map((f) => errors[f.key]).filter(Boolean);
+    return (
+      <div className={className}>
+        <div className="flex flex-wrap items-center gap-2 px-5 py-4">
+          {visible.map(toolbarCell)}
+          {hasAdvanced && (
+            <label className="mx-1 flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+              <Switch checked={showAdvanced} onCheckedChange={setShowAdvanced} aria-label="Bộ lọc nâng cao" />
+              {showAdvanced ? (advancedLabel?.hide ?? "Ẩn bộ lọc nâng cao") : (advancedLabel?.show ?? "Bộ lọc nâng cao")}
+            </label>
+          )}
+          {list.map((c, i) => {
+            if (c.type === "search") return <SearchButton key={i} onClick={() => runSearch(values)} dirty={dirty} />;
+            if (c.type === "reset") return <ResetFilters key={i} onClick={() => { reset(); c.onClick?.(); }} disabled={!hasApplied && !dirty} />;
+            if (c.hide?.()) return null;
+            if (c.type === "export") return <Button key={i} type="button" variant="outline" className="ml-auto" disabled={c.disabled?.() ?? false} onClick={() => c.onClick(trimAll(values))}>{c.icon}{c.label ?? "Xuất Excel"}</Button>;
+            return <Button key={i} type="button" variant={c.primary ? "default" : "outline"} title={c.tooltip ?? ""} disabled={c.disabled?.() ?? false} onClick={() => c.onClick(trimAll(values))}>{c.icon}{c.label}</Button>;
+          })}
+        </div>
+        {messages.length > 0 && <div className="space-y-0.5 px-5 pb-3">{messages.map((m, i) => <p key={i} role="alert" className="text-xs text-destructive">{m}</p>)}</div>}
+      </div>
+    );
+  }
 
   const gridCols = { 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4" }[columns];
 

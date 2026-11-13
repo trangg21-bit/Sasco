@@ -10,6 +10,10 @@ export const permissionCatalog = [
   { key: Permission.ShiftsWrite, label: "Thêm, sửa, xóa ca làm việc" },
   { key: Permission.WarehousesRead, label: "Xem kho/cửa hàng" },
   { key: Permission.WarehousesWrite, label: "Quản lý kho/cửa hàng và thành viên" },
+  { key: Permission.RfidRead, label: "Xem, tra cứu RFID" },
+  { key: Permission.RfidWrite, label: "Tạo RFID, đổi trạng thái, gán mẫu tem" },
+  { key: Permission.LabelsRead, label: "Xem mẫu tem" },
+  { key: Permission.LabelsWrite, label: "Quản lý mẫu tem" },
 ] as const;
 export const permissionKeys = permissionCatalog.map(p => p.key);
 const name = z.string().trim().min(1, "Tên không được để trống").max(150);
