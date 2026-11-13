@@ -1,0 +1,46 @@
+import { z } from "zod";
+import { Permission, WarehouseType } from "./keys";
+
+export const permissionCatalog = [
+  { key: Permission.UsersRead, label: "Xem người dùng" },
+  { key: Permission.UsersWrite, label: "Quản lý người dùng, khóa tài khoản, phân ca" },
+  { key: Permission.GroupsRead, label: "Xem nhóm người dùng" },
+  { key: Permission.GroupsWrite, label: "Quản lý nhóm, thành viên và phân quyền" },
+  { key: Permission.ShiftsRead, label: "Xem ca làm việc" },
+  { key: Permission.ShiftsWrite, label: "Thêm, sửa, xóa ca làm việc" },
+  { key: Permission.WarehousesRead, label: "Xem kho/cửa hàng" },
+  { key: Permission.WarehousesWrite, label: "Quản lý kho/cửa hàng và thành viên" },
+] as const;
+export const permissionKeys = permissionCatalog.map(p => p.key);
+const name = z.string().trim().min(1, "Tên không được để trống").max(150);
+const ids = z.array(z.string().uuid()).max(500).refine(v => new Set(v).size === v.length, "Không chọn trùng mục");
+const email = z.string().trim().toLowerCase().email("Email không hợp lệ").max(254);
+export const password = z.string().min(10, "Mật khẩu cần ít nhất 10 ký tự").max(128);
+export const identitySchema = z.object({ name, email, password }).strict();
+export const loginSchema = z.object({ email, password: z.string().min(1).max(128) }).strict();
+export const userSchema = z.object({
+  name, email, password: password.optional(), active: z.boolean(),
+  groupIds: ids, warehouseIds: ids, shiftId: z.string().uuid().nullable(),
+}).strict();
+export const groupSchema = z.object({
+  name, description: z.string().trim().max(500),
+  permissions: z.array(z.string()).refine(v => v.every(p => permissionKeys.includes(p as typeof permissionKeys[number])), "Quyền không hợp lệ"),
+  userIds: ids,
+}).strict();
+const code = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{0,29}$/, "Mã chỉ gồm A–Z, 0–9, gạch ngang hoặc gạch dưới");
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ không hợp lệ");
+export const shiftSchema = z.object({ code, name, startTime: time, endTime: time, description: z.string().trim().max(500) })
+  .strict().refine(v => v.startTime !== v.endTime, "Giờ bắt đầu và kết thúc phải khác nhau");
+export const warehouseSchema = z.object({
+  code, name, type: z.enum([WarehouseType.Warehouse, WarehouseType.Store]), address: z.string().trim().max(500),
+  active: z.boolean(), userIds: ids,
+}).strict();
+export type UserInput = z.infer<typeof userSchema>;
+export type GroupInput = z.infer<typeof groupSchema>;
+export type ShiftInput = z.infer<typeof shiftSchema>;
+export type WarehouseInput = z.infer<typeof warehouseSchema>;
+export interface PublicUser {
+  id: string; name: string; email: string; active: boolean; shiftId: string | null;
+  groupIds: string[]; warehouseIds: string[]; lastLogin: string | null;
+}
+export interface SessionUser extends PublicUser { permissions: string[] }

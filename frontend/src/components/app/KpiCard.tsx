@@ -12,20 +12,49 @@ const toneClass: Record<KpiTone, string> = {
 };
 
 /** Chuẩn thẻ chỉ số dùng ở đầu các trang. `change` là % so với kỳ trước. */
-export function KpiCard({ icon: Icon, label, value, hint, tone = "brand", change, to }: {
-  icon: ComponentType<{ className?: string }>; label: string; value: ReactNode; hint?: ReactNode; tone?: KpiTone; change?: number; to?: string;
+export function KpiCard({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  tone = "brand",
+  change,
+  to,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: KpiTone;
+  change?: number;
+  to?: string;
 }) {
   const body = (
     <>
-      <div className={cn("grid size-12 shrink-0 place-items-center rounded-xl", toneClass[tone])}><Icon className="size-6" /></div>
+      <div className={cn("grid size-10 shrink-0 place-items-center rounded-lg", toneClass[tone])}>
+        <Icon className="size-5" />
+      </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs text-muted-foreground">{label}</p>
-        <p className="num mt-0.5 truncate text-2xl font-bold leading-tight text-foreground">{value}</p>
+        <p className="num mt-0.5 truncate text-xl font-bold leading-tight text-foreground">
+          {value}
+        </p>
         {(hint || change !== undefined) && (
-          <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+          <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
             {change !== undefined && (
-              <span className={cn("num inline-flex items-center gap-0.5 font-semibold", change >= 0 ? "text-success" : "text-destructive")}>
-                {change >= 0 ? <TrendingUp className="size-3.5" /> : <TrendingDown className="size-3.5" />}{change >= 0 ? "+" : ""}{change.toString().replace(".", ",")}%
+              <span
+                className={cn(
+                  "num inline-flex items-center gap-0.5 font-semibold",
+                  change >= 0 ? "text-success" : "text-destructive",
+                )}
+              >
+                {change >= 0 ? (
+                  <TrendingUp className="size-3" />
+                ) : (
+                  <TrendingDown className="size-3" />
+                )}
+                {change >= 0 ? "+" : ""}
+                {change.toString().replace(".", ",")}%
               </span>
             )}
             {hint}
@@ -34,20 +63,39 @@ export function KpiCard({ icon: Icon, label, value, hint, tone = "brand", change
       </div>
     </>
   );
-  const cls = "flex items-center gap-4 rounded-2xl bg-card p-5 shadow-card";
+  const cls = "flex items-center gap-3.5 rounded-xl bg-card p-3.5 sm:p-4 shadow-card";
   return to ? (
-    <Link to={to} className={cn(cls, "transition-shadow hover:shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>{body}</Link>
-  ) : <div className={cls}>{body}</div>;
+    <Link
+      to={to}
+      className={cn(
+        cls,
+        "transition-shadow hover:shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      )}
+    >
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
 }
 
 export function KpiRow({ children }: { children: ReactNode }) {
-  return <div className="mb-6 grid grid-cols-2 gap-6 xl:grid-cols-4">{children}</div>;
+  return <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">{children}</div>;
 }
 
 export function Progress({ value, className }: { value: number; className?: string }) {
   return (
-    <div className={cn("h-2 overflow-hidden rounded-full bg-muted", className)} role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
+    <div
+      className={cn("h-2 overflow-hidden rounded-full bg-muted", className)}
+      role="progressbar"
+      aria-valuenow={Math.round(value)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      <div
+        className="h-full rounded-full bg-primary"
+        style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
+      />
     </div>
   );
 }

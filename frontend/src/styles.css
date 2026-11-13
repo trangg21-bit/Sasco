@@ -149,7 +149,17 @@
 }
 
 @layer base {
-  body { font-family: var(--font-sans); font-size: 14px; -webkit-font-smoothing: antialiased; }
-  h1, h2, h3 { letter-spacing: -0.01em; }
+  body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.01em;
+  }
 }
-@utility num { font-variant-numeric: tabular-nums; }
+@utility num {
+  font-variant-numeric: tabular-nums;
+}

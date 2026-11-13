@@ -1,0 +1,118 @@
+export const Permission = {
+  UsersRead: "users.read",
+  UsersWrite: "users.write",
+  GroupsRead: "groups.read",
+  GroupsWrite: "groups.write",
+  ShiftsRead: "shifts.read",
+  ShiftsWrite: "shifts.write",
+  WarehousesRead: "warehouses.read",
+  WarehousesWrite: "warehouses.write",
+} as const;
+export const AdminResource = {
+  Users: "users",
+  Groups: "groups",
+  Shifts: "shifts",
+  Warehouses: "warehouses",
+} as const;
+export type AdminResource = (typeof AdminResource)[keyof typeof AdminResource];
+export const WarehouseType = { Warehouse: "warehouse", Store: "store" } as const;
+export const ApiRoute = {
+  AuthStatus: "/auth/status",
+  Login: "/auth/login",
+  Logout: "/auth/logout",
+  Setup: "/auth/setup",
+  AdminData: "/admin/data",
+  Admin: "/admin",
+  Active: "active",
+} as const;
+export const QueryKey = { Auth: "auth-status", Admin: "admin-data" } as const;
+export const AppEvent = { SessionExpired: "sasco:session-expired" } as const;
+export const HttpMethod = { Post: "POST", Put: "PUT", Patch: "PATCH", Delete: "DELETE" } as const;
+export const FilterValue = {
+  All: "all",
+  Active: "active",
+  Locked: "locked",
+  None: "none",
+} as const;
+export const AdminStatus = { Active: "Hoạt động", Locked: "Đã khóa", Suspended: "Tạm ngưng", SystemGroup: "Nhóm hệ thống", CustomGroup: "Nhóm tùy chỉnh" } as const;
+export const AppRoute = { Users: "/nguoi-dung", Groups: "/nhom-nguoi-dung", Shifts: "/ca-lam-viec", Warehouses: "/kho-cua-hang" } as const;
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  active: boolean;
+  shiftId: string | null;
+  groupIds: string[];
+  warehouseIds: string[];
+  lastLogin: string | null;
+}
+export interface SessionUser extends AdminUser {
+  permissions: string[];
+}
+export interface AdminGroup {
+  id: string;
+  name: string;
+  description: string;
+  permissions: string[];
+  userIds: string[];
+  system: boolean;
+}
+export interface AdminShift {
+  id: string;
+  code: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  description: string;
+}
+export interface AdminWarehouse {
+  id: string;
+  code: string;
+  name: string;
+  type: (typeof WarehouseType)[keyof typeof WarehouseType];
+  address: string;
+  active: boolean;
+  userIds: string[];
+}
+export interface AdminData {
+  users: AdminUser[];
+  groups: AdminGroup[];
+  shifts: AdminShift[];
+  warehouses: AdminWarehouse[];
+  permissionCatalog: { key: string; label: string }[];
+}
+export interface AuthStatus {
+  needsSetup: boolean;
+  user: SessionUser | null;
+}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+export async function api<T>(route: string, method?: string, data?: unknown): Promise<T> {
+  const origin =
+    import.meta.env["VITE_API_URL"] ??
+    `${window.location.protocol}//${window.location.hostname}:3001/api`;
+  const response = await fetch(`${origin}${route}`, {
+    credentials: "include",
+    ...(method ? { method } : {}),
+    ...(data === undefined
+      ? {}
+      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
+  });
+  const body = await response.json();
+  if (!response.ok) {
+    if (response.status === 401 && route !== ApiRoute.Login)
+      window.dispatchEvent(new Event(AppEvent.SessionExpired));
+    throw new ApiError(body.message, response.status);
+  }
+  return body as T;
+}
+export const resourcePath = (resource: AdminResource, id?: string) =>
+  `${ApiRoute.Admin}/${resource}${id ? `/${id}` : ""}`;
+export const getErrorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "Không thể kết nối máy chủ.";

@@ -1,0 +1,37 @@
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetadata, UnauthorizedException } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import type { IncomingMessage } from "node:http";
+import { appOrigins } from "../config";
+import { AuthService } from "./auth.service";
+import { SessionUser } from "./contracts";
+import { SecurityKey } from "./keys";
+
+export interface AuthRequest extends IncomingMessage { user: SessionUser }
+export function sessionToken(req: IncomingMessage) {
+  const prefix = `${SecurityKey.SessionCookie}=`;
+  return req.headers.cookie?.split(";").map(v => v.trim()).find(v => v.startsWith(prefix))?.slice(prefix.length) ?? "";
+}
+export const RequirePermission = (permission: string) => SetMetadata(SecurityKey.Permission, permission);
+
+@Injectable()
+export class OriginGuard implements CanActivate {
+  canActivate(context: ExecutionContext) {
+    const req = context.switchToHttp().getRequest<IncomingMessage>();
+    if (req.method !== "GET" && req.headers.origin && !appOrigins.includes(req.headers.origin)) throw new ForbiddenException("Nguồn yêu cầu không hợp lệ.");
+    return true;
+  }
+}
+
+@Injectable()
+export class SessionGuard implements CanActivate {
+  constructor(private readonly auth: AuthService, private readonly reflector: Reflector) {}
+  async canActivate(context: ExecutionContext) {
+    const req = context.switchToHttp().getRequest<AuthRequest>();
+    const user = await this.auth.session(sessionToken(req));
+    if (!user) throw new UnauthorizedException("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");
+    req.user = user;
+    const permission = this.reflector.get<string | undefined>(SecurityKey.Permission, context.getHandler());
+    if (permission && !user.permissions.includes(permission)) throw new ForbiddenException("Bạn không có quyền thực hiện thao tác này.");
+    return true;
+  }
+}

@@ -1,10 +1,19 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
+import { appOrigins } from "./config";
+import { ApiErrorFilter } from "./admin/api-error.filter";
+import type { IncomingMessage, ServerResponse } from "node:http";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api");
+  app.enableCors({ origin: appOrigins, credentials: true });
+  app.use((_request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    response.setHeader("Cache-Control", "no-store");
+    next();
+  });
+  app.useGlobalFilters(new ApiErrorFilter());
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3001);
 }

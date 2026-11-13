@@ -1,4 +1,5 @@
 ## SASCO warehouse admin
+
 - All sample data lives in `src/data/mock.ts`; pages import from it only, so it can be swapped for API calls in one place.
 - App shell (sidebar, header, global warehouse selector via `WorkspaceProvider`) is in `src/routes/__root.tsx`; shared table/filter/status pieces live in `src/components/app/`.
 - Status label colors are mapped centrally in `StatusBadge.tsx`; add new statuses there rather than styling inline.

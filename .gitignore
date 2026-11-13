@@ -16,9 +16,11 @@ dist-ssr
 .nitro
 *.local
 *.tsbuildinfo
+.test-build
 .env
 .env.*
 !.env.example
+!backend/.env
 
 # Wrangler / Cloudflare
 .wrangler/
@@ -27,6 +29,7 @@ dist-ssr
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
+!.vscode/launch.json
 .idea
 .DS_Store
 *.suo

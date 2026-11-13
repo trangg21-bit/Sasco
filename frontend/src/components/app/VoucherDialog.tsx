@@ -8,15 +8,38 @@ import { useWorkspace } from "./workspace";
 
 export type VoucherKind = "nhap" | "xuat" | "dieu-chuyen" | "kiem-ke";
 export type VoucherDraft = {
-  kind: VoucherKind; status: VoucherStatus; warehouse: string; to?: string; supplier?: string; reason?: string;
-  receiver?: string; owner?: string; period?: string; scope?: string; date: string; lines: VoucherLine[]; note: string;
+  kind: VoucherKind;
+  status: VoucherStatus;
+  warehouse: string;
+  to?: string;
+  supplier?: string;
+  reason?: string;
+  receiver?: string;
+  owner?: string;
+  period?: string;
+  scope?: string;
+  date: string;
+  lines: VoucherLine[];
+  note: string;
 };
 
 const meta: Record<VoucherKind, { title: string; desc: string }> = {
-  nhap: { title: "Tạo phiếu nhập kho", desc: "Ghi nhận hàng nhận từ nhà cung cấp hoặc bếp trung tâm." },
-  xuat: { title: "Tạo phiếu xuất kho", desc: "Xuất hàng cho quầy bán, phòng chờ hoặc mục đích nội bộ." },
-  "dieu-chuyen": { title: "Tạo phiếu điều chuyển", desc: "Chuyển hàng giữa các kho trong hệ thống SASCO." },
-  "kiem-ke": { title: "Tạo kỳ kiểm kê", desc: "Lập kế hoạch kiểm đếm tồn kho thực tế tại một kho." },
+  nhap: {
+    title: "Tạo phiếu nhập kho",
+    desc: "Ghi nhận hàng nhận từ nhà cung cấp hoặc bếp trung tâm.",
+  },
+  xuat: {
+    title: "Tạo phiếu xuất kho",
+    desc: "Xuất hàng cho quầy bán, phòng chờ hoặc mục đích nội bộ.",
+  },
+  "dieu-chuyen": {
+    title: "Tạo phiếu điều chuyển",
+    desc: "Chuyển hàng giữa các kho trong hệ thống SASCO.",
+  },
+  "kiem-ke": {
+    title: "Tạo kỳ kiểm kê",
+    desc: "Lập kế hoạch kiểm đếm tồn kho thực tế tại một kho.",
+  },
 };
 
 const whOpts = warehouses.map((w) => ({ value: w.code, label: w.name }));
