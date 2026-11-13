@@ -17,7 +17,6 @@ export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      width="md"
       saving={change.isPending}
       onSubmit={(v) => {
         const status = v["status"] as RfidStatus;

@@ -19,7 +19,6 @@ export function GenerateRfidDialog({ open, onOpenChange, templates, onDone }: {
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      width="md"
       saving={generate.isPending}
       onSubmit={(v) => {
         const labelTemplateId = String(v[GenerateRfidField.LabelTemplate]);

@@ -137,8 +137,8 @@ export function SortableHead<T>({ label, k, sort, onSort, align = "left", classN
   );
 }
 
-export function Th({ children, align = "left", className, rowSpan, colSpan }: { children?: ReactNode; align?: "left" | "right"; className?: string; rowSpan?: number; colSpan?: number }) {
-  return <th rowSpan={rowSpan} colSpan={colSpan} className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" ? "text-right" : "text-left", className)}>{children}</th>;
+export function Th({ children, align = "left", className, rowSpan, colSpan, width }: { children?: ReactNode; align?: "left" | "right"; className?: string; rowSpan?: number; colSpan?: number; /** Độ rộng cột (CSS), vd "8rem" */ width?: string }) {
+  return <th rowSpan={rowSpan} colSpan={colSpan} style={width ? { width } : undefined} className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" ? "text-right" : "text-left", className)}>{children}</th>;
 }
 
 export function DataTable({ children, minWidth = 960, maxHeight }: { children: ReactNode; minWidth?: number; /** Chiều cao tối đa: bảng cuộn dọc và giữ cố định hàng tiêu đề */ maxHeight?: number | string }) {

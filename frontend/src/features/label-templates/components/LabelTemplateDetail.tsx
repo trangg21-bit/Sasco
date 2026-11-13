@@ -33,7 +33,7 @@ export function LabelTemplateDetail({ template, onClose, actions }: {
     { key: "updatedAt", label: "Cập nhật lúc", type: "datetime" },
   ];
   return (
-    <ViewDialog open onOpenChange={(o) => !o && onClose()} width="xl"
+    <ViewDialog open onOpenChange={(o) => !o && onClose()}
       config={{ title: template.code, subtitle: template.name, data: { ...template }, fields, actions }} />
   );
 }

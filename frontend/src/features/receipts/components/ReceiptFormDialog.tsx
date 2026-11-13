@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FileSpreadsheet } from "lucide-react";
+import { CheckCircle2, FilePen, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { FormDialog, type FormValues, type Option } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -43,11 +43,10 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone }: {
       <FormDialog
         open
         onOpenChange={(o) => !o && onClose()}
-        width="3xl"
         saving={save.isPending || saveAndComplete.isPending}
         actions={[
-          { key: ReceiptFormAction.SaveDraft, label: "Lưu nháp" },
-          { key: ReceiptFormAction.SaveAndComplete, label: "Lưu và hoàn tất" },
+          { key: ReceiptFormAction.SaveDraft, label: "Lưu nháp", icon: <FilePen /> },
+          { key: ReceiptFormAction.SaveAndComplete, label: "Lưu và hoàn tất", icon: <CheckCircle2 /> },
         ]}
         onSubmit={(values: FormValues, action) => {
           const input = toReceiptInput(values);

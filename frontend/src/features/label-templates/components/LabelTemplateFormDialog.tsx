@@ -12,7 +12,7 @@ export function LabelTemplateFormDialog({ open, onOpenChange, template, onSaved 
 }) {
   const save = useSaveLabelTemplate(template, () => { onOpenChange(false); onSaved(); });
   return (
-    <FormDialog open={open} onOpenChange={onOpenChange} width="2xl" saving={save.isPending}
+    <FormDialog open={open} onOpenChange={onOpenChange} saving={save.isPending}
       config={labelTemplateFormConfig(template)} onSubmit={(v) => save.mutate(toLabelTemplateInput(v))} />
   );
 }

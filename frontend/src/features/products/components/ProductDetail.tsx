@@ -57,7 +57,7 @@ export function ProductDetail({ product, onClose, actions }: {
   ];
 
   return (
-    <ViewDialog open onOpenChange={(o) => !o && onClose()} width="2xl"
+    <ViewDialog open onOpenChange={(o) => !o && onClose()}
       config={{
         title: current.name,
         subtitle: current.code,

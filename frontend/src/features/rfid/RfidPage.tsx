@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowRightLeft, Eye, Plus, ScanSearch, Tag } from "lucide-react";
+import { ArrowRightLeft, Eye, Plus, ScanSearch, Tag, X } from "lucide-react";
 import { SubHeader, type CommonTableHandle, type FilterValues, type RowAction, type ViewAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
@@ -74,7 +74,7 @@ export function RfidPage() {
           <div className="flex items-center gap-3 border-b border-border/70 bg-primary-soft px-5 py-2.5 text-sm">
             <span>Đã chọn <span className="num font-semibold">{selected.length}</span> RFID</span>
             <Button size="sm" variant="outline" disabled={assignable.length === 0} onClick={() => setAssignTags(assignable)}><Tag />Gán mẫu tem</Button>
-            <Button size="sm" variant="ghost" onClick={() => table.current?.clearSelection()}>Bỏ chọn</Button>
+            <Button size="sm" variant="ghost" onClick={() => table.current?.clearSelection()}><X />Bỏ chọn</Button>
           </div>
         )}
         <RfidTable tableRef={table} params={filters} selectable={canWrite} actions={rowActions} onRowClick={detail.open}

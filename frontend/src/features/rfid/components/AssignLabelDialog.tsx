@@ -16,7 +16,6 @@ export function AssignLabelDialog({ tags, onClose, templates, onDone }: {
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      width="md"
       saving={assign.isPending}
       onSubmit={(v) => assign.mutate({ rfidIds: tags.map((t) => t.id), labelTemplateId: String(v["labelTemplateId"] ?? "") || null })}
       config={{

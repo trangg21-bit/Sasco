@@ -15,7 +15,7 @@ export function CategoryFormDialog({ kind, mode, typeOptions, onClose, onDone }:
   const save = useSaveCategory(kind, category, () => { onClose(); onDone(); });
   if (mode === null) return null;
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} width="lg" saving={save.isPending}
+    <FormDialog open onOpenChange={(o) => !o && onClose()} saving={save.isPending}
       config={categoryFormConfig(kind, category, typeOptions)} onSubmit={(v) => save.mutate(toCategoryInput(kind, v, category !== null))} />
   );
 }

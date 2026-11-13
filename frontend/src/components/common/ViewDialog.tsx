@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { Download, FileText, ImageOff } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge, type Tone } from "@/components/app/StatusBadge";
+import { DataTable, Th } from "@/components/app/table-kit";
 import { fmtNum, fmtVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatDateValue } from "./CommonTable";
-import { GRID_CLASS, gridItemProps, sortByLayout } from "./layout";
+import { GRID_CLASS, MODAL_WIDTH_CLASS, gridItemProps, sortByLayout } from "./layout";
 import type { FieldLayout, Option } from "./types";
 
 /* ───────────── Kiểu dữ liệu ───────────── */
@@ -78,13 +79,10 @@ export type ViewDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   config: ViewConfig;
-  /** Độ rộng hộp thoại (mặc định "lg"): md ≈ 672px, lg ≈ 896px, xl ≈ 1024px, 2xl ≈ 1152px */
-  width?: "md" | "lg" | "xl" | "2xl";
   onTabChange?: (key: string) => void;
   className?: string;
 };
 
-const WIDTH = { md: "max-w-2xl", lg: "max-w-4xl", xl: "max-w-5xl", "2xl": "max-w-6xl" } as const;
 const resolveHidden = (h: ViewField["hidden"], data: ViewData) => (typeof h === "function" ? h(data) : !!h);
 const getValue = (f: ViewField, data: ViewData) => (f.value ? f.value(data) : data[f.key]);
 
@@ -147,18 +145,23 @@ export function ViewValue({ field, data }: { field: ViewField; data: ViewData })
       const cols = field.columns ?? [];
       return (
         <div className="overflow-hidden rounded-xl border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground">
-              <tr>{cols.map((c) => <th key={c.key} className={cn("px-3 py-2 text-left font-medium", (c.type === "number" || c.type === "money") && "text-right")}>{c.label}</th>)}</tr>
+          <DataTable minWidth={0}>
+            <thead>
+              <tr className="border-b border-border/70">
+                <Th className="w-16 text-center">STT</Th>
+                {cols.map((c) => <Th key={c.key} align={c.type === "number" || c.type === "money" ? "right" : "left"}>{c.label}</Th>)}
+              </tr>
             </thead>
             <tbody>
+              {rows.length === 0 && <tr><td colSpan={cols.length + 1} className="text-center text-muted-foreground">Chưa có dòng nào.</td></tr>}
               {rows.map((r, i) => (
-                <tr key={i} className="border-t border-border">
-                  {cols.map((c) => <td key={c.key} className={cn("px-3 py-2", (c.type === "number" || c.type === "money") && "text-right")}><ViewValue field={c} data={r} /></td>)}
+                <tr key={i}>
+                  <td className="num w-16 text-center text-muted-foreground">{i + 1}</td>
+                  {cols.map((c) => <td key={c.key} className={cn((c.type === "number" || c.type === "money") && "text-right")}><ViewValue field={c} data={r} /></td>)}
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </div>
       );
     }
@@ -185,8 +188,11 @@ export function ViewFields({ fields, data, defaultColumns = 4 }: { fields: ViewF
               <ViewTabs tabs={f.tabs ?? []} data={data} defaultColumns={defaultColumns} />
             ) : (
               <>
-                {f.label && <p className="mb-1 text-xs font-medium text-muted-foreground">{f.label}</p>}
-                <div className="text-sm font-medium"><ViewValue field={f} data={data} /></div>
+                {f.type === "array"
+                  ? f.label && <p className="mb-2 text-sm font-semibold">{f.label}</p>
+                  : f.label && <p className="mb-1 text-xs font-medium text-muted-foreground">{f.label}</p>}
+                {/* Giống ô nhập của form nhưng chỉ đọc; bảng con giống bảng chi tiết của form; khối `template` tự vẽ */}
+                {f.type === "array" || f.type === "template" ? <ViewValue field={f} data={data} /> : <div className="form-control-readonly"><ViewValue field={f} data={data} /></div>}
               </>
             )}
           </div>
@@ -228,12 +234,12 @@ function ViewTabs({ tabs, data, defaultColumns, onChange }: { tabs: ViewTab[]; d
  * Hộp thoại xem chi tiết chỉ đọc (cùng kiểu với FormDialog): tiêu đề + trạng thái,
  * lưới field theo kiểu (text / number / money / date / status / link / image / file / array…), chia tab, chân nút hành động.
  */
-export function ViewDialog({ open, onOpenChange, config, width = "lg", onTabChange, className }: ViewDialogProps) {
+export function ViewDialog({ open, onOpenChange, config, onTabChange, className }: ViewDialogProps) {
   const cols = config.defaultColumns ?? 4;
   const hasActions = !!config.actions && config.actions.some((a) => !a.hide?.(config.data));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("flex max-h-[90vh] flex-col gap-0 p-0", WIDTH[width], className)}>
+      <DialogContent className={cn("flex max-h-[90vh] flex-col gap-0 p-0", MODAL_WIDTH_CLASS, className)}>
         <DialogHeader className="border-b border-border px-6 py-4 pr-12 text-left">
           <div className="flex items-center gap-3">
             <DialogTitle className="min-w-0 truncate text-base">{config.title}</DialogTitle>

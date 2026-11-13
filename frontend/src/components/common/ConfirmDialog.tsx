@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Check, Trash2, X } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -20,8 +21,8 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Hủy</AlertDialogCancel>
-          <AlertDialogAction className={destructive ? buttonVariants({ variant: "destructive" }) : ""} onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
+          <AlertDialogCancel><X />Hủy</AlertDialogCancel>
+          <AlertDialogAction className={destructive ? buttonVariants({ variant: "destructive" }) : ""} onClick={onConfirm}>{destructive ? <Trash2 /> : <Check />}{confirmLabel}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

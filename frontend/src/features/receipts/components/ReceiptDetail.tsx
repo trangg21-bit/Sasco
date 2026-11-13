@@ -62,7 +62,7 @@ export function ReceiptDetail({ receiptId, onClose, canWrite, onEdit, onComplete
   ] : [];
 
   return (
-    <ViewDialog open onOpenChange={(o) => !o && onClose()} width="xl"
+    <ViewDialog open onOpenChange={(o) => !o && onClose()}
       config={{
         title: receipt.code,
         subtitle: "Chi tiết phiếu nhập",
