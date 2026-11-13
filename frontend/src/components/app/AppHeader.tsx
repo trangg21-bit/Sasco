@@ -27,7 +27,7 @@ import {
 import { toast } from "sonner";
 import { products, warehouses, whName, receipts, issues } from "@/data/mock";
 import { useAuth, userInitials } from "./AuthProvider";
-import { getErrorMessage } from "@/lib/admin-api";
+import { AppRoute, getErrorMessage } from "@/lib/admin-api";
 import { pageTitle } from "./nav";
 import { useWorkspace } from "./workspace";
 import { alertStock } from "./counts";
@@ -62,7 +62,7 @@ export function AppHeader() {
         icon: AlertTriangle,
         tone: "text-destructive",
         text: `${s.name} đã hết hàng tại ${whName(s.warehouse)}`,
-        to: "/inventory" as const,
+        to: AppRoute.Inventory,
       })),
     ...receipts
       .filter((r) => r.status === "Chờ duyệt")
@@ -72,7 +72,7 @@ export function AppHeader() {
         icon: Clock,
         tone: "text-warning",
         text: `Phiếu nhập ${r.code} chờ bạn duyệt`,
-        to: "/receipts" as const,
+        to: AppRoute.Receipts,
       })),
     ...issues
       .filter((r) => r.status === "Chờ duyệt")
@@ -82,7 +82,7 @@ export function AppHeader() {
         icon: Clock,
         tone: "text-warning",
         text: `Phiếu xuất ${r.code} chờ bạn duyệt`,
-        to: "/issues" as const,
+        to: AppRoute.Issues,
       })),
   ];
   const unread = notifications.filter((n) => !readIds.includes(n.id)).length;
@@ -90,13 +90,13 @@ export function AppHeader() {
   const goTo = (sku: string) => {
     setOpen(false);
     setQ("");
-    navigate({ to: "/inventory", search: { q: sku } });
+    navigate({ to: AppRoute.Inventory, search: { q: sku } });
   };
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-4 bg-background/90 px-6 backdrop-blur">
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
-        <Link to="/" className="text-muted-foreground hover:text-foreground">
+        <Link to={AppRoute.Overview} className="text-muted-foreground hover:text-foreground">
           Kho hàng
         </Link>
         <ChevronRight className="size-3.5 text-muted-foreground/60" />
