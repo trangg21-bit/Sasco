@@ -51,6 +51,7 @@ import {
   type AdminUser,
   type AdminWarehouse,
 } from "@/lib/admin-api";
+import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";
 import { NameCell } from "./Avatar";
 import { KpiCard, KpiRow } from "./KpiCard";
@@ -277,14 +278,17 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
       );
     }
     if (resource === AdminResource.Warehouses)
-      fields.push(["Thành viên", names((row.entity as AdminWarehouse).userIds, data!.users)]);
+      fields.push([
+        "Danh sách nhân sự",
+        names((row.entity as AdminWarehouse).userIds, data!.users),
+      ]);
     if (resource === AdminResource.Groups) {
       const group = row.entity as AdminGroup;
       const grantedPermissions = data!.permissionCatalog.filter((p) =>
         group.permissions.includes(p.key),
       );
       fields.push(
-        ["Thành viên", names(group.userIds, data!.users)],
+        ["Danh sách thành viên", names(group.userIds, data!.users)],
         [
           "Chi tiết quyền",
           grantedPermissions.length > 0 ? (
@@ -532,9 +536,7 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
                 <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
                   <DialogHeader className="border-b border-border/60 pb-3.5 text-left">
                     <div className="flex items-center gap-2.5">
-                      <DialogTitle className="num text-xl font-bold">
-                        {selected.name}
-                      </DialogTitle>
+                      <DialogTitle className="num text-xl font-bold">{selected.name}</DialogTitle>
                       {selected.status && <StatusBadge status={selected.status} />}
                     </div>
                     <DialogDescription className="text-xs text-muted-foreground">
@@ -542,10 +544,10 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
                     </DialogDescription>
                   </DialogHeader>
                   <dl className="grid grid-cols-1 gap-x-6 gap-y-4 py-4 sm:grid-cols-2 text-sm">
-                    {detailFields(selected).map(([k, v]) => {
+                    {detailFields(selected).map(([k, v], index) => {
                       const isFull = k === "Chi tiết quyền" || k === "Mô tả" || k === "Địa chỉ";
                       return (
-                        <div key={k} className={cn(isFull && "sm:col-span-2")}>
+                        <div key={`${k}-${index}`} className={cn(isFull && "sm:col-span-2")}>
                           <dt className="text-xs font-medium text-muted-foreground">{k}</dt>
                           <dd className="mt-1 font-medium text-foreground">{v}</dd>
                         </div>
