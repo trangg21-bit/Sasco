@@ -294,6 +294,21 @@ export async function search(page: Page, resource: AdminResource, value: string)
 }
 export const entityRow = (page: Page, name: string) =>
   page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) });
+export async function expectReadOnlyDetails(page: Page, name: string, canEdit = true) {
+  const dialog = page.getByRole("dialog", { name, exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: Ui.Save, exact: true })).toHaveCount(0);
+  await expect(dialog.locator('input[type="password"]')).toHaveCount(0);
+  const controls = dialog.locator(
+    'input, textarea, button[role="combobox"], button[role="checkbox"], button[role="switch"]',
+  );
+  expect(await controls.count()).toBeGreaterThan(0);
+  for (const control of await controls.all()) await expect(control).toBeDisabled();
+  const edit = dialog.getByRole("button", { name: "Chỉnh sửa", exact: true });
+  if (canEdit) await expect(edit).toBeEnabled();
+  else await expect(edit).toHaveCount(0);
+  return dialog;
+}
 export async function openCreate(page: Page, resource: AdminResource) {
   const name = `Thêm ${Screen[resource].singular}`;
   await page.getByRole("button", { name, exact: true }).click();

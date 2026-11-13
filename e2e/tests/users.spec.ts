@@ -46,7 +46,9 @@ test("thêm người dùng, phân nhóm/ca/kho, xem chi tiết và sửa sau rel
   await entityRow(page, name)
     .getByRole("button", { name: `Xem ${name}`, exact: true })
     .click();
-  await expect(page.getByRole("dialog", { name, exact: true })).toContainText(email);
+  await expect(
+    page.getByRole("dialog", { name, exact: true }).getByLabel("Email *", { exact: true }),
+  ).toHaveValue(email);
   await page.getByRole("dialog").getByRole("button", { name: Ui.Close, exact: true }).click();
   await entityRow(page, name)
     .getByRole("button", { name: `Sửa ${name}`, exact: true })

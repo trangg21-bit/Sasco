@@ -10,6 +10,7 @@ import {
   save,
   entityRow,
   apiUrl,
+  expectReadOnlyDetails,
 } from "../support/fixtures";
 import {
   DemoTiming,
@@ -93,6 +94,14 @@ test("@journey Quản trị Huy — chạy liên tục trên một tab", async (
       record.shift.id = await save(page, harness, AdminResource.Shifts);
       await search(page, AdminResource.Shifts, record.shift.code);
       await expect(entityRow(page, record.shift.name)).toContainText("(+1 ngày)");
+      await entityRow(page, record.shift.name)
+        .getByRole("button", { name: `Xem ${record.shift.name}`, exact: true })
+        .click();
+      const details = await expectReadOnlyDetails(page, record.shift.name);
+      await expect(details.getByLabel("Mã *", { exact: true })).toHaveValue(record.shift.code);
+      await expect(details.getByLabel("Giờ bắt đầu *", { exact: true })).toHaveValue("22:00");
+      await page.screenshot({ path: testInfo.outputPath("shift-details.png") });
+      await details.getByRole("button", { name: Ui.Close, exact: true }).click();
     });
 
     await step("Kho/cửa hàng: tạo cửa hàng và gán nhân sự", async () => {
@@ -123,6 +132,12 @@ test("@journey Quản trị Huy — chạy liên tục trên một tab", async (
       record.group.id = await save(page, harness, AdminResource.Groups);
       await search(page, AdminResource.Groups, record.group.name);
       await expect(entityRow(page, record.group.name)).toContainText("2 quyền");
+      await entityRow(page, record.group.name)
+        .getByRole("button", { name: `Xem ${record.group.name}`, exact: true })
+        .click();
+      const details = await expectReadOnlyDetails(page, record.group.name);
+      await expect(details.getByRole("checkbox")).toHaveCount(2);
+      await details.getByRole("button", { name: Ui.Close, exact: true }).click();
     });
 
     await step("Người dùng: tạo tài khoản, gán nhóm, ca và cửa hàng", async () => {
@@ -153,13 +168,10 @@ test("@journey Quản trị Huy — chạy liên tục trên một tab", async (
       await entityRow(page, record.user.name)
         .getByRole("button", { name: `Xem ${record.user.name}`, exact: true })
         .click();
-      await expect(page.getByRole("dialog", { name: record.user.name, exact: true })).toContainText(
-        record.user.email,
-      );
-      await page.getByRole("dialog").getByRole("button", { name: Ui.Close, exact: true }).click();
-      await entityRow(page, record.user.name)
-        .getByRole("button", { name: `Sửa ${record.user.name}`, exact: true })
-        .click();
+      const details = await expectReadOnlyDetails(page, record.user.name);
+      await expect(details.getByLabel("Email *", { exact: true })).toHaveValue(record.user.email);
+      await details.getByRole("button", { name: "Chỉnh sửa", exact: true }).click();
+      await expect(page.getByRole("dialog").getByLabel("Tên *", { exact: true })).toBeEditable();
       record.user.name = `${harness.prefix} Nhân viên đã sửa`;
       await page.getByRole("dialog").getByLabel("Tên *", { exact: true }).fill(record.user.name);
       await save(page, harness, AdminResource.Users, HttpMethod.Put);
@@ -207,7 +219,8 @@ test("@journey Quản trị Huy — chạy liên tục trên một tab", async (
       await entityRow(page, record.warehouse.name)
         .getByRole("button", { name: `Xem ${record.warehouse.name}`, exact: true })
         .click();
-      await expect(page.getByRole("dialog")).toContainText(record.user.name);
+      const details = await expectReadOnlyDetails(page, record.warehouse.name);
+      await expect(details).toContainText(record.user.name);
       await page.getByRole("dialog").getByRole("button", { name: Ui.Close, exact: true }).click();
       await entityRow(page, record.warehouse.name)
         .getByRole("button", { name: `Sửa ${record.warehouse.name}`, exact: true })
@@ -232,6 +245,12 @@ test("@journey Quản trị Huy — chạy liên tục trên một tab", async (
           .getByRole("navigation", { name: "Điều hướng chính" })
           .getByRole("link", { name: "Ca làm việc", exact: true }),
       ).toHaveCount(0);
+      await search(page, AdminResource.Users, record.user.email);
+      await entityRow(page, record.user.name)
+        .getByRole("button", { name: `Xem ${record.user.name}`, exact: true })
+        .click();
+      const details = await expectReadOnlyDetails(page, record.user.name, false);
+      await details.getByRole("button", { name: Ui.Close, exact: true }).click();
       const status = await (await page.request.get(apiUrl(ApiRoute.AuthStatus))).json();
       expect(status.user.permissions).toContain(Permission.GroupsRead);
       expect(status.user.permissions).not.toContain(Permission.ShiftsRead);
