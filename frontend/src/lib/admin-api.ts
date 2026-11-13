@@ -129,7 +129,7 @@ export class ApiError extends Error {
 }
 /** Địa chỉ đầy đủ của một route API (dùng cho tải / tải lên file, nơi không thể dùng `api()`). */
 export const apiUrl = (route: string) =>
-  `${import.meta.env["VITE_API_URL"] ?? `${window.location.protocol}//${window.location.hostname}:3001/api`}${route}`;
+  `${import.meta.env["VITE_API_URL"] ?? "/api"}${route}`;
 export async function api<T>(route: string, method?: string, data?: unknown): Promise<T> {
   const response = await fetch(apiUrl(route), {
     credentials: "include",

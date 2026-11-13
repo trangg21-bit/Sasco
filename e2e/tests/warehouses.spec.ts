@@ -36,7 +36,9 @@ test("thêm cửa hàng, gán nhân sự, xem chi tiết, sửa và lưu trạng
     .click();
   const detail = page.getByRole("dialog", { name, exact: true });
   await expect(detail).toContainText(harness.staff.name);
-  await expect(detail).toContainText("Ga quốc tế, khu vực kiểm thử");
+  await expect(detail.getByLabel("Địa chỉ", { exact: true })).toHaveValue(
+    "Ga quốc tế, khu vực kiểm thử",
+  );
   await detail.getByRole("button", { name: Ui.Close, exact: true }).click();
   await entityRow(page, name)
     .getByRole("button", { name: `Sửa ${name}`, exact: true })

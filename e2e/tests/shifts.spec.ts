@@ -31,7 +31,9 @@ test("thêm ca qua đêm, tìm kiếm, chi tiết, sửa và xóa có xác nhậ
   await entityRow(page, name)
     .getByRole("button", { name: `Xem ${name}`, exact: true })
     .click();
-  await expect(page.getByRole("dialog", { name, exact: true })).toContainText(code);
+  await expect(
+    page.getByRole("dialog", { name, exact: true }).getByLabel("Mã *", { exact: true }),
+  ).toHaveValue(code);
   await page.getByRole("dialog").getByRole("button", { name: Ui.Close, exact: true }).click();
   await entityRow(page, name)
     .getByRole("button", { name: `Sửa ${name}`, exact: true })

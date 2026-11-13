@@ -71,6 +71,7 @@ import {
 } from "./table-kit";
 
 const StatusLabel = AdminStatus;
+const EntityMode = { Edit: "edit", View: "view" } as const;
 const resourceInfo = {
   [AdminResource.Users]: {
     title: "Người dùng",
@@ -262,55 +263,6 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
       setBusy(false);
     }
   };
-  const detailFields = (row: RowView): [string, ReactNode][] => {
-    const fields: [string, ReactNode][] = [
-      ["Tên", row.name],
-      [info.code, row.code || "—"],
-      [info.detail, row.detail || "—"],
-      [info.scope, row.scope || "—"],
-    ];
-    if (row.status) fields.push(["Trạng thái", <StatusBadge status={row.status} />]);
-    if (resource === AdminResource.Users) {
-      const user = row.entity as AdminUser;
-      fields.push(
-        ["Ca làm việc", user.shiftId ? names([user.shiftId], data!.shifts) : "Chưa phân ca"],
-        ["Đăng nhập gần nhất", formatDate(user.lastLogin)],
-      );
-    }
-    if (resource === AdminResource.Warehouses)
-      fields.push([
-        "Danh sách nhân sự",
-        names((row.entity as AdminWarehouse).userIds, data!.users),
-      ]);
-    if (resource === AdminResource.Groups) {
-      const group = row.entity as AdminGroup;
-      const grantedPermissions = data!.permissionCatalog.filter((p) =>
-        group.permissions.includes(p.key),
-      );
-      fields.push(
-        ["Danh sách thành viên", names(group.userIds, data!.users)],
-        [
-          "Chi tiết quyền",
-          grantedPermissions.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {grantedPermissions.map((p) => (
-                <span
-                  key={p.key}
-                  className="inline-flex items-center rounded-md border border-border/70 bg-muted/60 px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs"
-                >
-                  {p.label}
-                </span>
-              ))}
-            </div>
-          ) : (
-            "Chưa cấp quyền"
-          ),
-        ],
-      );
-    }
-    return fields;
-  };
-
   if (!canRead)
     return (
       <Panel>
@@ -527,51 +479,23 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
               />
             )}
             {selected && (
-              <Dialog
-                open={selected !== null}
-                onOpenChange={(open) => {
-                  if (!open) setSelected(null);
-                }}
-              >
-                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
-                  <DialogHeader className="border-b border-border/60 pb-3.5 text-left">
-                    <div className="flex items-center gap-2.5">
-                      <DialogTitle className="num text-xl font-bold">{selected.name}</DialogTitle>
-                      {selected.status && <StatusBadge status={selected.status} />}
-                    </div>
-                    <DialogDescription className="text-xs text-muted-foreground">
-                      Chi tiết {info.single}
-                    </DialogDescription>
-                  </DialogHeader>
-                  <dl className="grid grid-cols-1 gap-x-6 gap-y-4 py-4 sm:grid-cols-2 text-sm">
-                    {detailFields(selected).map(([k, v], index) => {
-                      const isFull = k === "Chi tiết quyền" || k === "Mô tả" || k === "Địa chỉ";
-                      return (
-                        <div key={`${k}-${index}`} className={cn(isFull && "sm:col-span-2")}>
-                          <dt className="text-xs font-medium text-muted-foreground">{k}</dt>
-                          <dd className="mt-1 font-medium text-foreground">{v}</dd>
-                        </div>
-                      );
-                    })}
-                  </dl>
-                  <DialogFooter className="flex items-center justify-end gap-2 border-t border-border/60 pt-3">
-                    <Button variant="outline" onClick={() => setSelected(null)}>
-                      Đóng
-                    </Button>
-                    {canWrite && (
-                      <Button
-                        onClick={() => {
-                          setEditor({ entity: selected.entity });
-                          setSelected(null);
-                        }}
-                      >
-                        <Pencil className="size-4" />
-                        Chỉnh sửa
-                      </Button>
-                    )}
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+              <EntityEditor
+                key={`view-${selected.id}`}
+                resource={resource}
+                entity={selected.entity}
+                data={data}
+                mode={EntityMode.View}
+                onClose={() => setSelected(null)}
+                onSaved={reload}
+                onEdit={
+                  canWrite
+                    ? () => {
+                        setEditor({ entity: selected.entity });
+                        setSelected(null);
+                      }
+                    : undefined
+                }
+              />
             )}
           </>
         )
@@ -627,13 +551,18 @@ function EntityEditor({
   data,
   onClose,
   onSaved,
+  mode = EntityMode.Edit,
+  onEdit,
 }: {
   resource: AdminResource;
   entity: Entity | null;
   data: AdminData;
   onClose: () => void;
   onSaved: () => Promise<void>;
+  mode?: (typeof EntityMode)[keyof typeof EntityMode];
+  onEdit?: (() => void) | undefined;
 }) {
+  const readOnly = mode === EntityMode.View;
   const info = resourceInfo[resource];
   const user = resource === AdminResource.Users ? (entity as AdminUser | null) : null;
   const group = resource === AdminResource.Groups ? (entity as AdminGroup | null) : null;
@@ -664,6 +593,7 @@ function EntityEditor({
     setForm((previous) => ({ ...previous, [key]: value }));
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (readOnly) return;
     setError("");
     if (resource === AdminResource.Users) {
       if (!entity && !form.password) {
@@ -746,12 +676,21 @@ function EntityEditor({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
-            {entity ? "Chỉnh sửa" : "Thêm"} {info.single}
+            {readOnly ? entity!.name : `${entity ? "Chỉnh sửa" : "Thêm"} ${info.single}`}
           </DialogTitle>
-          <DialogDescription>{info.description}</DialogDescription>
+          <DialogDescription>
+            {readOnly ? `Chi tiết ${info.single}` : info.description}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5">
-          <fieldset disabled={busy} className="space-y-4">
+          <fieldset
+            disabled={busy || readOnly}
+            className={cn(
+              "space-y-4",
+              readOnly &&
+                "[&_input:disabled]:opacity-100 [&_input:disabled]:cursor-default [&_input:disabled]:bg-muted/30 [&_textarea:disabled]:opacity-100 [&_textarea:disabled]:cursor-default [&_textarea:disabled]:bg-muted/30 [&_button:disabled]:opacity-100 [&_button:disabled]:cursor-default",
+            )}
+          >
             {resource === AdminResource.Users ? (
               <>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -779,41 +718,43 @@ function EntityEditor({
                   </Field>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field
-                    label={entity ? "Mật khẩu mới (để trống nếu giữ nguyên)" : "Mật khẩu *"}
-                    id="entity-password"
-                  >
-                    <Input
+                {!readOnly && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field
+                      label={entity ? "Mật khẩu mới (để trống nếu giữ nguyên)" : "Mật khẩu *"}
                       id="entity-password"
-                      type="password"
-                      autoComplete="new-password"
-                      required={!entity}
-                      minLength={10}
-                      maxLength={128}
-                      placeholder="Ít nhất 10 ký tự"
-                      value={form.password}
-                      onChange={(e) => set("password", e.target.value)}
-                    />
-                  </Field>
-                  <Field
-                    label={entity ? "Nhập lại mật khẩu mới" : "Nhập lại mật khẩu *"}
-                    id="entity-confirm-password"
-                  >
-                    <Input
+                    >
+                      <Input
+                        id="entity-password"
+                        type="password"
+                        autoComplete="new-password"
+                        required={!entity}
+                        minLength={10}
+                        maxLength={128}
+                        placeholder="Ít nhất 10 ký tự"
+                        value={form.password}
+                        onChange={(e) => set("password", e.target.value)}
+                      />
+                    </Field>
+                    <Field
+                      label={entity ? "Nhập lại mật khẩu mới" : "Nhập lại mật khẩu *"}
                       id="entity-confirm-password"
-                      type="password"
-                      autoComplete="new-password"
-                      required={!entity || Boolean(form.password)}
-                      minLength={form.password ? 10 : undefined}
-                      maxLength={128}
-                      placeholder="Xác nhận mật khẩu"
-                      value={form.confirmPassword}
-                      onChange={(e) => set("confirmPassword", e.target.value)}
-                    />
-                  </Field>
-                </div>
-                {(!entity || form.password) && (
+                    >
+                      <Input
+                        id="entity-confirm-password"
+                        type="password"
+                        autoComplete="new-password"
+                        required={!entity || Boolean(form.password)}
+                        minLength={form.password ? 10 : undefined}
+                        maxLength={128}
+                        placeholder="Xác nhận mật khẩu"
+                        value={form.confirmPassword}
+                        onChange={(e) => set("confirmPassword", e.target.value)}
+                      />
+                    </Field>
+                  </div>
+                )}
+                {!readOnly && (!entity || form.password) && (
                   <p className="-mt-2 text-xs text-muted-foreground">
                     Ít nhất 10 ký tự. Đổi mật khẩu sẽ kết thúc các phiên đăng nhập cũ.
                   </p>
@@ -821,7 +762,11 @@ function EntityEditor({
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
                   <Field label="Ca làm việc" id="entity-shift">
-                    <Select value={form.shiftId} onValueChange={(v) => set("shiftId", v)}>
+                    <Select
+                      disabled={readOnly || busy}
+                      value={form.shiftId}
+                      onValueChange={(v) => set("shiftId", v)}
+                    >
                       <SelectTrigger id="entity-shift">
                         <SelectValue />
                       </SelectTrigger>
@@ -838,6 +783,7 @@ function EntityEditor({
                   <div className="flex h-10 items-center gap-3 rounded-lg border border-border bg-muted/20 px-3">
                     <Switch
                       id="entity-active"
+                      disabled={readOnly || busy}
                       checked={form.active}
                       onCheckedChange={(v) => set("active", v)}
                     />
@@ -853,6 +799,7 @@ function EntityEditor({
                     options={data.groups.map((g) => ({ id: g.id, label: g.name }))}
                     value={form.groupIds}
                     onChange={(v) => set("groupIds", v)}
+                    readOnly={readOnly}
                   />
                   <CheckList
                     title="Phạm vi kho/cửa hàng"
@@ -862,8 +809,14 @@ function EntityEditor({
                     }))}
                     value={form.warehouseIds}
                     onChange={(v) => set("warehouseIds", v)}
+                    readOnly={readOnly}
                   />
                 </div>
+                {readOnly && (
+                  <Field label="Đăng nhập gần nhất" id="entity-last-login">
+                    <Input id="entity-last-login" value={formatDate(user!.lastLogin)} disabled />
+                  </Field>
+                )}
               </>
             ) : (
               <Field label="Tên *" id="entity-name">
@@ -886,9 +839,11 @@ function EntityEditor({
                   value={form.code}
                   onChange={(e) => set("code", e.target.value.toUpperCase())}
                 />
-                <p className="text-xs text-muted-foreground">
-                  Chữ A–Z, số, gạch ngang và gạch dưới.
-                </p>
+                {!readOnly && (
+                  <p className="text-xs text-muted-foreground">
+                    Chữ A–Z, số, gạch ngang và gạch dưới.
+                  </p>
+                )}
               </Field>
             )}
             {resource === AdminResource.Shifts && (
@@ -931,6 +886,7 @@ function EntityEditor({
                   value={form.permissions}
                   onChange={(v) => set("permissions", v)}
                   disabled={group?.system === true}
+                  readOnly={readOnly}
                 />
                 {group?.system && (
                   <p className="text-xs text-muted-foreground">
@@ -943,6 +899,7 @@ function EntityEditor({
               <>
                 <Field label="Loại *" id="entity-type">
                   <Select
+                    disabled={readOnly || busy}
                     value={form.type}
                     onValueChange={(v) => set("type", v as FormState["type"])}
                   >
@@ -974,12 +931,14 @@ function EntityEditor({
                 }))}
                 value={form.userIds}
                 onChange={(v) => set("userIds", v)}
+                readOnly={readOnly}
               />
             )}
             {resource === AdminResource.Warehouses && (
               <div className="flex items-center gap-3">
                 <Switch
                   id="entity-active"
+                  disabled={readOnly || busy}
                   checked={form.active}
                   onCheckedChange={(v) => set("active", v)}
                 />
@@ -994,11 +953,20 @@ function EntityEditor({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
-              Hủy
+              {readOnly ? "Đóng" : "Hủy"}
             </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? "Đang lưu…" : "Lưu"}
-            </Button>
+            {readOnly ? (
+              onEdit && (
+                <Button type="button" onClick={onEdit}>
+                  <Pencil className="size-4" />
+                  Chỉnh sửa
+                </Button>
+              )
+            ) : (
+              <Button type="submit" disabled={busy}>
+                {busy ? "Đang lưu…" : "Lưu"}
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>
@@ -1020,25 +988,40 @@ function CheckList({
   value,
   onChange,
   disabled = false,
+  readOnly = false,
 }: {
   title: string;
   options: { id: string; label: string }[];
   value: string[];
   onChange: (ids: string[]) => void;
   disabled?: boolean;
+  readOnly?: boolean;
 }) {
+  const visibleOptions = readOnly ? options.filter((option) => value.includes(option.id)) : options;
   return (
     <fieldset className="space-y-2">
       <legend className="mb-2 text-sm font-medium">{title}</legend>
       <div className="max-h-44 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
-        {options.length === 0 ? (
-          <p className="text-xs text-muted-foreground">Chưa có dữ liệu để chọn.</p>
+        {visibleOptions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {readOnly
+              ? value.length
+                ? `${value.length} mục đã gán, chưa có dữ liệu chi tiết để hiển thị.`
+                : "Chưa gán mục nào."
+              : "Chưa có dữ liệu để chọn."}
+          </p>
         ) : (
-          options.map((option) => (
-            <label key={option.id} className="flex cursor-pointer items-start gap-2 text-sm">
+          visibleOptions.map((option) => (
+            <label
+              key={option.id}
+              className={cn(
+                "flex items-start gap-2 text-sm",
+                readOnly ? "cursor-default" : "cursor-pointer",
+              )}
+            >
               <Checkbox
                 className="mt-0.5"
-                disabled={disabled}
+                disabled={disabled || readOnly}
                 checked={value.includes(option.id)}
                 onCheckedChange={(checked) =>
                   onChange(checked ? [...value, option.id] : value.filter((id) => id !== option.id))
