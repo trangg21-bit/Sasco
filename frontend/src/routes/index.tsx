@@ -43,6 +43,7 @@ import {
 } from "@/data/mock";
 import { fmtNum, fmtVndShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { AppRoute } from "@/lib/admin-api";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -180,14 +181,14 @@ function Dashboard() {
           label="Tổng mã hàng"
           value={fmtNum(kpis.skus)}
           hint={`trên ${fmtNum(products.length)} mã trong danh mục`}
-          to="/products"
+          to={AppRoute.Products}
         />
         <KpiCard
           icon={Wallet}
           label="Tổng giá trị tồn"
           value={fmtVndShort(kpis.value)}
           hint="Theo giá vốn bình quân"
-          to="/reports"
+          to={AppRoute.Reports}
           tone="success"
         />
         <KpiCard
@@ -195,7 +196,7 @@ function Dashboard() {
           label="Sắp hết / hết hàng"
           value={`${kpis.low} / ${kpis.out}`}
           hint="Dưới mức tồn tối thiểu"
-          to="/inventory"
+          to={AppRoute.Inventory}
           tone={kpis.low + kpis.out > 0 ? "warning" : "success"}
         />
         <KpiCard
@@ -203,7 +204,7 @@ function Dashboard() {
           label="Phiếu chờ xử lý"
           value={fmtNum(kpis.pending)}
           hint="Nhập, xuất, điều chuyển chờ duyệt"
-          to="/receipts"
+          to={AppRoute.Receipts}
           tone={kpis.pending > 0 ? "warning" : "success"}
         />
       </KpiRow>
@@ -276,7 +277,7 @@ function Dashboard() {
             </>
           }
           action={
-            <Link to="/receipts" className="text-xs font-medium text-primary hover:underline">
+            <Link to={AppRoute.Receipts} className="text-xs font-medium text-primary hover:underline">
               Xem tất cả
             </Link>
           }
@@ -296,7 +297,7 @@ function Dashboard() {
                 return (
                   <li key={a.code}>
                     <Link
-                      to={a.kind === "nhap" ? "/receipts" : "/issues"}
+                      to={a.kind === "nhap" ? AppRoute.Receipts : AppRoute.Issues}
                       className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-muted"
                     >
                       <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-warning-soft text-warning">
@@ -381,7 +382,7 @@ function Dashboard() {
           }
           action={
             <Link
-              to="/inventory"
+              to={AppRoute.Inventory}
               className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
             >
               Xem tồn kho <ChevronRight className="size-3.5" />

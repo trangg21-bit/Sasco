@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useAuth, userInitials } from "./AuthProvider";
 import { navItems } from "./nav";
 import { pendingCount } from "./counts";
+import { AppRoute } from "@/lib/admin-api";
 
 export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -24,7 +25,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
     >
       <div className={cn("flex h-16 items-center", collapsed ? "justify-center px-2" : "px-5")}>
         <Link
-          to="/"
+          to={AppRoute.Overview}
           aria-label="Về trang Tổng quan"
           className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
@@ -44,9 +45,9 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
             .map((item) => {
               const active = path === item.to;
               const badge =
-                item.to === "/receipts"
+                item.to === AppRoute.Receipts
                   ? pendingCount.nhap
-                  : item.to === "/issues"
+                  : item.to === AppRoute.Issues
                     ? pendingCount.xuat
                     : 0;
               const link = (

@@ -42,7 +42,23 @@ export const FilterValue = {
   None: "none",
 } as const;
 export const AdminStatus = { Active: "Hoạt động", Locked: "Đã khóa", Suspended: "Tạm ngưng", SystemGroup: "Nhóm hệ thống", CustomGroup: "Nhóm tùy chỉnh" } as const;
-export const AppRoute = { Users: "/nguoi-dung", Groups: "/nhom-nguoi-dung", Shifts: "/ca-lam-viec", Warehouses: "/kho-cua-hang", Rfid: "/rfid", LabelTemplates: "/cau-hinh-tem" } as const;
+export const AppRoute = {
+  Overview: "/",
+  Products: "/products",
+  Inventory: "/inventory",
+  Receipts: "/receipts",
+  Issues: "/issues",
+  Transfers: "/transfers",
+  InventoryAudit: "/inventory-audit",
+  Suppliers: "/suppliers",
+  Reports: "/reports",
+  Users: "/users",
+  Groups: "/user-groups",
+  Shifts: "/shifts",
+  Warehouses: "/warehouses",
+  Rfid: "/rfid",
+  LabelTemplates: "/cau-hinh-tem",
+} as const;
 export interface AdminUser {
   id: string;
   name: string;

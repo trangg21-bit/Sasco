@@ -19,6 +19,7 @@ import { WorkspaceProvider } from "@/components/app/workspace";
 import { useState } from "react";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/components/app/AuthProvider";
+import { AppRoute } from "@/lib/admin-api";
 
 function NotFoundComponent() {
   return (
@@ -31,7 +32,7 @@ function NotFoundComponent() {
         </p>
         <div className="mt-6">
           <Link
-            to="/"
+            to={AppRoute.Overview}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Về Tổng quan
@@ -69,7 +70,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             Try again
           </button>
           <a
-            href="/"
+            href={AppRoute.Overview}
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             Về Tổng quan

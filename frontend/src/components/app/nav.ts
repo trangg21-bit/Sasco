@@ -18,17 +18,17 @@ import {
 import { AppRoute, Permission } from "@/lib/admin-api";
 
 export const navItems = [
-  { to: "/", label: "Tổng quan", icon: LayoutDashboard },
-  { to: "/hang-hoa", label: "Hàng hóa", icon: Package },
-  { to: "/ton-kho", label: "Tồn kho", icon: Boxes },
+  { to: AppRoute.Overview, label: "Tổng quan", icon: LayoutDashboard },
+  { to: AppRoute.Products, label: "Hàng hóa", icon: Package },
+  { to: AppRoute.Inventory, label: "Tồn kho", icon: Boxes },
   { to: AppRoute.Rfid, label: "RFID", icon: ScanBarcode, permissions: [Permission.RfidRead, Permission.RfidWrite] },
   { to: AppRoute.LabelTemplates, label: "Cấu hình tem", icon: Tag, permissions: [Permission.LabelsRead, Permission.LabelsWrite] },
-  { to: "/nhap-kho", label: "Nhập kho", icon: ArrowDownToLine, group: "Nghiệp vụ" },
-  { to: "/xuat-kho", label: "Xuất kho", icon: ArrowUpFromLine },
-  { to: "/dieu-chuyen", label: "Điều chuyển kho", icon: ArrowLeftRight },
-  { to: "/kiem-ke", label: "Kiểm kê", icon: ClipboardCheck },
-  { to: "/nha-cung-cap", label: "Nhà cung cấp", icon: Truck, group: "Quản lý" },
-  { to: "/bao-cao", label: "Báo cáo", icon: FileBarChart },
+  { to: AppRoute.Receipts, label: "Nhập kho", icon: ArrowDownToLine, group: "Nghiệp vụ" },
+  { to: AppRoute.Issues, label: "Xuất kho", icon: ArrowUpFromLine },
+  { to: AppRoute.Transfers, label: "Điều chuyển kho", icon: ArrowLeftRight },
+  { to: AppRoute.InventoryAudit, label: "Kiểm kê", icon: ClipboardCheck },
+  { to: AppRoute.Suppliers, label: "Nhà cung cấp", icon: Truck, group: "Quản lý" },
+  { to: AppRoute.Reports, label: "Báo cáo", icon: FileBarChart },
   { to: AppRoute.Users, label: "Người dùng", icon: UsersRound, permissions: [Permission.UsersRead, Permission.UsersWrite] },
   { to: AppRoute.Groups, label: "Nhóm người dùng", icon: ShieldCheck, permissions: [Permission.GroupsRead, Permission.GroupsWrite] },
   { to: AppRoute.Shifts, label: "Ca làm việc", icon: Clock3, permissions: [Permission.ShiftsRead, Permission.ShiftsWrite] },
@@ -36,4 +36,4 @@ export const navItems = [
 ] as const;
 
 export const pageTitle = (path: string) =>
-  path === "/" ? "Tổng quan kho" : (navItems.find((n) => n.to === path)?.label ?? "");
+  path === AppRoute.Overview ? "Tổng quan kho" : (navItems.find((n) => n.to === path)?.label ?? "");
