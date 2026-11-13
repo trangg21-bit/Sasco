@@ -1,0 +1,15 @@
+.git
+.vscode
+.agents
+**/node_modules
+**/dist
+**/.output
+**/.tanstack
+**/.nitro
+**/.wrangler
+**/.test-build
+**/*.tsbuildinfo
+**/*.log
+e2e
+backend/test
+frontend/src/test
