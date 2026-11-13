@@ -187,19 +187,44 @@ function LoginScreen({
               Không gian làm việc tập trung cho đội ngũ vận hành SASCO.
             </p>
           </div>
-          <svg aria-hidden="true" viewBox="0 0 600 160" className="mb-7 h-36 w-full text-primary-foreground" fill="none">
+          <svg aria-hidden="true" viewBox="0 0 600 230" className="login-warehouse h-48 w-full text-primary-foreground" fill="none">
             <path d="M12 148H588M34 142V49L300 12L566 49V142" stroke="currentColor" strokeOpacity=".25" strokeWidth="2" />
             <path d="M61 139V64H539V139M61 103H539M220 64V139M380 64V139" stroke="currentColor" strokeOpacity=".45" strokeWidth="2" />
-            {[80, 140, 240, 300, 400, 460].map((x) => (
-              <g key={x}>
+            {[80, 140, 240, 300, 400, 460].map((x, index) => (
+              <g key={x} className="login-shelf" style={{ animationDelay: `${index * 0.7}s` }}>
                 <rect x={x} y="73" width="42" height="28" rx="3" fill="currentColor" fillOpacity=".09" stroke="currentColor" strokeOpacity=".4" />
                 <path d={`M${x + 17} 74v9h8v-9`} stroke="currentColor" strokeOpacity=".5" />
                 <rect x={x} y="111" width="42" height="27" rx="3" fill="currentColor" fillOpacity=".14" stroke="currentColor" strokeOpacity=".4" />
               </g>
             ))}
             <path className="login-scan" d="M44 58V142" stroke="currentColor" strokeWidth="3" strokeOpacity=".8" />
-            <circle cx="300" cy="38" r="4" fill="currentColor" fillOpacity=".7" />
+            <circle className="login-beacon" cx="300" cy="38" r="4" fill="currentColor" fillOpacity=".7" />
+            <rect x="40" y="204" width="305" height="8" rx="4" stroke="currentColor" strokeOpacity=".5" />
+            {[55, 80, 105, 130, 155, 180, 205, 230, 255, 280, 305, 330].map((x) => (
+              <circle key={x} cx={x} cy="208" r="2" fill="currentColor" fillOpacity=".45" />
+            ))}
+            <path d="M60 213v10M325 213v10M365 208h26m-5-5 5 5-5 5" stroke="currentColor" strokeOpacity=".4" strokeWidth="2" />
+            {[0, -2, -4].map((delay) => (
+              <g key={delay} className="login-parcel" style={{ animationDelay: `${delay}s` }}>
+                <rect x="48" y="174" width="33" height="29" rx="3" fill="currentColor" fillOpacity=".2" stroke="currentColor" strokeOpacity=".7" />
+                <path d="M60 175v9h9v-9M53 196h7" stroke="currentColor" strokeOpacity=".7" />
+              </g>
+            ))}
+            <g className="login-forklift" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+              <path d="M435 202v-23h30v23h-30ZM440 179v-20h20l8 20M478 156v47h25M473 161v42" fill="currentColor" fillOpacity=".12" />
+              <path d="M448 179v-12M449 171h9M465 193h8" />
+              <circle cx="441" cy="207" r="5" fill="var(--primary)" />
+              <circle cx="465" cy="207" r="5" fill="var(--primary)" />
+              <g className="login-forklift-load">
+                <rect x="482" y="173" width="26" height="27" rx="2" fill="currentColor" fillOpacity=".2" />
+                <path d="M492 174v8h7v-8" strokeOpacity=".7" />
+              </g>
+            </g>
+            <path d="M408 220h152" stroke="currentColor" strokeOpacity=".2" />
           </svg>
+          <p className="mb-6 text-[10px] text-primary-foreground/60">
+            Nhập kho · Lưu trữ · Xuất kho
+          </p>
           <div className="grid gap-5 xl:grid-cols-3 xl:gap-4">
             {loginAreas.map((area) => (
               <div key={area.title} className="flex items-start gap-3.5 xl:flex-col xl:gap-2.5">

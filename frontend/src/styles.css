@@ -210,16 +210,39 @@
   animation: login-progress 1.2s ease-in-out infinite;
 }
 .login-scan {
-  opacity: 0;
+  opacity: .35;
+  animation: login-scan 7s ease-in-out infinite alternate;
 }
 .login-panel:has(input:focus-visible) .login-scan {
-  opacity: .5;
-  transform: translateX(245px);
-  transition: opacity 250ms, transform 600ms ease-out;
+  opacity: .7;
+  transition: opacity 250ms;
 }
 .login-panel[data-busy="true"] .login-scan {
   opacity: .6;
   animation: login-scan 1.8s ease-in-out infinite alternate;
+}
+.login-shelf {
+  animation: login-shelf 4.2s ease-in-out infinite;
+}
+.login-beacon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: login-beacon 2.4s ease-in-out infinite;
+}
+.login-parcel {
+  animation: login-parcel 6s linear infinite;
+}
+.login-forklift {
+  animation: login-forklift 8s ease-in-out infinite;
+}
+.login-forklift-load {
+  animation: login-lift 8s ease-in-out infinite;
+}
+.login-panel[data-busy="true"] .login-parcel {
+  animation-duration: 3s;
+}
+.login-panel[data-busy="true"] .login-beacon {
+  animation-duration: 1s;
 }
 .login-error {
   animation: login-error 320ms ease-out;
@@ -235,6 +258,27 @@
 @keyframes login-scan {
   from { transform: translateX(0); }
   to { transform: translateX(510px); }
+}
+@keyframes login-shelf {
+  0%, 65%, 100% { opacity: .55; }
+  25%, 40% { opacity: 1; }
+}
+@keyframes login-beacon {
+  0%, 100% { opacity: .4; transform: scale(.85); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+@keyframes login-parcel {
+  0% { opacity: 0; transform: translateX(0); }
+  8%, 88% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(260px); }
+}
+@keyframes login-forklift {
+  0%, 15%, 100% { transform: translateX(0); }
+  45%, 65% { transform: translateX(42px); }
+}
+@keyframes login-lift {
+  0%, 15%, 90%, 100% { transform: translateY(0); }
+  30%, 70% { transform: translateY(-10px); }
 }
 @keyframes login-error {
   0%, 100% { transform: translateX(0); }
