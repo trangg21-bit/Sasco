@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CommonTable, type CommonTableHandle, type TableColumn } from "@/components/common/CommonTable";
 import { FilterBar, type FilterBarHandle } from "@/components/common/FilterBar";
 import { FormSidebar, flattenFields, validateForm, type FormConfig } from "@/components/common/FormSidebar";
-import { ViewSidebar } from "@/components/common/ViewSidebar";
+import { ViewDialog } from "@/components/common/ViewDialog";
 
 type Row = { id: string; code: string; qty: number; status: string; date: string };
 const rows: Row[] = [
@@ -175,11 +175,10 @@ describe("FormSidebar", () => {
   });
 });
 
-describe("ViewSidebar", () => {
-  it("hiển thị field theo kiểu và điều hướng giữa các bản ghi", () => {
-    const onNext = vi.fn();
+describe("ViewDialog", () => {
+  it("hiển thị field theo kiểu", () => {
     render(
-      <ViewSidebar open onOpenChange={() => {}} navigation={{ index: 0, total: 3, onPrevious: () => {}, onNext }}
+      <ViewDialog open onOpenChange={() => {}}
         config={{
           title: "PN-001", data: { qty: 1200, amount: 2500000, date: "2026-11-01", empty: "", active: true },
           fields: [
@@ -195,8 +194,6 @@ describe("ViewSidebar", () => {
     expect(screen.getByText("01/11/2026")).toBeInTheDocument();
     expect(screen.getByText("Hoạt động")).toBeInTheDocument();
     expect(screen.getByText("—")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Bản ghi trước" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Bản ghi sau" }));
-    expect(onNext).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Bản ghi sau" })).not.toBeInTheDocument();
   });
 });

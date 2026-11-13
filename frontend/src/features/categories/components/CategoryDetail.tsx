@@ -1,5 +1,5 @@
 import { CheckCircle2, PauseCircle, Pencil, Trash2 } from "lucide-react";
-import { ViewSidebar, type ViewAction, type ViewField, type ViewNavigation } from "@/components/common";
+import { ViewDialog, type ViewAction, type ViewField } from "@/components/common";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { activeLabel } from "@/constants/status.constants";
 import { keyOf } from "@/lib/typed-key";
@@ -23,11 +23,10 @@ function fieldsOf(kind: CategoryKind): ViewField[] {
 }
 
 /** Xem chi tiết một mục danh mục, kèm nút sửa / ngưng dùng / xóa. */
-export function CategoryDetail({ kind, category, onClose, navigation, canWrite, onEdit, onToggleActive, onDelete }: {
+export function CategoryDetail({ kind, category, onClose, canWrite, onEdit, onToggleActive, onDelete }: {
   kind: CategoryKind;
   category: Category | null;
   onClose: () => void;
-  navigation?: ViewNavigation | undefined;
   canWrite: boolean;
   onEdit: (category: Category) => void;
   onToggleActive: (category: Category) => void;
@@ -40,7 +39,7 @@ export function CategoryDetail({ kind, category, onClose, navigation, canWrite, 
     { key: "edit", label: "Chỉnh sửa", icon: <Pencil />, onClick: () => onEdit(category) },
   ] : [];
   return (
-    <ViewSidebar open onOpenChange={(o) => !o && onClose()} navigation={navigation}
+    <ViewDialog open onOpenChange={(o) => !o && onClose()}
       config={{
         title: category.code,
         subtitle: category.name,

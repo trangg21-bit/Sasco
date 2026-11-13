@@ -34,7 +34,7 @@ export const RFID_STATUS_TONE: Record<RfidStatus, Tone> = {
   [RfidStatus.Void]: "danger",
 };
 
-/** Dùng cho cột trạng thái của CommonTable / ViewSidebar. */
+/** Dùng cho cột trạng thái của CommonTable / ViewDialog. */
 export const RFID_STATUS_MAP = Object.fromEntries(
   Object.values(RfidStatus).map((s) => [s, { label: RFID_STATUS_LABEL[s], tone: RFID_STATUS_TONE[s] }]),
 );

@@ -6,7 +6,7 @@ trên nền Tailwind + Radix/shadcn (`components/ui`) + lucide, dùng đúng tok
 Trang feature **ghép** các component này, không tự style lại.
 
 ```ts
-import { CommonTable, FilterBar, FormSidebar, ViewSidebar, SubHeader } from "@/components/common";
+import { CommonTable, FilterBar, FormSidebar, ViewDialog, SubHeader } from "@/components/common";
 ```
 
 | Angular cũ | React | Ghi chú |
@@ -15,7 +15,7 @@ import { CommonTable, FilterBar, FormSidebar, ViewSidebar, SubHeader } from "@/c
 | `table-filter`, `table-filter-custom` | `FilterBar` | mặc định `variant="toolbar"`: một hàng gọn trong `Panel` ngay trên bảng (giống màn Xuất kho); còn `"stacked"` / `"inline"` là thẻ riêng có nhãn |
 | `common-table` | `CommonTable` | chế độ client (`data`) hoặc server (`fetcher`) |
 | `dynamic-form-sidebar` | `FormSidebar` | form theo cấu hình trong `Sheet` |
-| `dynamic-view-sidebar` | `ViewSidebar` | xem chi tiết chỉ đọc trong `Sheet` |
+| `dynamic-view-sidebar` | `ViewDialog` | xem chi tiết chỉ đọc trong hộp thoại (cùng kiểu `FormDialog`) |
 | p-dropdown / p-multiSelect / p-calendar | `ComboSelect`, `DateField` | dùng lại ở nơi khác được |
 
 ## SubHeader
@@ -67,7 +67,7 @@ const [applied, setApplied] = useState<FilterValues>({});
 - `ref` của `CommonTable` (`CommonTableHandle`): `reload`, `reloadCurrentPage`, `getSelection`, `setSelection`, `clearSelection`, `getData`. `ref` của `FilterBar`: `getValues`, `setValue`, `reset`, `search`.
 - Trạng thái mới: thêm vào `statusTone` trong `components/app/StatusBadge.tsx`, hoặc truyền `statusMap` cho cột.
 
-## FormSidebar / ViewSidebar
+## FormSidebar / ViewDialog
 
 ```tsx
 <FormSidebar
@@ -83,9 +83,8 @@ const [applied, setApplied] = useState<FilterValues>({});
   onSave={(values) => save(values)}
 />
 
-<ViewSidebar
+<ViewDialog
   open={!!selected} onOpenChange={() => setSelected(null)}
-  navigation={{ index, total, onPrevious, onNext }}
   config={{ title: selected.code, badge: <StatusBadge status={selected.status} />, data: selected,
     fields: [{ key: "qty", label: "Số lượng", type: "number" }, { key: "date", label: "Ngày", type: "date" }],
     actions: [{ key: "print", label: "In phiếu", variant: "outline", onClick: print }] }}
@@ -94,7 +93,7 @@ const [applied, setApplied] = useState<FilterValues>({});
 
 - Field form: `text, email, password, number, textarea, select, multiselect, radio, checkbox, date, datetime, time, file, array, tabs, title, template`.
 - Field view: `text, number, money, date, datetime, status, link, toggle, image, file, array, title, tabs, template`.
-- Bố cục lưới 12 cột: `layout.columns` (mặc định 12 ở form, 6 ở view); `layout.row`/`order` chỉ quyết định thứ tự; `layout.responsive.md` ghi đè số cột từ breakpoint `md`. Dưới `md` luôn full-width.
+- Bố cục lưới 12 cột: `layout.columns` (mặc định 12 ở form, 4 ở view = 3 cột); `layout.row`/`order` chỉ quyết định thứ tự; `layout.responsive.md` ghi đè số cột từ breakpoint `md`. Dưới `md` luôn full-width.
 - Form kiểm tra khi bấm Lưu (bắt buộc, email, độ dài, min/max, pattern, `validation.custom`); `onSave` nhận giá trị đã cắt khoảng trắng, field ẩn bị loại. File chọn trả về `File` — tự upload ở `onSave`.
 
 ## Khác biệt so với bản Angular

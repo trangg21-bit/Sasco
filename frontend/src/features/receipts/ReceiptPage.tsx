@@ -5,7 +5,7 @@ import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
 import { WarehouseRoute } from "@/constants/warehouse.constants";
 import { useCompleteReceipt, useDeleteReceipt, useExportReceipts } from "@/hooks/receipt.hooks";
-import { useRecordNavigation } from "@/hooks/use-record-navigation";
+import { useActiveRecord } from "@/hooks/use-active-record";
 import { useAssignedWarehouses } from "@/hooks/warehouse.hooks";
 import { Permission } from "@/lib/admin-api";
 import { toReceiptListParams } from "@/services/receipt.service";
@@ -31,7 +31,7 @@ export function ReceiptPage() {
   const [completing, setCompleting] = useState<Receipt | null>(null);
   const [cancelling, setCancelling] = useState<Receipt | null>(null);
   const [deleting, setDeleting] = useState<Receipt | null>(null);
-  const detail = useRecordNavigation(rows);
+  const detail = useActiveRecord(rows);
   const warehouses = useAssignedWarehouses(WarehouseRoute.Receipts, canRead).data;
 
   const refresh = () => table.current?.reloadCurrentPage();
@@ -66,7 +66,7 @@ export function ReceiptPage() {
       <ReceiptDetail
         receiptId={detail.active?.id ?? null}
         onClose={detail.close}
-        navigation={detail.navigation}
+       
         canWrite={canWrite}
         onEdit={(r) => { setFormMode({ kind: "edit", id: r.id }); detail.close(); }}
         onComplete={(r) => { setCompleting(r); detail.close(); }}

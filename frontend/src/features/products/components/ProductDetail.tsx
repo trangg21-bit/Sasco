@@ -1,4 +1,4 @@
-import { ViewSidebar, type ViewAction, type ViewField, type ViewNavigation, type ViewTab } from "@/components/common";
+import { ViewDialog, type ViewAction, type ViewField, type ViewTab } from "@/components/common";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { PRODUCT_STATUS_LABEL, PRODUCT_STATUS_MAP, PRODUCT_STATUS_TONE } from "@/constants/product.constants";
 import { ACTIVE_LABEL, ActiveFilter } from "@/constants/status.constants";
@@ -23,23 +23,22 @@ const skuColumns: ViewField[] = [
 
 const infoFields: ViewField[] = [
   { key: "status", label: "Trạng thái", type: "status", statusMap: PRODUCT_STATUS_MAP },
-  { key: "unitName", label: "Đơn vị tính" },
   { key: "productTypeName", label: "Loại hàng hóa" },
   { key: "productGroupName", label: "Nhóm hàng hóa" },
-  { key: "description", label: "Mô tả", layout: { columns: 12 } },
-  { key: "attributes", label: "Đặc tính", type: "array", columns: attributeColumns, hidden: (d) => (d["attributes"] as unknown[]).length === 0 },
+  { key: "unitName", label: "Đơn vị tính" },
   { key: "createdAt", label: "Tạo lúc", type: "datetime" },
   { key: "updatedAt", label: "Cập nhật lúc", type: "datetime" },
+  { key: "description", label: "Mô tả", layout: { columns: 12 } },
+  { key: "attributes", label: "Đặc tính", type: "array", columns: attributeColumns, hidden: (d) => (d["attributes"] as unknown[]).length === 0 },
 ];
 
 const describe = (attributes: Record<string, string>) => Object.entries(attributes).map(([name, value]) => `${name}: ${value}`).join(", ");
 
 /** Xem chi tiết một sản phẩm: thông tin + danh sách SKU (tải theo sản phẩm), kèm nút hành động và chuyển qua lại giữa các dòng. */
-export function ProductDetail({ product, onClose, actions, navigation }: {
+export function ProductDetail({ product, onClose, actions }: {
   product: Product | null;
   onClose: () => void;
   actions: ViewAction[];
-  navigation?: ViewNavigation | undefined;
 }) {
   const detail = useProductDetail(product?.id ?? null);
   if (!product) return null;
@@ -58,7 +57,7 @@ export function ProductDetail({ product, onClose, actions, navigation }: {
   ];
 
   return (
-    <ViewSidebar open onOpenChange={(o) => !o && onClose()} navigation={navigation}
+    <ViewDialog open onOpenChange={(o) => !o && onClose()} width="2xl"
       config={{
         title: current.name,
         subtitle: current.code,

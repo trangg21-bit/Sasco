@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import { useAuth, userInitials } from "./AuthProvider";
 import { navItems } from "./nav";
 import { NAV_GROUPS, NAV_SECTION_LABEL, NavGroupKey, type NavSection } from "./nav-groups";
-import { pendingCount } from "./counts";
 import { AppRoute } from "@/lib/admin-api";
 
 type NavItem = (typeof navItems)[number];
@@ -44,7 +43,6 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
 
   const renderLink = (item: NavItem, nested: boolean) => {
     const active = path === item.to;
-    const badge = item.to === AppRoute.Receipts ? pendingCount.nhap : 0;
     const link = (
       <Link
         to={item.to}
@@ -57,9 +55,6 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
       >
         <item.icon className={cn("size-[18px] shrink-0", active ? "text-sidebar-accent-foreground" : "text-muted-foreground group-hover:text-foreground")} />
         {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-        {!collapsed && badge > 0 && (
-          <span className="num min-w-5 rounded-full bg-warning px-1.5 text-center text-[11px] font-semibold leading-5 text-primary-foreground">{badge}</span>
-        )}
       </Link>
     );
     return collapsed ? (
@@ -79,7 +74,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
         collapsed ? "w-16" : "w-64",
       )}
     >
-      <div className={cn("flex h-16 items-center", collapsed ? "justify-center px-2" : "px-5")}>
+      <div className={cn("flex h-16 items-center justify-center", collapsed ? "px-2" : "px-5")}>
         <Link
           to={AppRoute.Overview}
           aria-label="Về trang Tổng quan"
@@ -94,7 +89,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
           )}
         </Link>
       </div>
-      <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Điều hướng chính">
+      <nav className="no-scrollbar flex-1 overflow-y-auto px-3 py-3" aria-label="Điều hướng chính">
         <ul className="space-y-0.5">
           {entries.map((entry, index) => {
             const heading = entry.section && entry.section !== entries[index - 1]?.section ? <SectionHeading section={entry.section} collapsed={collapsed} /> : null;

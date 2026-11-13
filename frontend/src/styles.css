@@ -163,3 +163,16 @@
 @utility num {
   font-variant-numeric: tabular-nums;
 }
+
+/* Vẫn cuộn được nhưng ẩn thanh cuộn (menu bên). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Khối nhập liệu trong form (ô tích, dòng trống của bảng…): cùng chiều cao, bo góc, viền, cỡ chữ với Input để mọi ô đều nhau. */
+@utility form-control-box {
+  @apply flex h-10 w-full items-center gap-2.5 rounded-xl border border-input bg-card px-3 text-sm;
+}

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { CheckCircle2, Pencil, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { ViewSidebar, type ViewAction, type ViewField, type ViewNavigation } from "@/components/common";
+import { ViewDialog, type ViewAction, type ViewField } from "@/components/common";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { RECEIPT_STATUS_LABEL, RECEIPT_STATUS_MAP, RECEIPT_STATUS_TONE } from "@/constants/receipt.constants";
 import { useReceiptDetail } from "@/hooks/receipt.hooks";
@@ -20,12 +20,12 @@ const fields: ViewField[] = [
   { key: key("invoiceNo"), label: "Số hóa đơn / tờ khai" },
   { key: key("totalQuantity"), label: "Tổng số lượng", type: "number" },
   { key: key("totalAmount"), label: "Giá trị", type: "money" },
-  { key: key("note"), label: "Ghi chú", layout: { columns: 12 } },
-  { key: key("cancelReason"), label: "Lý do hủy", layout: { columns: 12 }, hidden: (d) => d[key("status")] !== ReceiptStatus.Cancelled },
-  { key: key("completedAt"), label: "Nhập kho lúc", type: "datetime", hidden: (d) => d[key("status")] !== ReceiptStatus.Completed },
-  { key: key("completedByName"), label: "Người hoàn tất", hidden: (d) => d[key("status")] !== ReceiptStatus.Completed },
   { key: key("createdByName"), label: "Người tạo" },
   { key: key("createdAt"), label: "Tạo lúc", type: "datetime" },
+  { key: key("completedByName"), label: "Người hoàn tất", hidden: (d) => d[key("status")] !== ReceiptStatus.Completed },
+  { key: key("completedAt"), label: "Nhập kho lúc", type: "datetime", hidden: (d) => d[key("status")] !== ReceiptStatus.Completed },
+  { key: key("note"), label: "Ghi chú" },
+  { key: key("cancelReason"), label: "Lý do hủy", layout: { columns: 12 }, hidden: (d) => d[key("status")] !== ReceiptStatus.Cancelled },
   { key: key("lines"), label: "Chi tiết sản phẩm", type: "array", layout: { columns: 12 },
     columns: [
       { key: lineKey("skuCode"), label: "SKU" },
@@ -39,10 +39,9 @@ const fields: ViewField[] = [
 ];
 
 /** Xem chi tiết phiếu nhập (tải kèm các dòng). Phiếu Nháp có thêm nút sửa / hoàn tất / hủy / xóa. */
-export function ReceiptDetail({ receiptId, onClose, navigation, canWrite, onEdit, onComplete, onCancel, onDelete }: {
+export function ReceiptDetail({ receiptId, onClose, canWrite, onEdit, onComplete, onCancel, onDelete }: {
   receiptId: string | null;
   onClose: () => void;
-  navigation?: ViewNavigation | undefined;
   canWrite: boolean;
   onEdit: (receipt: Receipt) => void;
   onComplete: (receipt: Receipt) => void;
@@ -63,7 +62,7 @@ export function ReceiptDetail({ receiptId, onClose, navigation, canWrite, onEdit
   ] : [];
 
   return (
-    <ViewSidebar open onOpenChange={(o) => !o && onClose()} width="xl" navigation={navigation}
+    <ViewDialog open onOpenChange={(o) => !o && onClose()} width="xl"
       config={{
         title: receipt.code,
         subtitle: "Chi tiết phiếu nhập",

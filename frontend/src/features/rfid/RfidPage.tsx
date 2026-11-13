@@ -5,7 +5,7 @@ import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useActiveLabelTemplates } from "@/hooks/label-template.hooks";
-import { useRecordNavigation } from "@/hooks/use-record-navigation";
+import { useActiveRecord } from "@/hooks/use-active-record";
 import { Permission } from "@/lib/admin-api";
 import { AssignLabelDialog } from "./components/AssignLabelDialog";
 import { ChangeStatusDialog } from "./components/ChangeStatusDialog";
@@ -36,7 +36,7 @@ export function RfidPage() {
   const [lookingUp, setLookingUp] = useState(false);
   const [statusTag, setStatusTag] = useState<RfidTag | null>(null);
   const [assignTags, setAssignTags] = useState<RfidTag[] | null>(null);
-  const detail = useRecordNavigation(rows);
+  const detail = useActiveRecord(rows);
 
   const warehouses = useAssignedWarehouses(WarehouseRoute.Rfid, canRead).data ?? [];
   const templates = useActiveLabelTemplates(canRead && auth.can(Permission.LabelsRead, Permission.LabelsWrite)).data ?? [];
@@ -81,7 +81,7 @@ export function RfidPage() {
           onSelectionChange={setSelected} onLoaded={(r) => { setRows(r); setSelected([]); }} />
       </Panel>
 
-      <RfidDetail tag={t} onClose={detail.close} actions={detailActions} navigation={detail.navigation} />
+      <RfidDetail tag={t} onClose={detail.close} actions={detailActions} />
       <GenerateRfidDialog open={generating} onOpenChange={setGenerating} templates={templates} onDone={refresh} />
       <ChangeStatusDialog tag={statusTag} onClose={() => setStatusTag(null)} warehouses={warehouses} onDone={refresh} />
       <AssignLabelDialog tags={assignTags} onClose={() => setAssignTags(null)} templates={templates} onDone={() => { table.current?.clearSelection(); refresh(); }} />

@@ -312,8 +312,8 @@ function FieldControl({ field, value, set, error, values, id, compact = false }:
       );
     case "checkbox":
       return (
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <Checkbox id={id} checked={value === true} disabled={disabled} aria-invalid={invalid || undefined} onCheckedChange={(c) => set(c === true)} />
+        <label className={cn(compact ? "flex cursor-pointer items-center gap-2 text-sm" : "form-control-box cursor-pointer", disabled && "cursor-not-allowed opacity-50", invalid && "border-destructive")}>
+          <Checkbox id={id} checked={value === true} disabled={disabled} aria-invalid={invalid || undefined} onCheckedChange={(c) => set(c === true)} className={compact ? "" : "size-[18px]"} />
           {field.checkboxText ?? field.label}
         </label>
       );
@@ -376,6 +376,11 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
               </tr>
             </thead>
             <tbody>
+              {value.length === 0 && (
+                <tr className="border-t border-border">
+                  <td colSpan={cols.length + 2} className="h-10 px-3 text-center text-sm text-muted-foreground">Chưa có dòng nào{canAdd ? `. Bấm "${a.addLabel ?? "Thêm dòng"}" để thêm.` : "."}</td>
+                </tr>
+              )}
               {value.map((item, i) => (
                 <tr key={i} className="border-t border-border align-top">
                   <td className="num px-3 py-3 text-muted-foreground">{i + 1}</td>

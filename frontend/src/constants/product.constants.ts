@@ -62,7 +62,7 @@ export const PRODUCT_STATUS_TONE: Record<ProductStatus, Tone> = {
   [ProductStatus.Discontinued]: "neutral",
 };
 
-/** Dùng cho cột trạng thái của CommonTable / ViewSidebar. */
+/** Dùng cho cột trạng thái của CommonTable / ViewDialog. */
 export const PRODUCT_STATUS_MAP = Object.fromEntries(
   Object.values(ProductStatus).map((s) => [s, { label: PRODUCT_STATUS_LABEL[s], tone: PRODUCT_STATUS_TONE[s] }]),
 );

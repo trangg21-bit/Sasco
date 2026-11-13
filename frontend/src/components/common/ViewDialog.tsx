@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Download, FileText, ImageOff } from "lucide-react";
+import { Download, FileText, ImageOff } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge, type Tone } from "@/components/app/StatusBadge";
 import { fmtNum, fmtVnd } from "@/lib/format";
@@ -73,27 +73,18 @@ export type ViewConfig = {
   content?: ReactNode;
 };
 
-export type ViewNavigation = {
-  /** Vị trí hiện tại, bắt đầu từ 0 */
-  index: number;
-  total: number;
-  onPrevious: () => void;
-  onNext: () => void;
-};
 
-export type ViewSidebarProps = {
+export type ViewDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   config: ViewConfig;
-  side?: "right" | "left";
-  width?: "md" | "lg" | "xl";
-  /** Hiện nút ‹ › để chuyển qua lại giữa các bản ghi trong danh sách */
-  navigation?: ViewNavigation | undefined;
+  /** Độ rộng hộp thoại (mặc định "lg"): md ≈ 672px, lg ≈ 896px, xl ≈ 1024px, 2xl ≈ 1152px */
+  width?: "md" | "lg" | "xl" | "2xl";
   onTabChange?: (key: string) => void;
   className?: string;
 };
 
-const WIDTH = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-2xl" } as const;
+const WIDTH = { md: "max-w-2xl", lg: "max-w-4xl", xl: "max-w-5xl", "2xl": "max-w-6xl" } as const;
 const resolveHidden = (h: ViewField["hidden"], data: ViewData) => (typeof h === "function" ? h(data) : !!h);
 const getValue = (f: ViewField, data: ViewData) => (f.value ? f.value(data) : data[f.key]);
 
@@ -180,7 +171,7 @@ export function ViewValue({ field, data }: { field: ViewField; data: ViewData })
 
 /* ───────────── Lưới field ───────────── */
 
-export function ViewFields({ fields, data, defaultColumns = 6 }: { fields: ViewField[]; data: ViewData; defaultColumns?: number }) {
+export function ViewFields({ fields, data, defaultColumns = 4 }: { fields: ViewField[]; data: ViewData; defaultColumns?: number }) {
   return (
     <div className={GRID_CLASS}>
       {sortByLayout(fields.map((f) => ({ ...f, layout: { columns: defaultColumns, ...f.layout } }))).filter((f) => !resolveHidden(f.hidden, data)).map((f) => {
@@ -194,7 +185,7 @@ export function ViewFields({ fields, data, defaultColumns = 6 }: { fields: ViewF
               <ViewTabs tabs={f.tabs ?? []} data={data} defaultColumns={defaultColumns} />
             ) : (
               <>
-                {f.label && <p className="mb-0.5 text-xs text-muted-foreground">{f.label}</p>}
+                {f.label && <p className="mb-1 text-xs font-medium text-muted-foreground">{f.label}</p>}
                 <div className="text-sm font-medium"><ViewValue field={f} data={data} /></div>
               </>
             )}
@@ -234,31 +225,23 @@ function ViewTabs({ tabs, data, defaultColumns, onChange }: { tabs: ViewTab[]; d
 /* ───────────── Component ───────────── */
 
 /**
- * Panel trượt xem chi tiết (thay cho dynamic-view-sidebar). Chỉ đọc: hiển thị field theo kiểu
- * (text / number / money / date / status / link / image / file / array…), chia tab, nút hành động và
- * điều hướng ‹ › giữa các bản ghi.
+ * Hộp thoại xem chi tiết chỉ đọc (cùng kiểu với FormDialog): tiêu đề + trạng thái,
+ * lưới field theo kiểu (text / number / money / date / status / link / image / file / array…), chia tab, chân nút hành động.
  */
-export function ViewSidebar({ open, onOpenChange, config, side = "right", width = "lg", navigation, onTabChange, className }: ViewSidebarProps) {
-  const cols = config.defaultColumns ?? 6;
-  const nav = navigation;
+export function ViewDialog({ open, onOpenChange, config, width = "lg", onTabChange, className }: ViewDialogProps) {
+  const cols = config.defaultColumns ?? 4;
+  const hasActions = !!config.actions && config.actions.some((a) => !a.hide?.(config.data));
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side={side} className={cn("flex w-full flex-col gap-0 p-0", WIDTH[width], className)}>
-        <SheetHeader className="border-b border-border px-6 py-4 pr-12 text-left">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={cn("flex max-h-[90vh] flex-col gap-0 p-0", WIDTH[width], className)}>
+        <DialogHeader className="border-b border-border px-6 py-4 pr-12 text-left">
           <div className="flex items-center gap-3">
-            <SheetTitle className="num min-w-0 truncate text-base">{config.title}</SheetTitle>
+            <DialogTitle className="min-w-0 truncate text-base">{config.title}</DialogTitle>
             {config.badge}
-            {nav && (
-              <div className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                <Button variant="ghost" size="icon" className="size-8" disabled={nav.index <= 0} onClick={nav.onPrevious} aria-label="Bản ghi trước"><ChevronLeft /></Button>
-                <span className="num min-w-12 text-center">{nav.index + 1} / {nav.total}</span>
-                <Button variant="ghost" size="icon" className="size-8" disabled={nav.index >= nav.total - 1} onClick={nav.onNext} aria-label="Bản ghi sau"><ChevronRight /></Button>
-              </div>
-            )}
           </div>
-          <SheetDescription className={config.subtitle ? "" : "sr-only"}>{config.subtitle ?? "Thông tin chi tiết"}</SheetDescription>
-        </SheetHeader>
-        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+          <DialogDescription className={config.subtitle ? "" : "sr-only"}>{config.subtitle ?? "Thông tin chi tiết"}</DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
           {config.content ?? (
             <>
               {config.fields && config.fields.length > 0 && <ViewFields fields={config.fields} data={config.data} defaultColumns={cols} />}
@@ -266,8 +249,8 @@ export function ViewSidebar({ open, onOpenChange, config, side = "right", width 
             </>
           )}
         </div>
-        {config.actions && config.actions.some((a) => !a.hide?.(config.data)) && <ActionBar actions={config.actions} data={config.data} className="border-t border-border px-6 py-3" />}
-      </SheetContent>
-    </Sheet>
+        {hasActions && <ActionBar actions={config.actions!} data={config.data} className="items-center border-t border-border px-6 py-3" />}
+      </DialogContent>
+    </Dialog>
   );
 }
