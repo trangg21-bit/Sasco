@@ -10,6 +10,7 @@
     "build:frontend": "npm --prefix frontend run build",
     "build:backend": "npm --prefix backend run build",
     "test": "npm --prefix frontend test",
-    "lint": "npm --prefix frontend run lint"
+    "lint": "npm --prefix frontend run lint",
+    "db:migrate": "npm --prefix backend run db:migrate"
   }
 }
