@@ -109,11 +109,11 @@ Một admin template quản lý kho SASCO có giao diện tự nhiên, có tính
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Yêu cầu cài đặt Node.js và npm.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+git clone https://git.etc.vn/huyna/sasco.git
+cd sasco
+npm install
 npm run dev
 ```
