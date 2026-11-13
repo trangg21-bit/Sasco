@@ -20,6 +20,11 @@ export const Permission = {
   SkusWrite: "skus.write",
   CategoriesRead: "categories.read",
   CategoriesWrite: "categories.write",
+  AuditsRead: "audits.read",
+  AuditsWrite: "audits.write",
+  AuditsClose: "audits.close",
+  AuditsApprove: "audits.approve",
+  AuditsIntegrate: "audits.integrate",
 } as const;
 export const AdminResource = {
   Users: "users",
@@ -28,6 +33,9 @@ export const AdminResource = {
   Warehouses: "warehouses",
 } as const;
 export type AdminResource = (typeof AdminResource)[keyof typeof AdminResource];
+export const AdminSubResource = {
+  Areas: "areas",
+} as const;
 export const WarehouseType = { Warehouse: "warehouse", Store: "store" } as const;
 export const ApiRoute = {
   AuthStatus: "/auth/status",
@@ -47,7 +55,13 @@ export const FilterValue = {
   Locked: "locked",
   None: "none",
 } as const;
-export const AdminStatus = { Active: "Hoạt động", Locked: "Đã khóa", Suspended: "Tạm ngưng", SystemGroup: "Nhóm hệ thống", CustomGroup: "Nhóm tùy chỉnh" } as const;
+export const AdminStatus = {
+  Active: "Hoạt động",
+  Locked: "Đã khóa",
+  Suspended: "Tạm ngưng",
+  SystemGroup: "Nhóm hệ thống",
+  CustomGroup: "Nhóm tùy chỉnh",
+} as const;
 export const AppRoute = {
   Overview: "/",
   Products: "/products",
@@ -61,6 +75,13 @@ export const AppRoute = {
   Issues: "/issues",
   Transfers: "/transfers",
   InventoryAudit: "/inventory-audit",
+  InventoryAuditSessions: "/inventory-audit/sessions",
+  InventoryAuditOpening: "/inventory-audit/opening",
+  InventoryAuditSales: "/inventory-audit/sales",
+  InventoryAuditExpected: "/inventory-audit/expected",
+  InventoryAuditScan: "/inventory-audit/scan",
+  InventoryAuditDifferences: "/inventory-audit/differences",
+  InventoryAuditHandover: "/inventory-audit/handover",
   Suppliers: "/suppliers",
   Reports: "/reports",
   Users: "/users",
@@ -108,11 +129,20 @@ export interface AdminWarehouse {
   active: boolean;
   userIds: string[];
 }
+export interface AdminArea {
+  id: string;
+  warehouseId: string;
+  code: string;
+  name: string;
+  active: boolean;
+  createdAt: string;
+}
 export interface AdminData {
   users: AdminUser[];
   groups: AdminGroup[];
   shifts: AdminShift[];
   warehouses: AdminWarehouse[];
+  areas?: AdminArea[];
   permissionCatalog: { key: string; label: string }[];
 }
 export interface AuthStatus {
@@ -146,7 +176,9 @@ export async function api<T>(route: string, method?: string, data?: unknown): Pr
   }
   return body as T;
 }
-export const resourcePath = (resource: AdminResource, id?: string) =>
-  `${ApiRoute.Admin}/${resource}${id ? `/${id}` : ""}`;
+export const resourcePath = (
+  resource: AdminResource | (typeof AdminSubResource)[keyof typeof AdminSubResource] | string,
+  id?: string,
+) => `${ApiRoute.Admin}/${resource}${id ? `/${id}` : ""}`;
 export const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Không thể kết nối máy chủ.";

@@ -29,6 +29,14 @@ import { Route as WarehousesRouteImport } from './routes/warehouses'
 import { Route as CategoriesProductGroupsRouteImport } from './routes/categories.product-groups'
 import { Route as CategoriesProductTypesRouteImport } from './routes/categories.product-types'
 import { Route as CategoriesUnitsRouteImport } from './routes/categories.units'
+import { Route as InventoryAuditIndexRouteImport } from './routes/inventory-audit.index'
+import { Route as InventoryAuditDifferencesRouteImport } from './routes/inventory-audit.differences'
+import { Route as InventoryAuditExpectedRouteImport } from './routes/inventory-audit.expected'
+import { Route as InventoryAuditHandoverRouteImport } from './routes/inventory-audit.handover'
+import { Route as InventoryAuditOpeningRouteImport } from './routes/inventory-audit.opening'
+import { Route as InventoryAuditSalesRouteImport } from './routes/inventory-audit.sales'
+import { Route as InventoryAuditScanRouteImport } from './routes/inventory-audit.scan'
+import { Route as InventoryAuditSessionsRouteImport } from './routes/inventory-audit.sessions'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -130,11 +138,52 @@ const CategoriesUnitsRoute = CategoriesUnitsRouteImport.update({
   path: '/categories/units',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InventoryAuditIndexRoute = InventoryAuditIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => InventoryAuditRoute,
+} as any)
+const InventoryAuditDifferencesRoute =
+  InventoryAuditDifferencesRouteImport.update({
+    id: '/differences',
+    path: '/differences',
+    getParentRoute: () => InventoryAuditRoute,
+  } as any)
+const InventoryAuditExpectedRoute = InventoryAuditExpectedRouteImport.update({
+  id: '/expected',
+  path: '/expected',
+  getParentRoute: () => InventoryAuditRoute,
+} as any)
+const InventoryAuditHandoverRoute = InventoryAuditHandoverRouteImport.update({
+  id: '/handover',
+  path: '/handover',
+  getParentRoute: () => InventoryAuditRoute,
+} as any)
+const InventoryAuditOpeningRoute = InventoryAuditOpeningRouteImport.update({
+  id: '/opening',
+  path: '/opening',
+  getParentRoute: () => InventoryAuditRoute,
+} as any)
+const InventoryAuditSalesRoute = InventoryAuditSalesRouteImport.update({
+  id: '/sales',
+  path: '/sales',
+  getParentRoute: () => InventoryAuditRoute,
+} as any)
+const InventoryAuditScanRoute = InventoryAuditScanRouteImport.update({
+  id: '/scan',
+  path: '/scan',
+  getParentRoute: () => InventoryAuditRoute,
+} as any)
+const InventoryAuditSessionsRoute = InventoryAuditSessionsRouteImport.update({
+  id: '/sessions',
+  path: '/sessions',
+  getParentRoute: () => InventoryAuditRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/inventory': typeof InventoryRoute
-  '/inventory-audit': typeof InventoryAuditRoute
+  '/inventory-audit': typeof InventoryAuditRouteWithChildren
   '/inventory-movements': typeof InventoryMovementsRoute
   '/issues': typeof IssuesRoute
   '/label-templates': typeof LabelTemplatesRoute
@@ -152,11 +201,18 @@ export interface FileRoutesByFullPath {
   '/categories/product-groups': typeof CategoriesProductGroupsRoute
   '/categories/product-types': typeof CategoriesProductTypesRoute
   '/categories/units': typeof CategoriesUnitsRoute
+  '/inventory-audit/differences': typeof InventoryAuditDifferencesRoute
+  '/inventory-audit/expected': typeof InventoryAuditExpectedRoute
+  '/inventory-audit/handover': typeof InventoryAuditHandoverRoute
+  '/inventory-audit/opening': typeof InventoryAuditOpeningRoute
+  '/inventory-audit/sales': typeof InventoryAuditSalesRoute
+  '/inventory-audit/scan': typeof InventoryAuditScanRoute
+  '/inventory-audit/sessions': typeof InventoryAuditSessionsRoute
+  '/inventory-audit/': typeof InventoryAuditIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/inventory': typeof InventoryRoute
-  '/inventory-audit': typeof InventoryAuditRoute
   '/inventory-movements': typeof InventoryMovementsRoute
   '/issues': typeof IssuesRoute
   '/label-templates': typeof LabelTemplatesRoute
@@ -174,12 +230,20 @@ export interface FileRoutesByTo {
   '/categories/product-groups': typeof CategoriesProductGroupsRoute
   '/categories/product-types': typeof CategoriesProductTypesRoute
   '/categories/units': typeof CategoriesUnitsRoute
+  '/inventory-audit/differences': typeof InventoryAuditDifferencesRoute
+  '/inventory-audit/expected': typeof InventoryAuditExpectedRoute
+  '/inventory-audit/handover': typeof InventoryAuditHandoverRoute
+  '/inventory-audit/opening': typeof InventoryAuditOpeningRoute
+  '/inventory-audit/sales': typeof InventoryAuditSalesRoute
+  '/inventory-audit/scan': typeof InventoryAuditScanRoute
+  '/inventory-audit/sessions': typeof InventoryAuditSessionsRoute
+  '/inventory-audit': typeof InventoryAuditIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/inventory': typeof InventoryRoute
-  '/inventory-audit': typeof InventoryAuditRoute
+  '/inventory-audit': typeof InventoryAuditRouteWithChildren
   '/inventory-movements': typeof InventoryMovementsRoute
   '/issues': typeof IssuesRoute
   '/label-templates': typeof LabelTemplatesRoute
@@ -197,6 +261,14 @@ export interface FileRoutesById {
   '/categories/product-groups': typeof CategoriesProductGroupsRoute
   '/categories/product-types': typeof CategoriesProductTypesRoute
   '/categories/units': typeof CategoriesUnitsRoute
+  '/inventory-audit/differences': typeof InventoryAuditDifferencesRoute
+  '/inventory-audit/expected': typeof InventoryAuditExpectedRoute
+  '/inventory-audit/handover': typeof InventoryAuditHandoverRoute
+  '/inventory-audit/opening': typeof InventoryAuditOpeningRoute
+  '/inventory-audit/sales': typeof InventoryAuditSalesRoute
+  '/inventory-audit/scan': typeof InventoryAuditScanRoute
+  '/inventory-audit/sessions': typeof InventoryAuditSessionsRoute
+  '/inventory-audit/': typeof InventoryAuditIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -221,11 +293,18 @@ export interface FileRouteTypes {
     | '/categories/product-groups'
     | '/categories/product-types'
     | '/categories/units'
+    | '/inventory-audit/differences'
+    | '/inventory-audit/expected'
+    | '/inventory-audit/handover'
+    | '/inventory-audit/opening'
+    | '/inventory-audit/sales'
+    | '/inventory-audit/scan'
+    | '/inventory-audit/sessions'
+    | '/inventory-audit/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/inventory'
-    | '/inventory-audit'
     | '/inventory-movements'
     | '/issues'
     | '/label-templates'
@@ -243,6 +322,14 @@ export interface FileRouteTypes {
     | '/categories/product-groups'
     | '/categories/product-types'
     | '/categories/units'
+    | '/inventory-audit/differences'
+    | '/inventory-audit/expected'
+    | '/inventory-audit/handover'
+    | '/inventory-audit/opening'
+    | '/inventory-audit/sales'
+    | '/inventory-audit/scan'
+    | '/inventory-audit/sessions'
+    | '/inventory-audit'
   id:
     | '__root__'
     | '/'
@@ -265,12 +352,20 @@ export interface FileRouteTypes {
     | '/categories/product-groups'
     | '/categories/product-types'
     | '/categories/units'
+    | '/inventory-audit/differences'
+    | '/inventory-audit/expected'
+    | '/inventory-audit/handover'
+    | '/inventory-audit/opening'
+    | '/inventory-audit/sales'
+    | '/inventory-audit/scan'
+    | '/inventory-audit/sessions'
+    | '/inventory-audit/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   InventoryRoute: typeof InventoryRoute
-  InventoryAuditRoute: typeof InventoryAuditRoute
+  InventoryAuditRoute: typeof InventoryAuditRouteWithChildren
   InventoryMovementsRoute: typeof InventoryMovementsRoute
   IssuesRoute: typeof IssuesRoute
   LabelTemplatesRoute: typeof LabelTemplatesRoute
@@ -432,13 +527,95 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CategoriesUnitsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inventory-audit/': {
+      id: '/inventory-audit/'
+      path: '/'
+      fullPath: '/inventory-audit/'
+      preLoaderRoute: typeof InventoryAuditIndexRouteImport
+      parentRoute: typeof InventoryAuditRoute
+    }
+    '/inventory-audit/differences': {
+      id: '/inventory-audit/differences'
+      path: '/differences'
+      fullPath: '/inventory-audit/differences'
+      preLoaderRoute: typeof InventoryAuditDifferencesRouteImport
+      parentRoute: typeof InventoryAuditRoute
+    }
+    '/inventory-audit/expected': {
+      id: '/inventory-audit/expected'
+      path: '/expected'
+      fullPath: '/inventory-audit/expected'
+      preLoaderRoute: typeof InventoryAuditExpectedRouteImport
+      parentRoute: typeof InventoryAuditRoute
+    }
+    '/inventory-audit/handover': {
+      id: '/inventory-audit/handover'
+      path: '/handover'
+      fullPath: '/inventory-audit/handover'
+      preLoaderRoute: typeof InventoryAuditHandoverRouteImport
+      parentRoute: typeof InventoryAuditRoute
+    }
+    '/inventory-audit/opening': {
+      id: '/inventory-audit/opening'
+      path: '/opening'
+      fullPath: '/inventory-audit/opening'
+      preLoaderRoute: typeof InventoryAuditOpeningRouteImport
+      parentRoute: typeof InventoryAuditRoute
+    }
+    '/inventory-audit/sales': {
+      id: '/inventory-audit/sales'
+      path: '/sales'
+      fullPath: '/inventory-audit/sales'
+      preLoaderRoute: typeof InventoryAuditSalesRouteImport
+      parentRoute: typeof InventoryAuditRoute
+    }
+    '/inventory-audit/scan': {
+      id: '/inventory-audit/scan'
+      path: '/scan'
+      fullPath: '/inventory-audit/scan'
+      preLoaderRoute: typeof InventoryAuditScanRouteImport
+      parentRoute: typeof InventoryAuditRoute
+    }
+    '/inventory-audit/sessions': {
+      id: '/inventory-audit/sessions'
+      path: '/sessions'
+      fullPath: '/inventory-audit/sessions'
+      preLoaderRoute: typeof InventoryAuditSessionsRouteImport
+      parentRoute: typeof InventoryAuditRoute
+    }
   }
 }
+
+interface InventoryAuditRouteChildren {
+  InventoryAuditDifferencesRoute: typeof InventoryAuditDifferencesRoute
+  InventoryAuditExpectedRoute: typeof InventoryAuditExpectedRoute
+  InventoryAuditHandoverRoute: typeof InventoryAuditHandoverRoute
+  InventoryAuditOpeningRoute: typeof InventoryAuditOpeningRoute
+  InventoryAuditSalesRoute: typeof InventoryAuditSalesRoute
+  InventoryAuditScanRoute: typeof InventoryAuditScanRoute
+  InventoryAuditSessionsRoute: typeof InventoryAuditSessionsRoute
+  InventoryAuditIndexRoute: typeof InventoryAuditIndexRoute
+}
+
+const InventoryAuditRouteChildren: InventoryAuditRouteChildren = {
+  InventoryAuditDifferencesRoute: InventoryAuditDifferencesRoute,
+  InventoryAuditExpectedRoute: InventoryAuditExpectedRoute,
+  InventoryAuditHandoverRoute: InventoryAuditHandoverRoute,
+  InventoryAuditOpeningRoute: InventoryAuditOpeningRoute,
+  InventoryAuditSalesRoute: InventoryAuditSalesRoute,
+  InventoryAuditScanRoute: InventoryAuditScanRoute,
+  InventoryAuditSessionsRoute: InventoryAuditSessionsRoute,
+  InventoryAuditIndexRoute: InventoryAuditIndexRoute,
+}
+
+const InventoryAuditRouteWithChildren = InventoryAuditRoute._addFileChildren(
+  InventoryAuditRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   InventoryRoute: InventoryRoute,
-  InventoryAuditRoute: InventoryAuditRoute,
+  InventoryAuditRoute: InventoryAuditRouteWithChildren,
   InventoryMovementsRoute: InventoryMovementsRoute,
   IssuesRoute: IssuesRoute,
   LabelTemplatesRoute: LabelTemplatesRoute,

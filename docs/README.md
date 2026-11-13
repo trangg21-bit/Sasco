@@ -1,4 +1,16 @@
-# Tài liệu phần việc của Hậu
+# Tài liệu dự án SASCO WMS
+
+### Phân hệ Kiểm kê & Giao ca bằng RFID:
+- **Tài liệu Đặc tả Yêu cầu Phần mềm (SRS):**
+  - Bản Word (.docx): [SRS_KIEM_KE_GIAO_CA.docx](SRS_KIEM_KE_GIAO_CA.docx)
+  - Bản Markdown (.md): [SRS_KIEM_KE_GIAO_CA.md](SRS_KIEM_KE_GIAO_CA.md)
+- **Tài liệu Hướng dẫn Sử dụng (User Guide):**
+  - Bản Word (.docx): [HUONG_DAN_SU_DUNG_KIEM_KE_GIAO_CA.docx](HUONG_DAN_SU_DUNG_KIEM_KE_GIAO_CA.docx)
+  - Bản Markdown (.md): [HUONG_DAN_SU_DUNG_KIEM_KE_GIAO_CA.md](HUONG_DAN_SU_DUNG_KIEM_KE_GIAO_CA.md)
+- [Cơ sở dữ liệu kiểm kê](kiem-ke-co-so-du-lieu.md): Ánh xạ 6 màn, bảng/quan hệ, quy tắc chốt và ranh giới tích hợp.
+- [Chức năng kiểm kê đã triển khai](kiem-ke-chuc-nang.md): Hướng dẫn 6 màn, API, phân quyền, xuất danh sách và biên tích hợp POS/RFID.
+
+---
 
 Tài liệu tổng quan cho các chức năng do **Hậu** phụ trách trong bảng phân công (phần "Phụ trách" = Hậu).
 

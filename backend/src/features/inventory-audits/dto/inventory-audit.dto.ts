@@ -1,0 +1,35 @@
+import { z } from "zod";
+import { InventoryAuditConfirmation, InventoryAuditDecision, InventoryAuditHandoverBasis, InventoryAuditMovementBucket, InventoryAuditReason, InventoryAuditEvidenceType } from "../inventory-audit.keys";
+
+export const auditId = z.string().uuid();
+const text = (max: number) => z.string().trim().min(1).max(max);
+export const auditListQuery = z.object({
+  q: z.string().trim().max(100).optional(), warehouseId: auditId.optional(),
+  status: z.string().max(20).optional(), page: z.coerce.number().int().min(1).default(1),
+  sorting: z.string().max(100).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+export const createAudit = z.object({ warehouseId: auditId, areaId: auditId.nullable().default(null), shiftId: auditId,
+  receiverId: auditId, note: z.string().trim().max(1000).default("") }).strict();
+export const startScan = z.object({ deviceCode: text(100) }).strict();
+export const scanReads = z.object({ runId: auditId, epcs: z.array(text(64).transform(s => s.toUpperCase())).min(1).max(500) }).strict();
+export const completeScan = z.object({ runId: auditId, manualCount: z.number().int().min(0).nullable().default(null) }).strict();
+export const resolveDifference = z.object({ discrepancyId: auditId, reasonCode: z.nativeEnum(InventoryAuditReason), reasonNote: z.string().trim().max(1000).default("") })
+  .strict().refine(v => v.reasonCode !== InventoryAuditReason.Other || v.reasonNote.length > 0, "Cần mô tả nguyên nhân khác.");
+export const addEvidence = z.object({ discrepancyId: auditId, sourceSystem: text(50), sourceType: z.nativeEnum(InventoryAuditEvidenceType),
+  sourceId: text(100), occurredAt: z.string().datetime(), note: text(1000) }).strict();
+export const requestAdjustment = z.object({ discrepancyId: auditId, reason: text(1000) }).strict();
+export const reviewAdjustment = z.object({ adjustmentId: auditId, decision: z.nativeEnum(InventoryAuditDecision) }).strict();
+export const confirmAudit = z.object({ role: z.nativeEnum(InventoryAuditConfirmation) }).strict();
+export const closeAudit = z.object({ basis: z.nativeEnum(InventoryAuditHandoverBasis) }).strict();
+export const cancelAudit = z.object({ reason: text(500) }).strict();
+export const createArea = z.object({ warehouseId: auditId, code: text(30).transform(s => s.toUpperCase()), name: text(150) }).strict();
+export const assignLocations = z.object({ warehouseId: auditId, areaId: auditId,
+  epcs: z.array(text(64).transform(s => s.toUpperCase())).min(1).max(500) }).strict();
+export const sourceEvent = z.object({ warehouseId: auditId, areaId: auditId.nullable().default(null), sourceSystem: text(50), sourceId: text(100),
+  bucket: z.enum([InventoryAuditMovementBucket.Receipt, InventoryAuditMovementBucket.Return, InventoryAuditMovementBucket.Sale, InventoryAuditMovementBucket.Issue]),
+  documentCode: text(100), effectiveAt: z.string().datetime(), counterCode: z.string().trim().max(100).nullable().default(null),
+  epcs: z.array(text(64).transform(s => s.toUpperCase())).min(1).max(500),
+}).strict();
+export type CreateAudit = z.infer<typeof createAudit>;
+export type SourceEvent = z.infer<typeof sourceEvent>;

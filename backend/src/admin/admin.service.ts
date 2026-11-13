@@ -4,7 +4,7 @@ import { PoolClient } from "pg";
 import { DatabaseService } from "../database.service";
 import { hashPassword } from "./auth.service";
 import { GroupInput, permissionCatalog, SessionUser, ShiftInput, UserInput, WarehouseInput } from "./contracts";
-import { Permission } from "./keys";
+import { Permission, PostgresError } from "./keys";
 
 @Injectable()
 export class AdminService {
@@ -28,7 +28,11 @@ export class AdminService {
       ? (await this.db.pool.query(`SELECT w.*,
           ARRAY(SELECT user_id FROM sasco.user_warehouses WHERE warehouse_id=w.id ORDER BY user_id) AS "userIds"
           FROM sasco.warehouses w ORDER BY w.code`)).rows : [];
-    return { users, groups, shifts, warehouses, permissionCatalog };
+    const hasAreas = (await this.db.pool.query("SELECT to_regclass('sasco.warehouse_areas') IS NOT NULL AS present")).rows[0].present;
+    const areas = (hasAreas && can(Permission.WarehousesRead, Permission.WarehousesWrite, Permission.UsersWrite, Permission.UsersRead))
+      ? (await this.db.pool.query(`SELECT id,warehouse_id AS "warehouseId",code,name,active,created_at AS "createdAt"
+          FROM sasco.warehouse_areas ORDER BY code`)).rows : [];
+    return { users, groups, shifts, warehouses, areas, permissionCatalog };
   }
 
   private async write<T>(actor: SessionUser, permission: string, run: (client: PoolClient) => Promise<T>) {
@@ -125,6 +129,60 @@ export class AdminService {
       await client.query("DELETE FROM sasco.user_warehouses WHERE warehouse_id=$1", [warehouseId]);
       for (const userId of input.userIds) await client.query("INSERT INTO sasco.user_warehouses(user_id,warehouse_id) VALUES ($1,$2)", [userId, warehouseId]);
       return { id: warehouseId };
+    });
+  }
+
+  async saveArea(actor: SessionUser, input: { warehouseId?: string; code: string; name: string }, id?: string) {
+    return this.write(actor, Permission.WarehousesWrite, async client => {
+      const areaId = id ?? randomUUID();
+      if (id) {
+        const existing = await this.found(client, "SELECT warehouse_id FROM sasco.warehouse_areas WHERE id=$1", [id]);
+        const warehouseId = existing.rows[0].warehouse_id;
+        const duplicate = await client.query(
+          "SELECT 1 FROM sasco.warehouse_areas WHERE warehouse_id=$1 AND lower(code)=lower($2) AND id<>$3",
+          [warehouseId, input.code, id],
+        );
+        if (duplicate.rowCount) throw new ConflictException("Mã khu vực đã tồn tại trong kho này.");
+        await client.query(
+          "UPDATE sasco.warehouse_areas SET code=$2,name=$3,updated_at=now(),updated_by=$4 WHERE id=$1",
+          [id, input.code, input.name, actor.id],
+        );
+      } else {
+        if (!input.warehouseId) throw new BadRequestException("Cần chọn kho/cửa hàng cho khu vực mới.");
+        const warehouse = await client.query("SELECT 1 FROM sasco.warehouses WHERE id=$1", [input.warehouseId]);
+        if (!warehouse.rowCount) throw new NotFoundException("Không tìm thấy kho/cửa hàng.");
+        const duplicate = await client.query(
+          "SELECT 1 FROM sasco.warehouse_areas WHERE warehouse_id=$1 AND lower(code)=lower($2)",
+          [input.warehouseId, input.code],
+        );
+        if (duplicate.rowCount) throw new ConflictException("Mã khu vực đã tồn tại trong kho này.");
+        await client.query(
+          "INSERT INTO sasco.warehouse_areas(id,warehouse_id,code,name,active,created_by,updated_by) VALUES ($1,$2,$3,$4,true,$5,$5)",
+          [areaId, input.warehouseId, input.code, input.name, actor.id],
+        );
+      }
+      return { id: areaId };
+    });
+  }
+
+  async setAreaActive(actor: SessionUser, id: string, active: boolean) {
+    return this.write(actor, Permission.WarehousesWrite, async client => {
+      await this.found(client, "UPDATE sasco.warehouse_areas SET active=$2,updated_at=now(),updated_by=$3 WHERE id=$1 RETURNING id", [id, active, actor.id]);
+      return { id };
+    });
+  }
+
+  async deleteArea(actor: SessionUser, id: string) {
+    return this.write(actor, Permission.WarehousesWrite, async client => {
+      try {
+        await this.found(client, "DELETE FROM sasco.warehouse_areas WHERE id=$1 RETURNING id", [id]);
+        return { id };
+      } catch (error: any) {
+        if (error?.code === PostgresError.ForeignKey) {
+          throw new ConflictException("Khu vực này đã có dữ liệu kiểm kê hoặc vị trí RFID liên kết. Vui lòng tắt kích hoạt (chuyển sang Ngừng hoạt động) thay vì xóa.");
+        }
+        throw error;
+      }
     });
   }
 }

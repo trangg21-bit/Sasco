@@ -260,3 +260,6 @@ export function ViewDialog({ open, onOpenChange, config, onTabChange, className 
     </Dialog>
   );
 }
+
+export const ViewSidebar = ViewDialog;
+export type ViewSidebarProps = ViewDialogProps & { width?: unknown };

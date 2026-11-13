@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Req, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { AdminService } from "./admin.service";
-import { groupSchema, shiftSchema, userSchema, warehouseSchema } from "./contracts";
+import { areaSchema, groupSchema, shiftSchema, updateAreaSchema, userSchema, warehouseSchema } from "./contracts";
 import { AdminResource, AdminRoute, Permission, UserAction } from "./keys";
 import { AuthRequest, OriginGuard, RequirePermission, SessionGuard } from "./security";
 
@@ -40,4 +40,13 @@ export class AdminController {
   createWarehouse(@Req() req: AuthRequest, @Body() body: unknown) { return this.service.saveWarehouse(req.user, warehouseSchema.parse(body)); }
   @Put(`${AdminResource.Warehouses}/${AdminRoute.Id}`) @RequirePermission(Permission.WarehousesWrite)
   updateWarehouse(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) { return this.service.saveWarehouse(req.user, warehouseSchema.parse(body), idSchema.parse(id)); }
+
+  @Post(AdminResource.Areas) @RequirePermission(Permission.WarehousesWrite)
+  createArea(@Req() req: AuthRequest, @Body() body: unknown) { return this.service.saveArea(req.user, areaSchema.parse(body)); }
+  @Put(`${AdminResource.Areas}/${AdminRoute.Id}`) @RequirePermission(Permission.WarehousesWrite)
+  updateArea(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) { return this.service.saveArea(req.user, updateAreaSchema.parse(body), idSchema.parse(id)); }
+  @Patch(`${AdminResource.Areas}/${AdminRoute.Id}/${UserAction.Active}`) @RequirePermission(Permission.WarehousesWrite)
+  activeArea(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) { return this.service.setAreaActive(req.user, idSchema.parse(id), activeSchema.parse(body).active); }
+  @Delete(`${AdminResource.Areas}/${AdminRoute.Id}`) @RequirePermission(Permission.WarehousesWrite)
+  deleteArea(@Req() req: AuthRequest, @Param("id") id: string) { return this.service.deleteArea(req.user, idSchema.parse(id)); }
 }

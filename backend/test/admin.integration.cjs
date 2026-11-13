@@ -68,6 +68,17 @@ test("administration persists relationships, validates access and revokes sessio
     savedUser = data.users.find(user => user.id === viewer.id);
     await service.saveUser(actor, { ...savedUser, shiftId: null, groupIds: [], warehouseIds: [] }, viewer.id);
     await service.deleteShift(actor, shift.id);
+    const area = await service.saveArea(actor, { warehouseId: warehouse.id, code: `KV_${suffix}`, name: "Khu vực kiểm thử" });
+    let areaData = await service.data(actor);
+    assert.ok(areaData.areas.some(a => a.id === area.id && a.code === `KV_${suffix}`));
+    await service.saveArea(actor, { code: `KV_${suffix}`, name: "Khu vực đổi tên" }, area.id);
+    await service.setAreaActive(actor, area.id, false);
+    areaData = await service.data(actor);
+    assert.equal(areaData.areas.find(a => a.id === area.id).active, false);
+    await service.deleteArea(actor, area.id);
+    areaData = await service.data(actor);
+    assert.equal(areaData.areas.some(a => a.id === area.id), false);
+
     assert.equal(shiftSchema.safeParse({ code: "CA", name: "Ca", startTime: "08:00", endTime: "08:00", description: "" }).success, false);
     assert.equal(userSchema.safeParse({ ...savedUser, password: "short" }).success, false);
   } finally {

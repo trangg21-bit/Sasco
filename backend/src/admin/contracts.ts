@@ -9,7 +9,7 @@ export const permissionCatalog = [
   { key: Permission.ShiftsRead, label: "Xem ca làm việc" },
   { key: Permission.ShiftsWrite, label: "Thêm, sửa, xóa ca làm việc" },
   { key: Permission.WarehousesRead, label: "Xem kho/cửa hàng" },
-  { key: Permission.WarehousesWrite, label: "Quản lý kho/cửa hàng và thành viên" },
+  { key: Permission.WarehousesWrite, label: "Quản lý kho/cửa hàng, khu vực và thành viên" },
   { key: Permission.RfidRead, label: "Xem, tra cứu RFID" },
   { key: Permission.RfidWrite, label: "Tạo RFID, đổi trạng thái, gán mẫu tem" },
   { key: Permission.LabelsRead, label: "Xem mẫu tem" },
@@ -23,6 +23,11 @@ export const permissionCatalog = [
   { key: Permission.CategoriesWrite, label: "Quản lý danh mục (loại, nhóm hàng hóa, đơn vị tính)" },
   { key: Permission.ProductsRead, label: "Xem, xuất danh sách sản phẩm" },
   { key: Permission.ProductsWrite, label: "Thêm, import, sửa, đổi trạng thái sản phẩm" },
+  { key: Permission.AuditsRead, label: "Xem phiên kiểm kê và xuất danh sách" },
+  { key: Permission.AuditsWrite, label: "Tạo phiên, quét và xử lý chênh lệch kiểm kê" },
+  { key: Permission.AuditsClose, label: "Xác nhận và chốt giao ca" },
+  { key: Permission.AuditsApprove, label: "Duyệt và áp dụng điều chỉnh kiểm kê" },
+  { key: Permission.AuditsIntegrate, label: "Đồng bộ biến động tồn từ POS/RFID" },
 ] as const;
 export const permissionKeys = permissionCatalog.map(p => p.key);
 const name = z.string().trim().min(1, "Tên không được để trống").max(150);
@@ -51,10 +56,29 @@ export const warehouseSchema = z.object({
   code, name, type: z.enum([WarehouseType.Warehouse, WarehouseType.Store]), address: z.string().trim().max(500),
   active: z.boolean(), userIds: ids,
 }).strict();
+export const areaSchema = z.object({
+  warehouseId: z.string().uuid(),
+  code,
+  name,
+}).strict();
+export const updateAreaSchema = z.object({
+  code,
+  name,
+}).strict();
 export type UserInput = z.infer<typeof userSchema>;
 export type GroupInput = z.infer<typeof groupSchema>;
 export type ShiftInput = z.infer<typeof shiftSchema>;
 export type WarehouseInput = z.infer<typeof warehouseSchema>;
+export type AreaInput = z.infer<typeof areaSchema>;
+export type UpdateAreaInput = z.infer<typeof updateAreaSchema>;
+export interface AdminArea {
+  id: string;
+  warehouseId: string;
+  code: string;
+  name: string;
+  active: boolean;
+  createdAt: string;
+}
 export interface PublicUser {
   id: string; name: string; email: string; active: boolean; shiftId: string | null;
   groupIds: string[]; warehouseIds: string[]; lastLogin: string | null;

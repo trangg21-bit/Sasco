@@ -14,9 +14,41 @@ import {
   Shapes,
   Ruler,
   FolderTree,
+  Boxes,
+  ShoppingBag,
+  ScanLine,
+  TriangleAlert,
+  LockKeyhole,
 } from "lucide-react";
 import { AppRoute, Permission } from "@/lib/admin-api";
 import { NavGroupKey, NavSection } from "./nav-groups";
+import { AUDIT_SCREENS, AuditTab } from "@/constants/inventory-audit.constants";
+
+const auditIcons = {
+  [AuditTab.Opening]: Boxes,
+  [AuditTab.Sales]: ShoppingBag,
+  [AuditTab.Expected]: ClipboardCheck,
+  [AuditTab.Scan]: ScanLine,
+  [AuditTab.Differences]: TriangleAlert,
+  [AuditTab.Handover]: LockKeyhole,
+} as const;
+
+export const inventoryAuditNav = [
+  {
+    to: AppRoute.InventoryAuditSessions,
+    label: "Quản lý phiên giao ca",
+    icon: Clock3,
+    section: NavSection.Stocktake,
+    permissions: [Permission.AuditsRead],
+  },
+  ...AUDIT_SCREENS.map(({ to, label, screen }) => ({
+    to,
+    label,
+    icon: auditIcons[screen],
+    section: NavSection.Stocktake,
+    permissions: [Permission.AuditsRead],
+  })),
+] as const;
 
 export const navItems = [
   { to: AppRoute.Overview, label: "Tổng quan", icon: LayoutDashboard },
@@ -37,7 +69,7 @@ export const navItems = [
   { to: AppRoute.Receipts, label: "Quản lý phiếu nhập", icon: ArrowDownToLine, section: NavSection.Receiving, permissions: [Permission.ReceiptsRead, Permission.ReceiptsWrite] },
   { to: AppRoute.InventoryMovements, label: "Cập nhật tồn kho", icon: PackageCheck, section: NavSection.Receiving, permissions: [Permission.InventoryRead] },
 
-  { to: AppRoute.InventoryAudit, label: "Kiểm kê", icon: ClipboardCheck, section: NavSection.Stocktake },
+  ...inventoryAuditNav,
 ] as const;
 
 /** Trang tạm ẩn khỏi menu (còn dùng dữ liệu mẫu) nhưng vẫn vào được bằng đường dẫn; giữ tiêu đề cho thanh trên. */
@@ -50,4 +82,9 @@ const unlistedPageTitles: Record<string, string> = {
 };
 
 export const pageTitle = (path: string) =>
-  path === AppRoute.Overview ? "Tổng quan kho" : (navItems.find((n) => n.to === path)?.label ?? unlistedPageTitles[path] ?? "");
+  path === AppRoute.Overview
+    ? "Tổng quan kho"
+    : (navItems.find((n) => n.to === path)?.label ??
+      inventoryAuditNav.find((n) => n.to === path)?.label ??
+      unlistedPageTitles[path] ??
+      "");

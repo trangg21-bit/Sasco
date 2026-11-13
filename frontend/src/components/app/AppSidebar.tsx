@@ -5,9 +5,10 @@ import logo from "@/assets/sasco-logo.png";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAuth, userInitials } from "./AuthProvider";
-import { navItems } from "./nav";
+import { inventoryAuditNav, navItems } from "./nav";
 import { NAV_GROUPS, NAV_SECTION_LABEL, NavGroupKey, type NavSection } from "./nav-groups";
 import { AppRoute } from "@/lib/admin-api";
+import { AuditSearchKey } from "@/constants/inventory-audit.constants";
 
 type NavItem = (typeof navItems)[number];
 type NavEntry = ({ kind: "item"; item: NavItem } | { kind: "group"; key: NavGroupKey; children: NavItem[] }) & { section?: NavSection | undefined };
@@ -24,6 +25,9 @@ function SectionHeading({ section, collapsed }: { section: NavSection; collapsed
 
 export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const session = useRouterState({ select: (s) => s.location.search[AuditSearchKey.Session] });
+  const auditActive =
+    path === AppRoute.InventoryAudit || path.startsWith(`${AppRoute.InventoryAudit}/`);
   const auth = useAuth();
   const currentUser = {
     name: auth.user!.name,
@@ -43,9 +47,16 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
 
   const renderLink = (item: NavItem, nested: boolean) => {
     const active = path === item.to;
+    const isAuditItem = inventoryAuditNav.some((screen) => screen.to === item.to);
+    const badge = item.to === AppRoute.Receipts ? pendingCount.nhap : 0;
     const link = (
       <Link
         to={item.to}
+        search={
+          isAuditItem && auditActive && typeof session === "string"
+            ? { auditId: session }
+            : {}
+        }
         className={cn(
           "group flex items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
           nested ? "h-9" : "h-10",
@@ -140,37 +151,35 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
               {currentUser.initials}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold leading-snug text-foreground">
-                {currentUser.name}
-              </p>
-              <p className="truncate text-[11px] leading-tight text-muted-foreground">
-                {currentUser.role} · SASCO
-              </p>
+              <p className="truncate text-xs font-semibold text-foreground">{currentUser.name}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{currentUser.role}</p>
             </div>
             <button
               type="button"
               onClick={onToggle}
-              title="Thu gọn menu"
-              aria-label="Thu gọn menu"
-              className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Thu gọn thanh điều hướng"
+              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <ChevronsLeft className="size-4" />
             </button>
           </div>
         ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={onToggle}
-                className="mx-auto grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label="Mở rộng menu"
-              >
-                <ChevronsRight className="size-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right">Mở rộng menu</TooltipContent>
-          </Tooltip>
+          <div className="flex flex-col items-center gap-2">
+            <div
+              className="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow-xs"
+              title={`${currentUser.name} (${currentUser.role})`}
+            >
+              {currentUser.initials}
+            </div>
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label="Mở rộng thanh điều hướng"
+              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <ChevronsRight className="size-4" />
+            </button>
+          </div>
         )}
       </div>
     </aside>

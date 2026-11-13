@@ -57,6 +57,7 @@ import { NameCell } from "./Avatar";
 import { KpiCard, KpiRow } from "./KpiCard";
 import { PageHeader, Panel, Toolbar } from "./PageHeader";
 import { StatusBadge } from "./StatusBadge";
+import { WarehouseAreasManager } from "./WarehouseAreasManager";
 import {
   DataTable,
   EmptyRow,
@@ -943,6 +944,16 @@ function EntityEditor({
                   onCheckedChange={(v) => set("active", v)}
                 />
                 <Label htmlFor="entity-active">Đang hoạt động</Label>
+              </div>
+            )}
+            {resource === AdminResource.Warehouses && entity && (
+              <div className="border-t border-border/60 pt-3">
+                <WarehouseAreasManager
+                  warehouse={entity as AdminWarehouse}
+                  areas={data.areas?.filter((a) => a.warehouseId === entity.id) ?? []}
+                  canWrite={!readOnly}
+                  onReload={onSaved}
+                />
               </div>
             )}
           </fieldset>

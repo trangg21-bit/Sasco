@@ -10,11 +10,13 @@ export const Permission = {
   SkusRead: "skus.read", SkusWrite: "skus.write",
   CategoriesRead: "categories.read", CategoriesWrite: "categories.write",
   ProductsRead: "products.read", ProductsWrite: "products.write",
+  AuditsRead: "audits.read", AuditsWrite: "audits.write", AuditsClose: "audits.close",
+  AuditsApprove: "audits.approve", AuditsIntegrate: "audits.integrate",
 } as const;
 export const WarehouseType = { Warehouse: "warehouse", Store: "store" } as const;
-export const AdminResource = { Users: "users", Groups: "groups", Shifts: "shifts", Warehouses: "warehouses" } as const;
+export const AdminResource = { Users: "users", Groups: "groups", Shifts: "shifts", Warehouses: "warehouses", Areas: "areas" } as const;
 export const AuthRoute = { Root: "auth", Status: "status", Setup: "setup", Login: "login", Logout: "logout" } as const;
 export const AdminRoute = { Root: "admin", Data: "data", Id: ":id" } as const;
 export const UserAction = { Active: "active" } as const;
 export const SecurityKey = { Permission: "permission", SessionCookie: "sasco_session" } as const;
-export const PostgresError = { Unique: "23505", ForeignKey: "23503", Restrict: "23001", InvalidValue: "22P02" } as const;
+export const PostgresError = { Unique: "23505", ForeignKey: "23503", Restrict: "23001", InvalidValue: "22P02", Check: "23514" } as const;

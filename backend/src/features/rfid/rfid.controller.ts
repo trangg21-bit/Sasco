@@ -17,6 +17,10 @@ export class RfidController {
   @Get("warehouses") @RequirePermission(Permission.RfidRead)
   warehouses(@Req() req: AuthRequest) { return this.service.myWarehouses(req.user); }
 
+  /** Khu vực thuộc kho mà người dùng được gán: dùng cho phân khu RFID. */
+  @Get("areas") @RequirePermission(Permission.RfidRead)
+  areas(@Req() req: AuthRequest) { return this.service.myAreas(req.user); }
+
   /** SKU đang hoạt động theo từ khóa (mã / tên), cho ô chọn SKU. */
   @Get("skus") @RequirePermission(Permission.RfidRead)
   skus(@Query() query: unknown) { return this.service.skuOptions(skuOptionsQuery.parse(query).q); }

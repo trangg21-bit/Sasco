@@ -2,6 +2,8 @@ import type { Tone } from "@/components/app/StatusBadge";
 import { RfidStatus } from "@/types/rfid.types";
 
 
+export const RFID_QUERY_KEY = "rfid";
+
 /** Khóa ô lọc danh sách RFID, trùng tên tham số của API `/rfid`. */
 export enum RfidFilterKey {
   Query = "q",
