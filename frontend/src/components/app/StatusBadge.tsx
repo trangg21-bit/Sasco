@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-type Tone = "success" | "warning" | "danger" | "info" | "neutral" | "brand";
+export type Tone ="success" | "warning" | "danger" | "info" | "neutral" | "brand";
 const toneClass: Record<Tone, string> = {
   success: "bg-success-soft text-success ring-success/20",
   warning: "bg-warning-soft text-warning ring-warning/25",
