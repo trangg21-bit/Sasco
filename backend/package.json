@@ -10,7 +10,8 @@
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/migrate.cjs",
-    "test:integration": "tsc -p tsconfig.build.json --outDir .test-build --tsBuildInfoFile .test-build/tsconfig.tsbuildinfo && node --test test/*.integration.cjs"
+    "test:integration": "tsc -p tsconfig.build.json --outDir .test-build --tsBuildInfoFile .test-build/tsconfig.tsbuildinfo && node --test test/*.integration.cjs",
+    "test:startup": "tsc -p tsconfig.build.json --outDir .test-build --tsBuildInfoFile .test-build/tsconfig.tsbuildinfo && node --test test/database-startup.test.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.10",

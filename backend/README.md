@@ -9,7 +9,9 @@ npm run start:dev
 ```
 
 Không cần khởi động thêm server nếu đang chạy F5 từ workspace gốc.
-NestJS tự kiểm tra và chạy migration còn thiếu trước khi mở HTTP server.
+NestJS tự migrate trước khi mở HTTP server. Có thể chạy riêng bằng `npm run db:migrate`.
+Migration đã có trong database nhưng không có file ở checkout hiện tại được bỏ qua,
+không làm BE dừng khởi động. Các file có ở local vẫn được kiểm tra checksum và chạy nếu chưa áp dụng.
 
 ## Phần dùng chung
 

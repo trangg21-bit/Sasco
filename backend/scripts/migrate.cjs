@@ -20,19 +20,19 @@ async function migrate(pool) {
         name text PRIMARY KEY, checksum varchar(64) NOT NULL, applied_at timestamptz NOT NULL DEFAULT now()
       )`);
     const { rows } = await client.query("SELECT name, checksum FROM sasco.schema_migrations ORDER BY name");
-    for (const row of rows) {
-      if (!files.includes(row.name)) throw new Error(`Applied migration missing: ${row.name}`);
-    }
+    // A shared database may include migrations from another member's checkout.
+    // Only validate migrations present locally; preserve all remote history.
+    const localHistory = rows.filter(row => files.includes(row.name));
     const scripts = files.map(name => {
       const sql = readFileSync(resolve(directory, name), "utf8");
       const checksum = createHash("sha256").update(sql.replace(/\r\n/g, "\n")).digest("hex");
-      const previous = rows.find(row => row.name === name);
+      const previous = localHistory.find(row => row.name === name);
       if (previous && previous.checksum !== checksum) throw new Error(`Applied migration modified: ${name}. Add a new file instead.`);
       return { name, sql, checksum, applied: !!previous };
     });
     for (const script of scripts) {
       if (script.applied) continue;
-      if (rows.length && script.name < rows[rows.length - 1].name) throw new Error(`Migration out of order: ${script.name}`);
+      if (localHistory.length && script.name < localHistory[localHistory.length - 1].name) throw new Error(`Migration out of order: ${script.name}`);
       await client.query("BEGIN");
       try {
         await client.query(script.sql);
