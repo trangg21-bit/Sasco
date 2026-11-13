@@ -10,6 +10,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/app/AppSidebar";
+import { NAV_SECTION_LABEL, NavSection } from "@/components/app/nav-groups";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   SessionManagementPage,
@@ -353,8 +354,8 @@ describe("Kiểm kê và giao ca", () => {
   });
   it("renders a static section heading with peer navigation links", async () => {
     await openSession();
-    expect(screen.getByText("Kiểm kê & Giao ca", { selector: "p" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Kiểm kê & Giao ca" })).not.toBeInTheDocument();
+    expect(screen.getByText(NAV_SECTION_LABEL[NavSection.Stocktake], { selector: "p" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: NAV_SECTION_LABEL[NavSection.Stocktake] })).not.toBeInTheDocument();
     const sessionLink = screen.getByRole("link", { name: "Quản lý phiên giao ca" });
     for (const item of AUDIT_SCREENS) {
       const link = screen.getByRole("link", { name: item.label });

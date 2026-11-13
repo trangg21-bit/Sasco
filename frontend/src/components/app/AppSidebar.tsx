@@ -48,10 +48,10 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
   const renderLink = (item: NavItem, nested: boolean) => {
     const active = path === item.to;
     const isAuditItem = inventoryAuditNav.some((screen) => screen.to === item.to);
-    const badge = item.to === AppRoute.Receipts ? pendingCount.nhap : 0;
     const link = (
       <Link
         to={item.to}
+        aria-label={item.label}
         search={
           isAuditItem && auditActive && typeof session === "string"
             ? { auditId: session }
