@@ -58,6 +58,10 @@ Nhấn **Shift+F5** để dừng cả hai phiên chạy.
 
 ## Build và kiểm tra
 
+Kiểm thử Playwright cho các màn quản trị của Huy nằm trong [e2e/README.md](e2e/README.md).
+Sau khi cài dependencies/browser theo tài liệu và chạy F5, dùng `npm run test:e2e`.
+Bộ test dùng BE/FE hiện có, tạo và tự dọn dữ liệu test riêng.
+
 ```sh
 npm run build           # Build frontend và backend
 npm run build:frontend
