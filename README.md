@@ -107,16 +107,6 @@ YÊU CẦU KỸ THUẬT
 KẾT QUẢ MONG MUỐN
 Một admin template quản lý kho SASCO có giao diện tự nhiên, có tính ứng dụng và gắn với nhận diện thương hiệu. Khi xem, người dùng nên cảm thấy đây là sản phẩm phần mềm nội bộ được thiết kế riêng cho SASCO, không phải dashboard AI dựng theo mẫu chung.
 
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/81d6ad51-d00e-4f18-a6ac-130eda097856).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
 ## Development
 
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
