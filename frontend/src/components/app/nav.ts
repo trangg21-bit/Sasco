@@ -53,11 +53,6 @@ export const inventoryAuditNav = [
 export const navItems = [
   { to: AppRoute.Overview, label: "Tổng quan", icon: LayoutDashboard },
 
-  { to: AppRoute.Users, label: "Người dùng", icon: UsersRound, section: NavSection.Admin, permissions: [Permission.UsersRead, Permission.UsersWrite] },
-  { to: AppRoute.Groups, label: "Nhóm người dùng", icon: ShieldCheck, section: NavSection.Admin, permissions: [Permission.GroupsRead, Permission.GroupsWrite] },
-  { to: AppRoute.Shifts, label: "Ca làm việc", icon: Clock3, section: NavSection.Admin, permissions: [Permission.ShiftsRead, Permission.ShiftsWrite] },
-  { to: AppRoute.Warehouses, label: "Kho/cửa hàng", icon: Building2, section: NavSection.Admin, permissions: [Permission.WarehousesRead, Permission.WarehousesWrite] },
-
   { to: AppRoute.ProductTypes, label: "Loại hàng hóa", icon: Shapes, section: NavSection.Catalog, parent: NavGroupKey.Categories, permissions: [Permission.CategoriesRead, Permission.CategoriesWrite] },
   { to: AppRoute.ProductGroups, label: "Nhóm hàng hóa", icon: FolderTree, section: NavSection.Catalog, parent: NavGroupKey.Categories, permissions: [Permission.CategoriesRead, Permission.CategoriesWrite] },
   { to: AppRoute.Units, label: "Đơn vị tính", icon: Ruler, section: NavSection.Catalog, parent: NavGroupKey.Categories, permissions: [Permission.CategoriesRead, Permission.CategoriesWrite] },
@@ -70,6 +65,11 @@ export const navItems = [
   { to: AppRoute.InventoryMovements, label: "Cập nhật tồn kho", icon: PackageCheck, section: NavSection.Receiving, permissions: [Permission.InventoryRead] },
 
   ...inventoryAuditNav,
+
+  { to: AppRoute.Users, label: "Người dùng", icon: UsersRound, section: NavSection.Admin, permissions: [Permission.UsersRead, Permission.UsersWrite] },
+  { to: AppRoute.Groups, label: "Nhóm người dùng", icon: ShieldCheck, section: NavSection.Admin, permissions: [Permission.GroupsRead, Permission.GroupsWrite] },
+  { to: AppRoute.Shifts, label: "Ca làm việc", icon: Clock3, section: NavSection.Admin, permissions: [Permission.ShiftsRead, Permission.ShiftsWrite] },
+  { to: AppRoute.Warehouses, label: "Kho/cửa hàng", icon: Building2, section: NavSection.Admin, permissions: [Permission.WarehousesRead, Permission.WarehousesWrite] },
 ] as const;
 
 /** Trang tạm ẩn khỏi menu (còn dùng dữ liệu mẫu) nhưng vẫn vào được bằng đường dẫn; giữ tiêu đề cho thanh trên. */
