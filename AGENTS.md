@@ -1,5 +1,6 @@
-## SASCO warehouse admin
-- All sample data lives in `src/data/mock.ts`; pages import from it only, so it can be swapped for API calls in one place.
-- App shell (sidebar, header, global warehouse selector via `WorkspaceProvider`) is in `src/routes/__root.tsx`; shared table/filter/status pieces live in `src/components/app/`.
-- Status label colors are mapped centrally in `StatusBadge.tsx`; add new statuses there rather than styling inline.
-- Shared UI pieces (KpiCard/KpiRow/Progress in `KpiCard.tsx`, NameCell/ProductCell in `Avatar.tsx`, DataTable `tr.total` row) live in `src/components/app/`; pages compose them instead of styling locally, so the look stays uniform.
+# SASCO
+
+- `frontend/` contains the existing React/TanStack Start application. Follow `frontend/AGENTS.md` for frontend conventions.
+- `backend/` contains the NestJS API. API routes use the `/api` prefix; the default port is 3001.
+- Each app owns its dependencies and configuration. Root npm scripts delegate to each app.
+- Frontend sample data stays in `frontend/src/data/mock.ts` until API integration is requested.
