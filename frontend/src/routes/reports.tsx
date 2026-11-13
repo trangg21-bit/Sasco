@@ -22,7 +22,7 @@ import {
 import { categories, issues, receipts, stock, warehouses } from "@/data/mock";
 import { fmtNum, fmtVnd, fmtVndShort } from "@/lib/format";
 
-export const Route = createFileRoute("/bao-cao")({
+export const Route = createFileRoute("/reports")({
   head: () => ({
     meta: [
       { title: "Báo cáo · SASCO Quản lý kho" },

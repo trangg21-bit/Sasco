@@ -45,7 +45,7 @@ import {
 import { fmtNum, fmtVnd, fmtVndShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/ton-kho")({
+export const Route = createFileRoute("/inventory")({
   validateSearch: (s: Record<string, unknown>): { q?: string } =>
     typeof s["q"] === "string" && s["q"] ? { q: s["q"] } : {},
   head: () => ({

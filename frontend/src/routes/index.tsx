@@ -180,14 +180,14 @@ function Dashboard() {
           label="Tổng mã hàng"
           value={fmtNum(kpis.skus)}
           hint={`trên ${fmtNum(products.length)} mã trong danh mục`}
-          to="/hang-hoa"
+          to="/products"
         />
         <KpiCard
           icon={Wallet}
           label="Tổng giá trị tồn"
           value={fmtVndShort(kpis.value)}
           hint="Theo giá vốn bình quân"
-          to="/bao-cao"
+          to="/reports"
           tone="success"
         />
         <KpiCard
@@ -195,7 +195,7 @@ function Dashboard() {
           label="Sắp hết / hết hàng"
           value={`${kpis.low} / ${kpis.out}`}
           hint="Dưới mức tồn tối thiểu"
-          to="/ton-kho"
+          to="/inventory"
           tone={kpis.low + kpis.out > 0 ? "warning" : "success"}
         />
         <KpiCard
@@ -203,7 +203,7 @@ function Dashboard() {
           label="Phiếu chờ xử lý"
           value={fmtNum(kpis.pending)}
           hint="Nhập, xuất, điều chuyển chờ duyệt"
-          to="/nhap-kho"
+          to="/receipts"
           tone={kpis.pending > 0 ? "warning" : "success"}
         />
       </KpiRow>
@@ -276,7 +276,7 @@ function Dashboard() {
             </>
           }
           action={
-            <Link to="/nhap-kho" className="text-xs font-medium text-primary hover:underline">
+            <Link to="/receipts" className="text-xs font-medium text-primary hover:underline">
               Xem tất cả
             </Link>
           }
@@ -296,7 +296,7 @@ function Dashboard() {
                 return (
                   <li key={a.code}>
                     <Link
-                      to={a.kind === "nhap" ? "/nhap-kho" : "/xuat-kho"}
+                      to={a.kind === "nhap" ? "/receipts" : "/issues"}
                       className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-muted"
                     >
                       <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-warning-soft text-warning">

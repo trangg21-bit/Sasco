@@ -10,193 +10,193 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as BaoCaoRouteImport } from './routes/bao-cao'
-import { Route as CaLamViecRouteImport } from './routes/ca-lam-viec'
-import { Route as DieuChuyenRouteImport } from './routes/dieu-chuyen'
-import { Route as HangHoaRouteImport } from './routes/hang-hoa'
-import { Route as KhoCuaHangRouteImport } from './routes/kho-cua-hang'
-import { Route as KiemKeRouteImport } from './routes/kiem-ke'
-import { Route as NguoiDungRouteImport } from './routes/nguoi-dung'
-import { Route as NhaCungCapRouteImport } from './routes/nha-cung-cap'
-import { Route as NhapKhoRouteImport } from './routes/nhap-kho'
-import { Route as NhomNguoiDungRouteImport } from './routes/nhom-nguoi-dung'
-import { Route as TonKhoRouteImport } from './routes/ton-kho'
-import { Route as XuatKhoRouteImport } from './routes/xuat-kho'
+import { Route as InventoryRouteImport } from './routes/inventory'
+import { Route as InventoryAuditRouteImport } from './routes/inventory-audit'
+import { Route as IssuesRouteImport } from './routes/issues'
+import { Route as ProductsRouteImport } from './routes/products'
+import { Route as ReceiptsRouteImport } from './routes/receipts'
+import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as ShiftsRouteImport } from './routes/shifts'
+import { Route as SuppliersRouteImport } from './routes/suppliers'
+import { Route as TransfersRouteImport } from './routes/transfers'
+import { Route as UserGroupsRouteImport } from './routes/user-groups'
+import { Route as UsersRouteImport } from './routes/users'
+import { Route as WarehousesRouteImport } from './routes/warehouses'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BaoCaoRoute = BaoCaoRouteImport.update({
-  id: '/bao-cao',
-  path: '/bao-cao',
+const InventoryRoute = InventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CaLamViecRoute = CaLamViecRouteImport.update({
-  id: '/ca-lam-viec',
-  path: '/ca-lam-viec',
+const InventoryAuditRoute = InventoryAuditRouteImport.update({
+  id: '/inventory-audit',
+  path: '/inventory-audit',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DieuChuyenRoute = DieuChuyenRouteImport.update({
-  id: '/dieu-chuyen',
-  path: '/dieu-chuyen',
+const IssuesRoute = IssuesRouteImport.update({
+  id: '/issues',
+  path: '/issues',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HangHoaRoute = HangHoaRouteImport.update({
-  id: '/hang-hoa',
-  path: '/hang-hoa',
+const ProductsRoute = ProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
   getParentRoute: () => rootRouteImport,
 } as any)
-const KhoCuaHangRoute = KhoCuaHangRouteImport.update({
-  id: '/kho-cua-hang',
-  path: '/kho-cua-hang',
+const ReceiptsRoute = ReceiptsRouteImport.update({
+  id: '/receipts',
+  path: '/receipts',
   getParentRoute: () => rootRouteImport,
 } as any)
-const KiemKeRoute = KiemKeRouteImport.update({
-  id: '/kiem-ke',
-  path: '/kiem-ke',
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
-const NguoiDungRoute = NguoiDungRouteImport.update({
-  id: '/nguoi-dung',
-  path: '/nguoi-dung',
+const ShiftsRoute = ShiftsRouteImport.update({
+  id: '/shifts',
+  path: '/shifts',
   getParentRoute: () => rootRouteImport,
 } as any)
-const NhaCungCapRoute = NhaCungCapRouteImport.update({
-  id: '/nha-cung-cap',
-  path: '/nha-cung-cap',
+const SuppliersRoute = SuppliersRouteImport.update({
+  id: '/suppliers',
+  path: '/suppliers',
   getParentRoute: () => rootRouteImport,
 } as any)
-const NhapKhoRoute = NhapKhoRouteImport.update({
-  id: '/nhap-kho',
-  path: '/nhap-kho',
+const TransfersRoute = TransfersRouteImport.update({
+  id: '/transfers',
+  path: '/transfers',
   getParentRoute: () => rootRouteImport,
 } as any)
-const NhomNguoiDungRoute = NhomNguoiDungRouteImport.update({
-  id: '/nhom-nguoi-dung',
-  path: '/nhom-nguoi-dung',
+const UserGroupsRoute = UserGroupsRouteImport.update({
+  id: '/user-groups',
+  path: '/user-groups',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TonKhoRoute = TonKhoRouteImport.update({
-  id: '/ton-kho',
-  path: '/ton-kho',
+const UsersRoute = UsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => rootRouteImport,
 } as any)
-const XuatKhoRoute = XuatKhoRouteImport.update({
-  id: '/xuat-kho',
-  path: '/xuat-kho',
+const WarehousesRoute = WarehousesRouteImport.update({
+  id: '/warehouses',
+  path: '/warehouses',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/bao-cao': typeof BaoCaoRoute
-  '/ca-lam-viec': typeof CaLamViecRoute
-  '/dieu-chuyen': typeof DieuChuyenRoute
-  '/hang-hoa': typeof HangHoaRoute
-  '/kho-cua-hang': typeof KhoCuaHangRoute
-  '/kiem-ke': typeof KiemKeRoute
-  '/nguoi-dung': typeof NguoiDungRoute
-  '/nha-cung-cap': typeof NhaCungCapRoute
-  '/nhap-kho': typeof NhapKhoRoute
-  '/nhom-nguoi-dung': typeof NhomNguoiDungRoute
-  '/ton-kho': typeof TonKhoRoute
-  '/xuat-kho': typeof XuatKhoRoute
+  '/inventory': typeof InventoryRoute
+  '/inventory-audit': typeof InventoryAuditRoute
+  '/issues': typeof IssuesRoute
+  '/products': typeof ProductsRoute
+  '/receipts': typeof ReceiptsRoute
+  '/reports': typeof ReportsRoute
+  '/shifts': typeof ShiftsRoute
+  '/suppliers': typeof SuppliersRoute
+  '/transfers': typeof TransfersRoute
+  '/user-groups': typeof UserGroupsRoute
+  '/users': typeof UsersRoute
+  '/warehouses': typeof WarehousesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/bao-cao': typeof BaoCaoRoute
-  '/ca-lam-viec': typeof CaLamViecRoute
-  '/dieu-chuyen': typeof DieuChuyenRoute
-  '/hang-hoa': typeof HangHoaRoute
-  '/kho-cua-hang': typeof KhoCuaHangRoute
-  '/kiem-ke': typeof KiemKeRoute
-  '/nguoi-dung': typeof NguoiDungRoute
-  '/nha-cung-cap': typeof NhaCungCapRoute
-  '/nhap-kho': typeof NhapKhoRoute
-  '/nhom-nguoi-dung': typeof NhomNguoiDungRoute
-  '/ton-kho': typeof TonKhoRoute
-  '/xuat-kho': typeof XuatKhoRoute
+  '/inventory': typeof InventoryRoute
+  '/inventory-audit': typeof InventoryAuditRoute
+  '/issues': typeof IssuesRoute
+  '/products': typeof ProductsRoute
+  '/receipts': typeof ReceiptsRoute
+  '/reports': typeof ReportsRoute
+  '/shifts': typeof ShiftsRoute
+  '/suppliers': typeof SuppliersRoute
+  '/transfers': typeof TransfersRoute
+  '/user-groups': typeof UserGroupsRoute
+  '/users': typeof UsersRoute
+  '/warehouses': typeof WarehousesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/bao-cao': typeof BaoCaoRoute
-  '/ca-lam-viec': typeof CaLamViecRoute
-  '/dieu-chuyen': typeof DieuChuyenRoute
-  '/hang-hoa': typeof HangHoaRoute
-  '/kho-cua-hang': typeof KhoCuaHangRoute
-  '/kiem-ke': typeof KiemKeRoute
-  '/nguoi-dung': typeof NguoiDungRoute
-  '/nha-cung-cap': typeof NhaCungCapRoute
-  '/nhap-kho': typeof NhapKhoRoute
-  '/nhom-nguoi-dung': typeof NhomNguoiDungRoute
-  '/ton-kho': typeof TonKhoRoute
-  '/xuat-kho': typeof XuatKhoRoute
+  '/inventory': typeof InventoryRoute
+  '/inventory-audit': typeof InventoryAuditRoute
+  '/issues': typeof IssuesRoute
+  '/products': typeof ProductsRoute
+  '/receipts': typeof ReceiptsRoute
+  '/reports': typeof ReportsRoute
+  '/shifts': typeof ShiftsRoute
+  '/suppliers': typeof SuppliersRoute
+  '/transfers': typeof TransfersRoute
+  '/user-groups': typeof UserGroupsRoute
+  '/users': typeof UsersRoute
+  '/warehouses': typeof WarehousesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/bao-cao'
-    | '/ca-lam-viec'
-    | '/dieu-chuyen'
-    | '/hang-hoa'
-    | '/kho-cua-hang'
-    | '/kiem-ke'
-    | '/nguoi-dung'
-    | '/nha-cung-cap'
-    | '/nhap-kho'
-    | '/nhom-nguoi-dung'
-    | '/ton-kho'
-    | '/xuat-kho'
+    | '/inventory'
+    | '/inventory-audit'
+    | '/issues'
+    | '/products'
+    | '/receipts'
+    | '/reports'
+    | '/shifts'
+    | '/suppliers'
+    | '/transfers'
+    | '/user-groups'
+    | '/users'
+    | '/warehouses'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/bao-cao'
-    | '/ca-lam-viec'
-    | '/dieu-chuyen'
-    | '/hang-hoa'
-    | '/kho-cua-hang'
-    | '/kiem-ke'
-    | '/nguoi-dung'
-    | '/nha-cung-cap'
-    | '/nhap-kho'
-    | '/nhom-nguoi-dung'
-    | '/ton-kho'
-    | '/xuat-kho'
+    | '/inventory'
+    | '/inventory-audit'
+    | '/issues'
+    | '/products'
+    | '/receipts'
+    | '/reports'
+    | '/shifts'
+    | '/suppliers'
+    | '/transfers'
+    | '/user-groups'
+    | '/users'
+    | '/warehouses'
   id:
     | '__root__'
     | '/'
-    | '/bao-cao'
-    | '/ca-lam-viec'
-    | '/dieu-chuyen'
-    | '/hang-hoa'
-    | '/kho-cua-hang'
-    | '/kiem-ke'
-    | '/nguoi-dung'
-    | '/nha-cung-cap'
-    | '/nhap-kho'
-    | '/nhom-nguoi-dung'
-    | '/ton-kho'
-    | '/xuat-kho'
+    | '/inventory'
+    | '/inventory-audit'
+    | '/issues'
+    | '/products'
+    | '/receipts'
+    | '/reports'
+    | '/shifts'
+    | '/suppliers'
+    | '/transfers'
+    | '/user-groups'
+    | '/users'
+    | '/warehouses'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  BaoCaoRoute: typeof BaoCaoRoute
-  CaLamViecRoute: typeof CaLamViecRoute
-  DieuChuyenRoute: typeof DieuChuyenRoute
-  HangHoaRoute: typeof HangHoaRoute
-  KhoCuaHangRoute: typeof KhoCuaHangRoute
-  KiemKeRoute: typeof KiemKeRoute
-  NguoiDungRoute: typeof NguoiDungRoute
-  NhaCungCapRoute: typeof NhaCungCapRoute
-  NhapKhoRoute: typeof NhapKhoRoute
-  NhomNguoiDungRoute: typeof NhomNguoiDungRoute
-  TonKhoRoute: typeof TonKhoRoute
-  XuatKhoRoute: typeof XuatKhoRoute
+  InventoryRoute: typeof InventoryRoute
+  InventoryAuditRoute: typeof InventoryAuditRoute
+  IssuesRoute: typeof IssuesRoute
+  ProductsRoute: typeof ProductsRoute
+  ReceiptsRoute: typeof ReceiptsRoute
+  ReportsRoute: typeof ReportsRoute
+  ShiftsRoute: typeof ShiftsRoute
+  SuppliersRoute: typeof SuppliersRoute
+  TransfersRoute: typeof TransfersRoute
+  UserGroupsRoute: typeof UserGroupsRoute
+  UsersRoute: typeof UsersRoute
+  WarehousesRoute: typeof WarehousesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -208,88 +208,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/bao-cao': {
-      id: '/bao-cao'
-      path: '/bao-cao'
-      fullPath: '/bao-cao'
-      preLoaderRoute: typeof BaoCaoRouteImport
+    '/inventory': {
+      id: '/inventory'
+      path: '/inventory'
+      fullPath: '/inventory'
+      preLoaderRoute: typeof InventoryRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ca-lam-viec': {
-      id: '/ca-lam-viec'
-      path: '/ca-lam-viec'
-      fullPath: '/ca-lam-viec'
-      preLoaderRoute: typeof CaLamViecRouteImport
+    '/inventory-audit': {
+      id: '/inventory-audit'
+      path: '/inventory-audit'
+      fullPath: '/inventory-audit'
+      preLoaderRoute: typeof InventoryAuditRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/dieu-chuyen': {
-      id: '/dieu-chuyen'
-      path: '/dieu-chuyen'
-      fullPath: '/dieu-chuyen'
-      preLoaderRoute: typeof DieuChuyenRouteImport
+    '/issues': {
+      id: '/issues'
+      path: '/issues'
+      fullPath: '/issues'
+      preLoaderRoute: typeof IssuesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/hang-hoa': {
-      id: '/hang-hoa'
-      path: '/hang-hoa'
-      fullPath: '/hang-hoa'
-      preLoaderRoute: typeof HangHoaRouteImport
+    '/products': {
+      id: '/products'
+      path: '/products'
+      fullPath: '/products'
+      preLoaderRoute: typeof ProductsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/kho-cua-hang': {
-      id: '/kho-cua-hang'
-      path: '/kho-cua-hang'
-      fullPath: '/kho-cua-hang'
-      preLoaderRoute: typeof KhoCuaHangRouteImport
+    '/receipts': {
+      id: '/receipts'
+      path: '/receipts'
+      fullPath: '/receipts'
+      preLoaderRoute: typeof ReceiptsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/kiem-ke': {
-      id: '/kiem-ke'
-      path: '/kiem-ke'
-      fullPath: '/kiem-ke'
-      preLoaderRoute: typeof KiemKeRouteImport
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/nguoi-dung': {
-      id: '/nguoi-dung'
-      path: '/nguoi-dung'
-      fullPath: '/nguoi-dung'
-      preLoaderRoute: typeof NguoiDungRouteImport
+    '/shifts': {
+      id: '/shifts'
+      path: '/shifts'
+      fullPath: '/shifts'
+      preLoaderRoute: typeof ShiftsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/nha-cung-cap': {
-      id: '/nha-cung-cap'
-      path: '/nha-cung-cap'
-      fullPath: '/nha-cung-cap'
-      preLoaderRoute: typeof NhaCungCapRouteImport
+    '/suppliers': {
+      id: '/suppliers'
+      path: '/suppliers'
+      fullPath: '/suppliers'
+      preLoaderRoute: typeof SuppliersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/nhap-kho': {
-      id: '/nhap-kho'
-      path: '/nhap-kho'
-      fullPath: '/nhap-kho'
-      preLoaderRoute: typeof NhapKhoRouteImport
+    '/transfers': {
+      id: '/transfers'
+      path: '/transfers'
+      fullPath: '/transfers'
+      preLoaderRoute: typeof TransfersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/nhom-nguoi-dung': {
-      id: '/nhom-nguoi-dung'
-      path: '/nhom-nguoi-dung'
-      fullPath: '/nhom-nguoi-dung'
-      preLoaderRoute: typeof NhomNguoiDungRouteImport
+    '/user-groups': {
+      id: '/user-groups'
+      path: '/user-groups'
+      fullPath: '/user-groups'
+      preLoaderRoute: typeof UserGroupsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ton-kho': {
-      id: '/ton-kho'
-      path: '/ton-kho'
-      fullPath: '/ton-kho'
-      preLoaderRoute: typeof TonKhoRouteImport
+    '/users': {
+      id: '/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof UsersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/xuat-kho': {
-      id: '/xuat-kho'
-      path: '/xuat-kho'
-      fullPath: '/xuat-kho'
-      preLoaderRoute: typeof XuatKhoRouteImport
+    '/warehouses': {
+      id: '/warehouses'
+      path: '/warehouses'
+      fullPath: '/warehouses'
+      preLoaderRoute: typeof WarehousesRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -297,18 +297,18 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  BaoCaoRoute: BaoCaoRoute,
-  CaLamViecRoute: CaLamViecRoute,
-  DieuChuyenRoute: DieuChuyenRoute,
-  HangHoaRoute: HangHoaRoute,
-  KhoCuaHangRoute: KhoCuaHangRoute,
-  KiemKeRoute: KiemKeRoute,
-  NguoiDungRoute: NguoiDungRoute,
-  NhaCungCapRoute: NhaCungCapRoute,
-  NhapKhoRoute: NhapKhoRoute,
-  NhomNguoiDungRoute: NhomNguoiDungRoute,
-  TonKhoRoute: TonKhoRoute,
-  XuatKhoRoute: XuatKhoRoute,
+  InventoryRoute: InventoryRoute,
+  InventoryAuditRoute: InventoryAuditRoute,
+  IssuesRoute: IssuesRoute,
+  ProductsRoute: ProductsRoute,
+  ReceiptsRoute: ReceiptsRoute,
+  ReportsRoute: ReportsRoute,
+  ShiftsRoute: ShiftsRoute,
+  SuppliersRoute: SuppliersRoute,
+  TransfersRoute: TransfersRoute,
+  UserGroupsRoute: UserGroupsRoute,
+  UsersRoute: UsersRoute,
+  WarehousesRoute: WarehousesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

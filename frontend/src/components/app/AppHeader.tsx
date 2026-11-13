@@ -34,7 +34,11 @@ import { alertStock } from "./counts";
 
 export function AppHeader() {
   const auth = useAuth();
-  const currentUser = { name: auth.user!.name, initials: userInitials(auth.user!.name), role: auth.user!.email };
+  const currentUser = {
+    name: auth.user!.name,
+    initials: userInitials(auth.user!.name),
+    role: auth.user!.email,
+  };
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { warehouse, setWarehouse } = useWorkspace();
   const navigate = useNavigate();
@@ -58,7 +62,7 @@ export function AppHeader() {
         icon: AlertTriangle,
         tone: "text-destructive",
         text: `${s.name} đã hết hàng tại ${whName(s.warehouse)}`,
-        to: "/ton-kho" as const,
+        to: "/inventory" as const,
       })),
     ...receipts
       .filter((r) => r.status === "Chờ duyệt")
@@ -68,7 +72,7 @@ export function AppHeader() {
         icon: Clock,
         tone: "text-warning",
         text: `Phiếu nhập ${r.code} chờ bạn duyệt`,
-        to: "/nhap-kho" as const,
+        to: "/receipts" as const,
       })),
     ...issues
       .filter((r) => r.status === "Chờ duyệt")
@@ -78,7 +82,7 @@ export function AppHeader() {
         icon: Clock,
         tone: "text-warning",
         text: `Phiếu xuất ${r.code} chờ bạn duyệt`,
-        to: "/xuat-kho" as const,
+        to: "/issues" as const,
       })),
   ];
   const unread = notifications.filter((n) => !readIds.includes(n.id)).length;
@@ -86,7 +90,7 @@ export function AppHeader() {
   const goTo = (sku: string) => {
     setOpen(false);
     setQ("");
-    navigate({ to: "/ton-kho", search: { q: sku } });
+    navigate({ to: "/inventory", search: { q: sku } });
   };
 
   return (
@@ -171,7 +175,11 @@ export function AppHeader() {
               Đổi mật khẩu
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => { void auth.logout().catch(error => toast.error(getErrorMessage(error))); }}>
+            <DropdownMenuItem
+              onClick={() => {
+                void auth.logout().catch((error) => toast.error(getErrorMessage(error)));
+              }}
+            >
               Đăng xuất
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -25,7 +25,7 @@ import { useWorkspace } from "@/components/app/workspace";
 import { transfers as seed, warehouses, whName, type Transfer } from "@/data/mock";
 import { fmtNum } from "@/lib/format";
 
-export const Route = createFileRoute("/dieu-chuyen")({
+export const Route = createFileRoute("/transfers")({
   head: () => ({
     meta: [
       { title: "Điều chuyển kho · SASCO Quản lý kho" },

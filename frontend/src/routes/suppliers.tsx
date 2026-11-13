@@ -24,7 +24,7 @@ import { DetailSheet } from "@/components/app/DetailSheet";
 import { categories, receipts, suppliers, whName, type Supplier } from "@/data/mock";
 import { fmtVnd } from "@/lib/format";
 
-export const Route = createFileRoute("/nha-cung-cap")({
+export const Route = createFileRoute("/suppliers")({
   head: () => ({
     meta: [
       { title: "Nhà cung cấp · SASCO Quản lý kho" },

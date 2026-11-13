@@ -34,8 +34,19 @@ export const FilterValue = {
   Locked: "locked",
   None: "none",
 } as const;
-export const AdminStatus = { Active: "Hoạt động", Locked: "Đã khóa", Suspended: "Tạm ngưng", SystemGroup: "Nhóm hệ thống", CustomGroup: "Nhóm tùy chỉnh" } as const;
-export const AppRoute = { Users: "/nguoi-dung", Groups: "/nhom-nguoi-dung", Shifts: "/ca-lam-viec", Warehouses: "/kho-cua-hang" } as const;
+export const AdminStatus = {
+  Active: "Hoạt động",
+  Locked: "Đã khóa",
+  Suspended: "Tạm ngưng",
+  SystemGroup: "Nhóm hệ thống",
+  CustomGroup: "Nhóm tùy chỉnh",
+} as const;
+export const AppRoute = {
+  Users: "/users",
+  Groups: "/user-groups",
+  Shifts: "/shifts",
+  Warehouses: "/warehouses",
+} as const;
 export interface AdminUser {
   id: string;
   name: string;
