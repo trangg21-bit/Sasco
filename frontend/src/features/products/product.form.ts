@@ -1,0 +1,80 @@
+import type { FormConfig, FormValues, Option } from "@/components/common";
+import { PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH, ProductField } from "@/constants/product.constants";
+import { PRODUCT_CODE_PATTERN } from "@/constants/sku.constants";
+import { attributeRows, attributesFormField, attributesOf } from "@/lib/attribute-form";
+import type { CategoryOption } from "@/types/category.types";
+import type { Product, ProductInput, UpdateProductInput } from "@/types/product.types";
+
+/** Nhóm hàng hóa hiện loại đi kèm để chọn: loại được suy ra từ nhóm nên không có ô chọn loại riêng. */
+const groupOptions = (groups: CategoryOption[]): Option[] => groups.map((g) => ({ value: g.id, label: `${g.productTypeName} › ${g.name}` }));
+const unitOptions = (units: CategoryOption[]): Option[] => units.map((u) => ({ value: u.id, label: u.name }));
+
+/** Giữ nhóm / đơn vị hiện tại của sản phẩm trong danh sách chọn dù danh mục đó đã ngưng dùng, để form sửa không bị trống. */
+function withCurrent(options: Option[], current: { id: string | null; label: string | null }): Option[] {
+  if (!current.id || !current.label || options.some((o) => o.value === current.id)) return options;
+  return [{ value: current.id, label: current.label }, ...options];
+}
+
+interface Categories { groups: CategoryOption[]; units: CategoryOption[] }
+
+const commonFields = (o: { groups: Option[]; units: Option[] }): FormConfig["fields"] => [
+  { key: ProductField.Name, type: "text", label: "Tên sản phẩm", required: true, placeholder: "VD: Áo thun SASCO", layout: { columns: 12 }, validation: { maxLength: PRODUCT_NAME_MAX_LENGTH } },
+  { key: ProductField.ProductGroup, type: "select", label: "Nhóm hàng hóa", required: true, placeholder: "Chọn nhóm hàng hóa", searchable: true,
+    description: "Loại hàng hóa được suy ra từ nhóm.", options: o.groups, validation: { errorMessage: "Chọn nhóm hàng hóa" } },
+  { key: ProductField.UnitId, type: "select", label: "Đơn vị tính", required: true, placeholder: "Chọn đơn vị tính", options: o.units, validation: { errorMessage: "Chọn đơn vị tính" } },
+  { key: ProductField.Description, type: "text", label: "Mô tả", layout: { columns: 12 }, validation: { maxLength: PRODUCT_DESCRIPTION_MAX_LENGTH } },
+  attributesFormField(ProductField.Attributes),
+];
+
+/** Cấu hình form thêm sản phẩm (dùng với FormDialog). */
+export function createProductFormConfig(c: Categories): FormConfig {
+  return {
+    title: "Thêm sản phẩm",
+    description: "Mã sản phẩm không đổi được sau khi tạo vì mã SKU được sinh từ mã sản phẩm.",
+    submitLabel: "Thêm sản phẩm",
+    fields: [
+      { key: ProductField.Code, type: "text", label: "Mã sản phẩm", required: true, placeholder: "VD: AO-THUN",
+        validation: { pattern: PRODUCT_CODE_PATTERN, errorMessage: "Mã chỉ gồm chữ, số, gạch ngang hoặc gạch dưới (tối đa 30 ký tự)" } },
+      ...commonFields({ groups: groupOptions(c.groups), units: unitOptions(c.units) }),
+      { key: ProductField.GenerateSkus, type: "checkbox", label: "Tạo SKU", checkboxText: "Tạo luôn các SKU từ đặc tính (mỗi tổ hợp giá trị một SKU)", layout: { columns: 12 } },
+    ],
+  };
+}
+
+/** Cấu hình form sửa sản phẩm. Đặc tính đổi không làm thay đổi các SKU đã có. */
+export function editProductFormConfig(product: Product, c: Categories): FormConfig {
+  const groups = withCurrent(groupOptions(c.groups), { id: product.productGroupId, label: product.productGroupName });
+  const units = withCurrent(unitOptions(c.units), { id: product.unitId, label: product.unitName });
+  return {
+    title: "Chỉnh sửa sản phẩm",
+    description: `${product.code} · Đổi đặc tính không làm thay đổi các SKU đã có; dùng "Tạo SKU tự động" ở Quản lý SKU để bổ sung SKU mới.`,
+    isEdit: true,
+    submitLabel: "Lưu thay đổi",
+    data: {
+      [ProductField.Name]: product.name,
+      [ProductField.ProductGroup]: product.productGroupId ?? "",
+      [ProductField.UnitId]: product.unitId ?? "",
+      [ProductField.Description]: product.description,
+      [ProductField.Attributes]: attributeRows(product.attributes),
+    },
+    fields: commonFields({ groups, units }),
+  };
+}
+
+const text = (v: FormValues, key: ProductField) => String(v[key]);
+
+/** Giá trị form sửa → thân yêu cầu API sửa sản phẩm. */
+export function toUpdateProductInput(v: FormValues): UpdateProductInput {
+  return {
+    name: text(v, ProductField.Name),
+    productGroupId: text(v, ProductField.ProductGroup),
+    unitId: text(v, ProductField.UnitId),
+    description: text(v, ProductField.Description),
+    attributes: attributesOf(v[ProductField.Attributes] as FormValues[]),
+  };
+}
+
+/** Giá trị form thêm → thân yêu cầu API tạo sản phẩm. */
+export function toProductInput(v: FormValues): ProductInput {
+  return { ...toUpdateProductInput(v), code: text(v, ProductField.Code), generateSkus: v[ProductField.GenerateSkus] === true };
+}

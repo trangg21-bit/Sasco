@@ -1,12 +1,21 @@
-export const RfidStatus = { Created: "created", InStock: "in_stock", Sold: "sold", Lost: "lost", Void: "void" } as const;
-export type RfidStatusValue = (typeof RfidStatus)[keyof typeof RfidStatus];
+export enum RfidStatus {
+  Created = "created",
+  InStock = "in_stock",
+  Sold = "sold",
+  Lost = "lost",
+  Void = "void",
+}
 
 /** Khớp `RfidTagView` của backend (`GET /api/rfid`). */
 export interface RfidTag {
   id: string;
   epc: string;
   skuId: string;
-  status: RfidStatusValue;
+  skuCode: string;
+  skuName: string;
+  productName: string;
+  unit: string;
+  status: RfidStatus;
   warehouseId: string | null;
   warehouseName: string | null;
   receiptLineId: string | null;
@@ -16,12 +25,6 @@ export interface RfidTag {
   voidReason: string | null;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface MyWarehouse {
-  id: string;
-  code: string;
-  name: string;
 }
 
 export interface GenerateRfidInput {
@@ -37,7 +40,7 @@ export interface GenerateRfidResult {
 }
 
 export interface ChangeStatusInput {
-  status: RfidStatusValue;
+  status: RfidStatus;
   warehouseId?: string;
   reason?: string;
 }

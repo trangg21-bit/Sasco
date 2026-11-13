@@ -1,8 +1,14 @@
-export const LabelElementType = { Name: "name", Sku: "sku", Price: "price", Barcode: "barcode", Epc: "epc", Logo: "logo" } as const;
-export type LabelElementTypeValue = (typeof LabelElementType)[keyof typeof LabelElementType];
+export enum LabelElementType {
+  Name = "name",
+  Sku = "sku",
+  Price = "price",
+  Barcode = "barcode",
+  Epc = "epc",
+  Logo = "logo",
+}
 
 export interface LabelElement {
-  type: LabelElementTypeValue;
+  type: LabelElementType;
   /** mm từ mép trái */
   x: number;
   /** mm từ mép trên */

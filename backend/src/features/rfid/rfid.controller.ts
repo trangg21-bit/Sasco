@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Put, Query, Req, UseGuards }
 import { Permission } from "../../admin/keys";
 import { AuthRequest, OriginGuard, RequirePermission, SessionGuard } from "../../admin/security";
 import { assignLabelSchema, changeStatusSchema, generateRfidSchema, lookupQuery, rfidIdSchema, rfidListQuery } from "./dto/rfid.dto";
+import { skuOptionsQuery } from "../skus/dto/sku.dto";
 import { RfidService } from "./rfid.service";
 
 @Controller("rfid")
@@ -15,6 +16,10 @@ export class RfidController {
   /** Kho đang hoạt động mà người dùng được gán: dùng cho ô chọn kho khi lọc / đổi trạng thái. */
   @Get("warehouses") @RequirePermission(Permission.RfidRead)
   warehouses(@Req() req: AuthRequest) { return this.service.myWarehouses(req.user); }
+
+  /** SKU đang hoạt động theo từ khóa (mã / tên), cho ô chọn SKU. */
+  @Get("skus") @RequirePermission(Permission.RfidRead)
+  skus(@Query() query: unknown) { return this.service.skuOptions(skuOptionsQuery.parse(query).q); }
 
   /** Phải khai báo trước `:id` để "lookup" không bị hiểu là id. */
   @Get("lookup") @RequirePermission(Permission.RfidRead)

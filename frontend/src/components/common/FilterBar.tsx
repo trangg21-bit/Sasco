@@ -1,4 +1,4 @@
-import { useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { RotateCcw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -73,7 +73,7 @@ export type FilterBarProps = {
   /** Gọi khi bấm Tìm kiếm / Enter / (nếu autoSearch) đổi giá trị. Giá trị chuỗi đã được cắt khoảng trắng */
   onSearch: (values: FilterValues) => void;
   onValuesChange?: (values: FilterValues) => void;
-  /** Tự tìm kiếm khi đổi select / multiSelect / checkbox / date. Mặc định: false với "toolbar" (bấm Tìm kiếm mới lọc), true với các kiểu còn lại */
+  /** Tự tìm kiếm khi đổi bộ lọc: select / checkbox / date lọc ngay, ô chữ lọc sau khi ngừng gõ một lúc. Mặc định: true; đặt false để chỉ lọc khi bấm Tìm kiếm / Enter */
   autoSearch?: boolean;
   /**
    * "toolbar" (mặc định): một hàng gọn đặt trong Panel ngay trên bảng, không nhãn, ô tìm kiếm bo tròn, nút Tìm kiếm + Xóa lọc
@@ -116,6 +116,9 @@ function validate(f: FilterField, values: FilterValues): string | null {
   return null;
 }
 
+/** Thời gian chờ sau lần gõ cuối trước khi tự lọc theo ô chữ. */
+const TYPING_DEBOUNCE_MS = 400;
+
 const numOrUndef = (s: string) => (s === "" ? undefined : Number(s));
 
 /* ───────────── Component ───────────── */
@@ -129,7 +132,9 @@ export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSea
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [applied, setApplied] = useState<FilterValues>(() => initialValues(filters));
-  const auto = autoSearch ?? variant !== "toolbar";
+  const auto = autoSearch ?? true;
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(typingTimer.current), []);
 
   const visible = useMemo(() => filters.filter((f) => !f.hidden && (!f.isAdvanced || showAdvanced)), [filters, showAdvanced]);
   const hasAdvanced = filters.some((f) => f.isAdvanced && !f.hidden);
@@ -140,6 +145,7 @@ export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSea
   const commit = (next: FilterValues) => { setValues(next); onValuesChange?.(next); };
 
   const runSearch = (v: FilterValues) => {
+    clearTimeout(typingTimer.current);
     const errs: Record<string, string> = {};
     filters.filter((f) => !f.hidden && (!f.isAdvanced || showAdvanced)).forEach((f) => { const e = validate(f, v); if (e) errs[f.key] = e; });
     setErrors(errs);
@@ -165,7 +171,12 @@ export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSea
     commit(next);
     if (errors[f.key]) setErrors(({ [f.key]: _drop, ...rest }) => rest);
     f.onValueChange?.(f.type === "dateRange" || f.type === "numberRange" ? patch : Object.values(patch)[0]);
-    if (live && auto && !f.preventSearchOnChange) runSearch(next);
+    if (!auto || f.preventSearchOnChange) return;
+    if (live) runSearch(next);
+    else {
+      clearTimeout(typingTimer.current);
+      typingTimer.current = setTimeout(() => runSearch(next), TYPING_DEBOUNCE_MS);
+    }
   };
 
   const cell = (f: FilterField): ReactNode => {
@@ -302,7 +313,7 @@ export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSea
             </label>
           )}
           {list.map((c, i) => {
-            if (c.type === "search") return <SearchButton key={i} onClick={() => runSearch(values)} dirty={dirty} />;
+            if (c.type === "search") return <SearchButton key={i} onClick={() => runSearch(values)} />;
             if (c.type === "reset") return <ResetFilters key={i} onClick={() => { reset(); c.onClick?.(); }} disabled={!hasApplied && !dirty} />;
             if (c.hide?.()) return null;
             if (c.type === "export") return <Button key={i} type="button" variant="outline" className="ml-auto" disabled={c.disabled?.() ?? false} onClick={() => c.onClick(trimAll(values))}>{c.icon}{c.label ?? "Xuất Excel"}</Button>;

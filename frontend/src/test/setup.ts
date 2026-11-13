@@ -28,3 +28,6 @@ class ResizeObserverStub {
 if (!("ResizeObserver" in globalThis)) {
   Object.defineProperty(globalThis, "ResizeObserver", { writable: true, value: ResizeObserverStub });
 }
+
+// jsdom không có scrollIntoView (cmdk dùng khi chọn mục).
+if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};

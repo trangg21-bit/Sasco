@@ -59,6 +59,8 @@ export type FormField = {
     /** variant "table": hàng tổng cộng — hàm tính giá trị hiển thị theo key cột */
     totals?: Record<string, (rows: FormValues[]) => ReactNode>;
     totalLabel?: string;
+    /** variant "table": nút bổ sung cạnh "Thêm dòng" (vd. Import Excel); nhận danh sách dòng hiện tại và hàm thay toàn bộ danh sách */
+    toolbar?: (ctx: { rows: FormValues[]; setRows: (rows: FormValues[]) => void }) => ReactNode;
   };
   /** Trong bảng (array variant "table"): độ rộng và căn lề cột */
   width?: string;
@@ -359,7 +361,10 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
       <div>
         <div className="mb-2 flex items-center justify-between">
           <p className="text-sm font-semibold">{field.label}{field.required && <span className="ml-0.5 text-destructive">*</span>}</p>
-          {canAdd && <Button type="button" variant="outline" size="sm" onClick={() => setValue([...value, { ...(a.defaultItem ?? {}) }])}><Plus className="size-4" />{a.addLabel ?? "Thêm dòng"}</Button>}
+          <div className="flex items-center gap-2">
+            {a.toolbar?.({ rows: value, setRows: setValue })}
+            {canAdd && <Button type="button" variant="outline" size="sm" onClick={() => setValue([...value, { ...(a.defaultItem ?? {}) }])}><Plus className="size-4" />{a.addLabel ?? "Thêm dòng"}</Button>}
+          </div>
         </div>
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-sm">
@@ -477,10 +482,12 @@ export function useFormEngine(config: FormConfig, open: boolean) {
   const formRef = useRef<HTMLFormElement>(null);
   const idPrefix = useMemo(() => `fs-${Math.random().toString(36).slice(2, 7)}`, []);
 
+  // So sánh theo nội dung: cha tạo `config.data` mới mỗi lần render nhưng giá trị người dùng đang nhập không được bị nạp lại.
+  const dataKey = JSON.stringify(config.data ?? null);
   useEffect(() => {
     if (open) { setValues(initialFormValues(config)); setErrors({}); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, config.data, config.isEdit]);
+  }, [open, dataKey, config.isEdit]);
 
   const setValue = (key: string, v: unknown) => {
     setValues((cur) => ({ ...cur, [key]: v }));

@@ -1,6 +1,6 @@
 import type { FormConfig, FormValues } from "@/components/common";
 import { DEFAULT_LABEL_ELEMENTS, LABEL_ELEMENT_OPTIONS } from "@/constants/label-template.constants";
-import { LabelElementType, type LabelElement, type LabelElementTypeValue, type LabelTemplate, type LabelTemplateInput } from "@/types/label-template.types";
+import { LabelElementType, type LabelElement, type LabelTemplate, type LabelTemplateInput } from "@/types/label-template.types";
 
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
 
@@ -53,7 +53,7 @@ export function labelTemplateFormConfig(template?: LabelTemplate | null): FormCo
 /** Giá trị form → thân yêu cầu API. */
 export function toLabelTemplateInput(v: FormValues): LabelTemplateInput {
   const elements = ((v["elements"] as FormValues[] | undefined) ?? []).map((e): LabelElement => ({
-    type: e["type"] as LabelElementTypeValue,
+    type: e["type"] as LabelElementType,
     x: num(e["x"]),
     y: num(e["y"]),
     ...(e["fontSize"] == null || e["fontSize"] === "" ? {} : { fontSize: num(e["fontSize"]) }),

@@ -26,6 +26,7 @@ function mockApi() {
     const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data });
     if (path === "/rfid" && method === "GET") return json({ items: [tag(), tag({ id: "t2", epc: "DDDD", status: "in_stock", warehouseName: "Kho A" })], total: 2, page: 1, pageSize: 10 });
     if (path === "/rfid/warehouses") return json([{ id: "w1", code: "KA", name: "Kho A" }]);
+    if (path === "/rfid/skus") return json([{ id: "11111111-1111-4111-8111-111111111111", code: "AO-S-DO", name: "Áo thun - S, Đỏ" }]);
     if (path === "/rfid/generate") return json({ skuId: "x", quantity: 25, labelTemplateId: null, items: [{ id: "n1", epc: "NEWEPC" }] });
     if (path === "/label-templates") return json({ items: [template], total: 1, page: 1, pageSize: 20 });
     return json({ message: `unmocked ${method} ${path}` }, 404);
@@ -70,7 +71,8 @@ describe("Quản lý RFID", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     expect(within(dialog).getAllByRole("alert").length).toBeGreaterThan(0);
 
-    fireEvent.change(within(dialog).getByLabelText(/SKU/), { target: { value: "11111111-1111-4111-8111-111111111111" } });
+    fireEvent.click(within(dialog).getAllByRole("combobox")[0]!);
+    fireEvent.click(await screen.findByText("AO-S-DO · Áo thun - S, Đỏ"));
     fireEvent.change(within(dialog).getByLabelText(/Số lượng RFID/), { target: { value: "25" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Tạo RFID" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ skuId: "11111111-1111-4111-8111-111111111111", quantity: 25 }));

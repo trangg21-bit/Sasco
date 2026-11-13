@@ -1,0 +1,26 @@
+import { ExcelImportDialog } from "@/components/app/ExcelImportDialog";
+import { IMPORT_DUPLICATE_LABEL, MAX_PRODUCT_IMPORT_ROWS } from "@/constants/product.constants";
+import { useDownloadProductImportTemplate, useImportProductsCheck, useImportProductsCommit } from "@/hooks/product.hooks";
+import { ImportDuplicate, type ImportedProduct, type ProductInput } from "@/types/product.types";
+
+/** Dòng import → thân yêu cầu ghi (bỏ số dòng và tên danh mục chỉ để hiển thị). */
+const toInput = (row: ImportedProduct): ProductInput => ({
+  code: row.code, name: row.name, productGroupId: row.productGroupId, unitId: row.unitId,
+  description: row.description, attributes: row.attributes, generateSkus: row.generateSkus,
+});
+
+/** Import sản phẩm từ file Excel: kiểm tra, xem lỗi theo dòng, rồi xác nhận mới ghi các dòng hợp lệ. */
+export function ProductImportDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange: (open: boolean) => void; onDone: () => void }) {
+  const check = useImportProductsCheck();
+  const template = useDownloadProductImportTemplate();
+  const commit = useImportProductsCommit(onDone);
+  return (
+    <ExcelImportDialog open={open} onOpenChange={onOpenChange} title="Import sản phẩm"
+      description={`Tải file Excel theo mẫu (tối đa ${MAX_PRODUCT_IMPORT_ROWS.toLocaleString("vi-VN")} dòng). Cột Loại, Nhóm, Đơn vị tính điền bằng mã trong danh mục; chỉ ghi khi bạn xác nhận.`}
+      duplicateLabels={IMPORT_DUPLICATE_LABEL} defaultDuplicate={ImportDuplicate.Error} check={check} template={template}
+      validCount={(r) => r.rows.length}
+      applyLabel={(r) => `Thêm ${r.rows.length.toLocaleString("vi-VN")} sản phẩm`}
+      applying={commit.isPending}
+      onApply={(r, close) => commit.mutate(r.rows.map(toInput), { onSuccess: close })} />
+  );
+}

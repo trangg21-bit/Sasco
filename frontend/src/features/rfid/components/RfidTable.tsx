@@ -1,18 +1,23 @@
 import type { Ref } from "react";
 import { CommonTable, type CommonTableHandle, type FilterValues, type RowAction, type TableColumn } from "@/components/common";
 import { pageOf } from "@/lib/paged";
+import { keyOf } from "@/lib/typed-key";
 import { RFID_STATUS_MAP } from "@/constants/rfid.constants";
 import { rfidService } from "@/services/rfid.service";
 import type { RfidTag } from "@/types/rfid.types";
 
+/** Khóa cột cũng là tên cột gửi lên API khi sắp xếp: kiểm tra chính tả theo kiểu `RfidTag`. */
+const key = keyOf<RfidTag>();
+
 const columns: TableColumn<RfidTag>[] = [
-  { key: "epc", title: "Mã RFID", allowCopy: true, primary: true },
-  { key: "skuId", title: "SKU", maxLength: 12 },
-  { key: "status", title: "Trạng thái", type: "status", statusMap: RFID_STATUS_MAP },
-  { key: "warehouseName", title: "Kho hiện tại", render: (t) => t.warehouseName ?? "—" },
-  { key: "labelTemplateName", title: "Mẫu tem", render: (t) => t.labelTemplateName ?? <span className="text-muted-foreground">—</span> },
-  { key: "stockedAt", title: "Vào kho", type: "datetime" },
-  { key: "createdAt", title: "Ngày tạo", type: "datetime" },
+  { key: key("epc"), title: "Mã RFID", allowCopy: true, primary: true },
+  { key: key("skuCode"), title: "SKU" },
+  { key: key("skuName"), title: "Tên hàng", maxLength: 30 },
+  { key: key("status"), title: "Trạng thái", type: "status", statusMap: RFID_STATUS_MAP },
+  { key: key("warehouseName"), title: "Kho hiện tại", render: (t) => t.warehouseName ?? "—" },
+  { key: key("labelTemplateName"), title: "Mẫu tem", render: (t) => t.labelTemplateName ?? <span className="text-muted-foreground">—</span> },
+  { key: key("stockedAt"), title: "Vào kho", type: "datetime" },
+  { key: key("createdAt"), title: "Ngày tạo", type: "datetime" },
 ];
 
 /** Bảng RFID phân trang phía server; có thể chọn nhiều dòng. Thao tác cuối dòng do nơi dùng truyền vào. */

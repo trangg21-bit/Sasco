@@ -20,7 +20,7 @@ export type FormDialogProps = {
   /** Cùng cấu hình với FormSidebar. `defaultColumns` mặc định 4 (lưới 3 cột) */
   config: FormConfig;
   saving?: boolean;
-  width?: "md" | "lg" | "xl" | "2xl";
+  width?: "md" | "lg" | "xl" | "2xl" | "3xl";
   /** Các nút ở chân hộp thoại, đứng sau nút "Hủy". Mặc định: một nút "Lưu" / "Cập nhật" */
   actions?: FormDialogAction[];
   /** Nhận giá trị đã kiểm tra hợp lệ + khóa nút được bấm */
@@ -31,7 +31,7 @@ export type FormDialogProps = {
   className?: string;
 };
 
-const WIDTH = { md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-3xl", "2xl": "max-w-4xl" } as const;
+const WIDTH = { md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-3xl", "2xl": "max-w-4xl", "3xl": "max-w-6xl" } as const;
 
 /**
  * Hộp thoại thêm mới / chỉnh sửa dùng chung. Chỉ cần truyền `config` (field, bố cục, kiểm tra) và `onSubmit`:

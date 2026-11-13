@@ -10,29 +10,29 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CauHinhTemRouteImport } from './routes/cau-hinh-tem'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as InventoryAuditRouteImport } from './routes/inventory-audit'
+import { Route as InventoryMovementsRouteImport } from './routes/inventory-movements'
 import { Route as IssuesRouteImport } from './routes/issues'
+import { Route as LabelTemplatesRouteImport } from './routes/label-templates'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ReceiptsRouteImport } from './routes/receipts'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as RfidRouteImport } from './routes/rfid'
 import { Route as ShiftsRouteImport } from './routes/shifts'
+import { Route as SkusRouteImport } from './routes/skus'
 import { Route as SuppliersRouteImport } from './routes/suppliers'
 import { Route as TransfersRouteImport } from './routes/transfers'
 import { Route as UserGroupsRouteImport } from './routes/user-groups'
 import { Route as UsersRouteImport } from './routes/users'
 import { Route as WarehousesRouteImport } from './routes/warehouses'
+import { Route as CategoriesProductGroupsRouteImport } from './routes/categories.product-groups'
+import { Route as CategoriesProductTypesRouteImport } from './routes/categories.product-types'
+import { Route as CategoriesUnitsRouteImport } from './routes/categories.units'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CauHinhTemRoute = CauHinhTemRouteImport.update({
-  id: '/cau-hinh-tem',
-  path: '/cau-hinh-tem',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InventoryRoute = InventoryRouteImport.update({
@@ -45,9 +45,19 @@ const InventoryAuditRoute = InventoryAuditRouteImport.update({
   path: '/inventory-audit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InventoryMovementsRoute = InventoryMovementsRouteImport.update({
+  id: '/inventory-movements',
+  path: '/inventory-movements',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IssuesRoute = IssuesRouteImport.update({
   id: '/issues',
   path: '/issues',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LabelTemplatesRoute = LabelTemplatesRouteImport.update({
+  id: '/label-templates',
+  path: '/label-templates',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProductsRoute = ProductsRouteImport.update({
@@ -75,6 +85,11 @@ const ShiftsRoute = ShiftsRouteImport.update({
   path: '/shifts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SkusRoute = SkusRouteImport.update({
+  id: '/skus',
+  path: '/skus',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SuppliersRoute = SuppliersRouteImport.update({
   id: '/suppliers',
   path: '/suppliers',
@@ -100,129 +115,179 @@ const WarehousesRoute = WarehousesRouteImport.update({
   path: '/warehouses',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CategoriesProductGroupsRoute = CategoriesProductGroupsRouteImport.update({
+  id: '/categories/product-groups',
+  path: '/categories/product-groups',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CategoriesProductTypesRoute = CategoriesProductTypesRouteImport.update({
+  id: '/categories/product-types',
+  path: '/categories/product-types',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CategoriesUnitsRoute = CategoriesUnitsRouteImport.update({
+  id: '/categories/units',
+  path: '/categories/units',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/cau-hinh-tem': typeof CauHinhTemRoute
   '/inventory': typeof InventoryRoute
   '/inventory-audit': typeof InventoryAuditRoute
+  '/inventory-movements': typeof InventoryMovementsRoute
   '/issues': typeof IssuesRoute
+  '/label-templates': typeof LabelTemplatesRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
   '/rfid': typeof RfidRoute
   '/shifts': typeof ShiftsRoute
+  '/skus': typeof SkusRoute
   '/suppliers': typeof SuppliersRoute
   '/transfers': typeof TransfersRoute
   '/user-groups': typeof UserGroupsRoute
   '/users': typeof UsersRoute
   '/warehouses': typeof WarehousesRoute
+  '/categories/product-groups': typeof CategoriesProductGroupsRoute
+  '/categories/product-types': typeof CategoriesProductTypesRoute
+  '/categories/units': typeof CategoriesUnitsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/cau-hinh-tem': typeof CauHinhTemRoute
   '/inventory': typeof InventoryRoute
   '/inventory-audit': typeof InventoryAuditRoute
+  '/inventory-movements': typeof InventoryMovementsRoute
   '/issues': typeof IssuesRoute
+  '/label-templates': typeof LabelTemplatesRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
   '/rfid': typeof RfidRoute
   '/shifts': typeof ShiftsRoute
+  '/skus': typeof SkusRoute
   '/suppliers': typeof SuppliersRoute
   '/transfers': typeof TransfersRoute
   '/user-groups': typeof UserGroupsRoute
   '/users': typeof UsersRoute
   '/warehouses': typeof WarehousesRoute
+  '/categories/product-groups': typeof CategoriesProductGroupsRoute
+  '/categories/product-types': typeof CategoriesProductTypesRoute
+  '/categories/units': typeof CategoriesUnitsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/cau-hinh-tem': typeof CauHinhTemRoute
   '/inventory': typeof InventoryRoute
   '/inventory-audit': typeof InventoryAuditRoute
+  '/inventory-movements': typeof InventoryMovementsRoute
   '/issues': typeof IssuesRoute
+  '/label-templates': typeof LabelTemplatesRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
   '/rfid': typeof RfidRoute
   '/shifts': typeof ShiftsRoute
+  '/skus': typeof SkusRoute
   '/suppliers': typeof SuppliersRoute
   '/transfers': typeof TransfersRoute
   '/user-groups': typeof UserGroupsRoute
   '/users': typeof UsersRoute
   '/warehouses': typeof WarehousesRoute
+  '/categories/product-groups': typeof CategoriesProductGroupsRoute
+  '/categories/product-types': typeof CategoriesProductTypesRoute
+  '/categories/units': typeof CategoriesUnitsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/cau-hinh-tem'
     | '/inventory'
     | '/inventory-audit'
+    | '/inventory-movements'
     | '/issues'
+    | '/label-templates'
     | '/products'
     | '/receipts'
     | '/reports'
     | '/rfid'
     | '/shifts'
+    | '/skus'
     | '/suppliers'
     | '/transfers'
     | '/user-groups'
     | '/users'
     | '/warehouses'
+    | '/categories/product-groups'
+    | '/categories/product-types'
+    | '/categories/units'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/cau-hinh-tem'
     | '/inventory'
     | '/inventory-audit'
+    | '/inventory-movements'
     | '/issues'
+    | '/label-templates'
     | '/products'
     | '/receipts'
     | '/reports'
     | '/rfid'
     | '/shifts'
+    | '/skus'
     | '/suppliers'
     | '/transfers'
     | '/user-groups'
     | '/users'
     | '/warehouses'
+    | '/categories/product-groups'
+    | '/categories/product-types'
+    | '/categories/units'
   id:
     | '__root__'
     | '/'
-    | '/cau-hinh-tem'
     | '/inventory'
     | '/inventory-audit'
+    | '/inventory-movements'
     | '/issues'
+    | '/label-templates'
     | '/products'
     | '/receipts'
     | '/reports'
     | '/rfid'
     | '/shifts'
+    | '/skus'
     | '/suppliers'
     | '/transfers'
     | '/user-groups'
     | '/users'
     | '/warehouses'
+    | '/categories/product-groups'
+    | '/categories/product-types'
+    | '/categories/units'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  CauHinhTemRoute: typeof CauHinhTemRoute
   InventoryRoute: typeof InventoryRoute
   InventoryAuditRoute: typeof InventoryAuditRoute
+  InventoryMovementsRoute: typeof InventoryMovementsRoute
   IssuesRoute: typeof IssuesRoute
+  LabelTemplatesRoute: typeof LabelTemplatesRoute
   ProductsRoute: typeof ProductsRoute
   ReceiptsRoute: typeof ReceiptsRoute
   ReportsRoute: typeof ReportsRoute
   RfidRoute: typeof RfidRoute
   ShiftsRoute: typeof ShiftsRoute
+  SkusRoute: typeof SkusRoute
   SuppliersRoute: typeof SuppliersRoute
   TransfersRoute: typeof TransfersRoute
   UserGroupsRoute: typeof UserGroupsRoute
   UsersRoute: typeof UsersRoute
   WarehousesRoute: typeof WarehousesRoute
+  CategoriesProductGroupsRoute: typeof CategoriesProductGroupsRoute
+  CategoriesProductTypesRoute: typeof CategoriesProductTypesRoute
+  CategoriesUnitsRoute: typeof CategoriesUnitsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -232,13 +297,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cau-hinh-tem': {
-      id: '/cau-hinh-tem'
-      path: '/cau-hinh-tem'
-      fullPath: '/cau-hinh-tem'
-      preLoaderRoute: typeof CauHinhTemRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inventory': {
@@ -255,11 +313,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InventoryAuditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inventory-movements': {
+      id: '/inventory-movements'
+      path: '/inventory-movements'
+      fullPath: '/inventory-movements'
+      preLoaderRoute: typeof InventoryMovementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/issues': {
       id: '/issues'
       path: '/issues'
       fullPath: '/issues'
       preLoaderRoute: typeof IssuesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/label-templates': {
+      id: '/label-templates'
+      path: '/label-templates'
+      fullPath: '/label-templates'
+      preLoaderRoute: typeof LabelTemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/products': {
@@ -297,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShiftsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/skus': {
+      id: '/skus'
+      path: '/skus'
+      fullPath: '/skus'
+      preLoaderRoute: typeof SkusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/suppliers': {
       id: '/suppliers'
       path: '/suppliers'
@@ -332,25 +411,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WarehousesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/categories/product-groups': {
+      id: '/categories/product-groups'
+      path: '/categories/product-groups'
+      fullPath: '/categories/product-groups'
+      preLoaderRoute: typeof CategoriesProductGroupsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/categories/product-types': {
+      id: '/categories/product-types'
+      path: '/categories/product-types'
+      fullPath: '/categories/product-types'
+      preLoaderRoute: typeof CategoriesProductTypesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/categories/units': {
+      id: '/categories/units'
+      path: '/categories/units'
+      fullPath: '/categories/units'
+      preLoaderRoute: typeof CategoriesUnitsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  CauHinhTemRoute: CauHinhTemRoute,
   InventoryRoute: InventoryRoute,
   InventoryAuditRoute: InventoryAuditRoute,
+  InventoryMovementsRoute: InventoryMovementsRoute,
   IssuesRoute: IssuesRoute,
+  LabelTemplatesRoute: LabelTemplatesRoute,
   ProductsRoute: ProductsRoute,
   ReceiptsRoute: ReceiptsRoute,
   ReportsRoute: ReportsRoute,
   RfidRoute: RfidRoute,
   ShiftsRoute: ShiftsRoute,
+  SkusRoute: SkusRoute,
   SuppliersRoute: SuppliersRoute,
   TransfersRoute: TransfersRoute,
   UserGroupsRoute: UserGroupsRoute,
   UsersRoute: UsersRoute,
   WarehousesRoute: WarehousesRoute,
+  CategoriesProductGroupsRoute: CategoriesProductGroupsRoute,
+  CategoriesProductTypesRoute: CategoriesProductTypesRoute,
+  CategoriesUnitsRoute: CategoriesUnitsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

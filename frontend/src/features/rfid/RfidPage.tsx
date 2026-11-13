@@ -15,7 +15,8 @@ import { RfidFilter } from "./components/RfidFilter";
 import { RfidLookupDialog } from "./components/RfidLookupDialog";
 import { RfidTable } from "./components/RfidTable";
 import { RFID_TRANSITIONS } from "@/constants/rfid.constants";
-import { useMyWarehouses } from "@/hooks/rfid.hooks";
+import { WarehouseRoute } from "@/constants/warehouse.constants";
+import { useAssignedWarehouses } from "@/hooks/warehouse.hooks";
 import { RfidStatus, type RfidTag } from "@/types/rfid.types";
 
 const canChangeStatus = (t: RfidTag) => RFID_TRANSITIONS[t.status].length > 0;
@@ -37,7 +38,7 @@ export function RfidPage() {
   const [assignTags, setAssignTags] = useState<RfidTag[] | null>(null);
   const detail = useRecordNavigation(rows);
 
-  const warehouses = useMyWarehouses(canRead).data ?? [];
+  const warehouses = useAssignedWarehouses(WarehouseRoute.Rfid, canRead).data ?? [];
   const templates = useActiveLabelTemplates(canRead && auth.can(Permission.LabelsRead, Permission.LabelsWrite)).data ?? [];
 
   if (!canRead) return <Panel><p className="px-5 py-12 text-center text-sm text-muted-foreground">Bạn chưa được cấp quyền xem RFID.</p></Panel>;

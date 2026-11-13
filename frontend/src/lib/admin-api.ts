@@ -11,6 +11,15 @@ export const Permission = {
   RfidWrite: "rfid.write",
   LabelsRead: "labels.read",
   LabelsWrite: "labels.write",
+  ReceiptsRead: "receipts.read",
+  ReceiptsWrite: "receipts.write",
+  InventoryRead: "inventory.read",
+  ProductsRead: "products.read",
+  ProductsWrite: "products.write",
+  SkusRead: "skus.read",
+  SkusWrite: "skus.write",
+  CategoriesRead: "categories.read",
+  CategoriesWrite: "categories.write",
 } as const;
 export const AdminResource = {
   Users: "users",
@@ -42,7 +51,12 @@ export const AdminStatus = { Active: "Hoạt động", Locked: "Đã khóa", Sus
 export const AppRoute = {
   Overview: "/",
   Products: "/products",
+  Skus: "/skus",
+  ProductTypes: "/categories/product-types",
+  ProductGroups: "/categories/product-groups",
+  Units: "/categories/units",
   Inventory: "/inventory",
+  InventoryMovements: "/inventory-movements",
   Receipts: "/receipts",
   Issues: "/issues",
   Transfers: "/transfers",
@@ -54,7 +68,7 @@ export const AppRoute = {
   Shifts: "/shifts",
   Warehouses: "/warehouses",
   Rfid: "/rfid",
-  LabelTemplates: "/cau-hinh-tem",
+  LabelTemplates: "/label-templates",
 } as const;
 export interface AdminUser {
   id: string;
@@ -113,11 +127,11 @@ export class ApiError extends Error {
     super(message);
   }
 }
+/** Địa chỉ đầy đủ của một route API (dùng cho tải / tải lên file, nơi không thể dùng `api()`). */
+export const apiUrl = (route: string) =>
+  `${import.meta.env["VITE_API_URL"] ?? `${window.location.protocol}//${window.location.hostname}:3001/api`}${route}`;
 export async function api<T>(route: string, method?: string, data?: unknown): Promise<T> {
-  const origin =
-    import.meta.env["VITE_API_URL"] ??
-    `${window.location.protocol}//${window.location.hostname}:3001/api`;
-  const response = await fetch(`${origin}${route}`, {
+  const response = await fetch(apiUrl(route), {
     credentials: "include",
     ...(method ? { method } : {}),
     ...(data === undefined

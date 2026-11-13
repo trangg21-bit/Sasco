@@ -1,13 +1,14 @@
 import { FormDialog } from "@/components/common";
 import { RFID_STATUS_LABEL, RFID_TRANSITIONS } from "@/constants/rfid.constants";
 import { useChangeRfidStatus } from "@/hooks/rfid.hooks";
-import { RfidStatus, type MyWarehouse, type RfidStatusValue, type RfidTag } from "@/types/rfid.types";
+import { RfidStatus, type RfidTag } from "@/types/rfid.types";
+import type { AssignedWarehouse } from "@/types/warehouse.types";
 
 /** Đổi trạng thái RFID. Chỉ hiện các trạng thái đích hợp lệ; Trong kho cần chọn kho, Ngưng sử dụng cần lý do. */
 export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
   tag: RfidTag | null;
   onClose: () => void;
-  warehouses: MyWarehouse[];
+  warehouses: AssignedWarehouse[];
   onDone: () => void;
 }) {
   const change = useChangeRfidStatus(() => { onClose(); onDone(); });
@@ -19,7 +20,7 @@ export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
       width="md"
       saving={change.isPending}
       onSubmit={(v) => {
-        const status = v["status"] as RfidStatusValue;
+        const status = v["status"] as RfidStatus;
         change.mutate({
           id: tag.id,
           status,
