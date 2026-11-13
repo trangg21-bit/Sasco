@@ -1,0 +1,36 @@
+import { Body, Controller, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
+import { Permission } from "../../admin/keys";
+import { AuthRequest, OriginGuard, RequirePermission, SessionGuard } from "../../admin/security";
+import { assignLabelSchema, changeStatusSchema, generateRfidSchema, lookupQuery, rfidIdSchema, rfidListQuery } from "./dto/rfid.dto";
+import { RfidService } from "./rfid.service";
+
+@Controller("rfid")
+@UseGuards(OriginGuard, SessionGuard)
+export class RfidController {
+  constructor(private readonly service: RfidService) {}
+
+  @Get() @RequirePermission(Permission.RfidRead)
+  list(@Req() req: AuthRequest, @Query() query: unknown) { return this.service.list(req.user, rfidListQuery.parse(query)); }
+
+  /** Kho đang hoạt động mà người dùng được gán: dùng cho ô chọn kho khi lọc / đổi trạng thái. */
+  @Get("warehouses") @RequirePermission(Permission.RfidRead)
+  warehouses(@Req() req: AuthRequest) { return this.service.myWarehouses(req.user); }
+
+  /** Phải khai báo trước `:id` để "lookup" không bị hiểu là id. */
+  @Get("lookup") @RequirePermission(Permission.RfidRead)
+  lookup(@Req() req: AuthRequest, @Query() query: unknown) { return this.service.lookup(req.user, lookupQuery.parse(query).epc); }
+
+  @Get(":id") @RequirePermission(Permission.RfidRead)
+  get(@Req() req: AuthRequest, @Param("id") id: string) { return this.service.get(req.user, rfidIdSchema.parse(id)); }
+
+  @Post("generate") @RequirePermission(Permission.RfidWrite)
+  generate(@Req() req: AuthRequest, @Body() body: unknown) { return this.service.generate(req.user, generateRfidSchema.parse(body)); }
+
+  @Put("label-template") @RequirePermission(Permission.RfidWrite)
+  assignLabel(@Req() req: AuthRequest, @Body() body: unknown) { return this.service.assignLabelTemplate(req.user, assignLabelSchema.parse(body)); }
+
+  @Patch(":id/status") @RequirePermission(Permission.RfidWrite)
+  changeStatus(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.service.changeStatus(req.user, rfidIdSchema.parse(id), changeStatusSchema.parse(body));
+  }
+}

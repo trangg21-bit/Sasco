@@ -1,0 +1,1 @@
+export { RfidPage } from "./RfidPage";

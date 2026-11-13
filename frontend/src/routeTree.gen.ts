@@ -10,12 +10,14 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CauHinhTemRouteImport } from './routes/cau-hinh-tem'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as InventoryAuditRouteImport } from './routes/inventory-audit'
 import { Route as IssuesRouteImport } from './routes/issues'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ReceiptsRouteImport } from './routes/receipts'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as RfidRouteImport } from './routes/rfid'
 import { Route as ShiftsRouteImport } from './routes/shifts'
 import { Route as SuppliersRouteImport } from './routes/suppliers'
 import { Route as TransfersRouteImport } from './routes/transfers'
@@ -26,6 +28,11 @@ import { Route as WarehousesRouteImport } from './routes/warehouses'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CauHinhTemRoute = CauHinhTemRouteImport.update({
+  id: '/cau-hinh-tem',
+  path: '/cau-hinh-tem',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InventoryRoute = InventoryRouteImport.update({
@@ -56,6 +63,11 @@ const ReceiptsRoute = ReceiptsRouteImport.update({
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RfidRoute = RfidRouteImport.update({
+  id: '/rfid',
+  path: '/rfid',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShiftsRoute = ShiftsRouteImport.update({
@@ -91,12 +103,14 @@ const WarehousesRoute = WarehousesRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/cau-hinh-tem': typeof CauHinhTemRoute
   '/inventory': typeof InventoryRoute
   '/inventory-audit': typeof InventoryAuditRoute
   '/issues': typeof IssuesRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
+  '/rfid': typeof RfidRoute
   '/shifts': typeof ShiftsRoute
   '/suppliers': typeof SuppliersRoute
   '/transfers': typeof TransfersRoute
@@ -106,12 +120,14 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/cau-hinh-tem': typeof CauHinhTemRoute
   '/inventory': typeof InventoryRoute
   '/inventory-audit': typeof InventoryAuditRoute
   '/issues': typeof IssuesRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
+  '/rfid': typeof RfidRoute
   '/shifts': typeof ShiftsRoute
   '/suppliers': typeof SuppliersRoute
   '/transfers': typeof TransfersRoute
@@ -122,12 +138,14 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/cau-hinh-tem': typeof CauHinhTemRoute
   '/inventory': typeof InventoryRoute
   '/inventory-audit': typeof InventoryAuditRoute
   '/issues': typeof IssuesRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
+  '/rfid': typeof RfidRoute
   '/shifts': typeof ShiftsRoute
   '/suppliers': typeof SuppliersRoute
   '/transfers': typeof TransfersRoute
@@ -139,12 +157,14 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/cau-hinh-tem'
     | '/inventory'
     | '/inventory-audit'
     | '/issues'
     | '/products'
     | '/receipts'
     | '/reports'
+    | '/rfid'
     | '/shifts'
     | '/suppliers'
     | '/transfers'
@@ -154,12 +174,14 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/cau-hinh-tem'
     | '/inventory'
     | '/inventory-audit'
     | '/issues'
     | '/products'
     | '/receipts'
     | '/reports'
+    | '/rfid'
     | '/shifts'
     | '/suppliers'
     | '/transfers'
@@ -169,12 +191,14 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/cau-hinh-tem'
     | '/inventory'
     | '/inventory-audit'
     | '/issues'
     | '/products'
     | '/receipts'
     | '/reports'
+    | '/rfid'
     | '/shifts'
     | '/suppliers'
     | '/transfers'
@@ -185,12 +209,14 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CauHinhTemRoute: typeof CauHinhTemRoute
   InventoryRoute: typeof InventoryRoute
   InventoryAuditRoute: typeof InventoryAuditRoute
   IssuesRoute: typeof IssuesRoute
   ProductsRoute: typeof ProductsRoute
   ReceiptsRoute: typeof ReceiptsRoute
   ReportsRoute: typeof ReportsRoute
+  RfidRoute: typeof RfidRoute
   ShiftsRoute: typeof ShiftsRoute
   SuppliersRoute: typeof SuppliersRoute
   TransfersRoute: typeof TransfersRoute
@@ -206,6 +232,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cau-hinh-tem': {
+      id: '/cau-hinh-tem'
+      path: '/cau-hinh-tem'
+      fullPath: '/cau-hinh-tem'
+      preLoaderRoute: typeof CauHinhTemRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inventory': {
@@ -248,6 +281,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rfid': {
+      id: '/rfid'
+      path: '/rfid'
+      fullPath: '/rfid'
+      preLoaderRoute: typeof RfidRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shifts': {
@@ -297,12 +337,14 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CauHinhTemRoute: CauHinhTemRoute,
   InventoryRoute: InventoryRoute,
   InventoryAuditRoute: InventoryAuditRoute,
   IssuesRoute: IssuesRoute,
   ProductsRoute: ProductsRoute,
   ReceiptsRoute: ReceiptsRoute,
   ReportsRoute: ReportsRoute,
+  RfidRoute: RfidRoute,
   ShiftsRoute: ShiftsRoute,
   SuppliersRoute: SuppliersRoute,
   TransfersRoute: TransfersRoute,

@@ -122,41 +122,14 @@ export function useAppliedFilters<T extends Record<string, string>>(
   return { draft, applied, set, setLive, apply, reset, dirty, hasApplied };
 }
 
-export function SortableHead<T>({
-  label,
-  k,
-  sort,
-  onSort,
-  align = "left",
-  className,
-}: {
-  label: string;
-  k: keyof T;
-  sort: SortState<T>;
-  onSort: (k: keyof T) => void;
-  align?: "left" | "right";
-  className?: string;
+export function SortableHead<T>({ label, k, sort, onSort, align = "left", className, rowSpan, colSpan }: {
+  label: string; k: keyof T; sort: SortState<T>; onSort: (k: keyof T) => void; align?: "left" | "right"; className?: string; rowSpan?: number; colSpan?: number;
 }) {
   const active = sort?.key === k;
   const Icon = !active ? ArrowUpDown : sort!.dir === "asc" ? ArrowUp : ArrowDown;
   return (
-    <th
-      className={cn(
-        "h-9 px-3 text-xs font-medium text-muted-foreground",
-        align === "right" && "text-right",
-        className,
-      )}
-      aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
-    >
-      <button
-        type="button"
-        onClick={() => onSort(k)}
-        className={cn(
-          "inline-flex items-center gap-1 rounded px-1 -mx-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          active && "text-foreground",
-          align === "right" && "flex-row-reverse",
-        )}
-      >
+    <th rowSpan={rowSpan} colSpan={colSpan} className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" && "text-right", className)} aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" onClick={() => onSort(k)} className={cn("inline-flex items-center gap-1 rounded px-1 -mx-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active && "text-foreground", align === "right" && "flex-row-reverse")}>
         {label}
         <Icon className={cn("size-3.5", !active && "opacity-40")} />
       </button>
@@ -164,41 +137,14 @@ export function SortableHead<T>({
   );
 }
 
-export function Th({
-  children,
-  align = "left",
-  className,
-}: {
-  children?: ReactNode;
-  align?: "left" | "right";
-  className?: string;
-}) {
-  return (
-    <th
-      className={cn(
-        "h-9 px-3 text-xs font-medium text-muted-foreground",
-        align === "right" ? "text-right" : "text-left",
-        className,
-      )}
-    >
-      {children}
-    </th>
-  );
+export function Th({ children, align = "left", className, rowSpan, colSpan }: { children?: ReactNode; align?: "left" | "right"; className?: string; rowSpan?: number; colSpan?: number }) {
+  return <th rowSpan={rowSpan} colSpan={colSpan} className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" ? "text-right" : "text-left", className)}>{children}</th>;
 }
 
-export function DataTable({
-  children,
-  minWidth = 960,
-}: {
-  children: ReactNode;
-  minWidth?: number;
-}) {
+export function DataTable({ children, minWidth = 960, maxHeight }: { children: ReactNode; minWidth?: number; /** Chiều cao tối đa: bảng cuộn dọc và giữ cố định hàng tiêu đề */ maxHeight?: number | string }) {
   return (
-    <div className="w-full overflow-x-auto">
-      <table
-        className="w-full text-left text-sm [&_tbody_tr]:h-11 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/60 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/60 [&_td]:px-3.5 [&_td]:py-1.5 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-3.5 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold"
-        style={{ minWidth }}
-      >
+    <div className={cn("w-full overflow-x-auto", maxHeight != null && "overflow-y-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-card")} style={maxHeight != null ? { maxHeight } : undefined}>
+      <table className="w-full text-left text-sm [&_tbody_tr]:h-14 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/60 [&_td]:px-4 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-4 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold" style={{ minWidth }}>
         {children}
       </table>
     </div>
@@ -224,20 +170,18 @@ export function EmptyRow({ colSpan, onReset }: { colSpan: number; onReset?: () =
   );
 }
 
-export function TablePagination({
-  page,
-  pageCount,
-  total,
-  pageSize,
-  setPage,
-  setPageSize,
-}: {
-  page: number;
-  pageCount: number;
-  total: number;
-  pageSize: number;
-  setPage: (p: number) => void;
-  setPageSize: (n: number) => void;
+/** Các số trang cần hiện: ≤7 trang hiện hết; nhiều hơn thì rút gọn bằng "…" quanh trang hiện tại. */
+export function pageWindow(page: number, pageCount: number): (number | "…")[] {
+  if (pageCount <= 7) return Array.from({ length: pageCount }, (_, i) => i + 1);
+  const keep = new Set([1, pageCount, page - 1, page, page + 1].filter((p) => p >= 1 && p <= pageCount));
+  const sorted = [...keep].sort((a, b) => a - b);
+  const out: (number | "…")[] = [];
+  sorted.forEach((p, i) => { const prev = sorted[i - 1]; if (prev !== undefined && p - prev > 1) out.push("…"); out.push(p); });
+  return out;
+}
+
+export function TablePagination({ page, pageCount, total, pageSize, setPage, setPageSize }: {
+  page: number; pageCount: number; total: number; pageSize: number; setPage: (p: number) => void; setPageSize: (n: number) => void;
 }) {
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
@@ -267,37 +211,11 @@ export function TablePagination({
           </Select>
         </div>
         <div className="flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-7"
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-            aria-label="Trang trước"
-          >
-            <ChevronLeft className="size-3.5" />
-          </Button>
-          {Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
-            <Button
-              key={p}
-              variant={p === page ? "default" : "ghost"}
-              size="icon"
-              className="num size-7 text-xs"
-              onClick={() => setPage(p)}
-            >
-              {p}
-            </Button>
-          ))}
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-7"
-            disabled={page >= pageCount}
-            onClick={() => setPage(page + 1)}
-            aria-label="Trang sau"
-          >
-            <ChevronRight className="size-3.5" />
-          </Button>
+          <Button variant="outline" size="icon" className="size-8" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Trang trước"><ChevronLeft className="size-4" /></Button>
+          {pageWindow(page, pageCount).map((p, i) => p === "…"
+            ? <span key={`gap-${i}`} className="grid size-8 place-items-center text-muted-foreground" aria-hidden>…</span>
+            : <Button key={p} variant={p === page ? "default" : "ghost"} size="icon" className="num size-8" onClick={() => setPage(p)}>{p}</Button>)}
+          <Button variant="outline" size="icon" className="size-8" disabled={page >= pageCount} onClick={() => setPage(page + 1)} aria-label="Trang sau"><ChevronRight className="size-4" /></Button>
         </div>
       </div>
     </div>
@@ -310,7 +228,10 @@ export function SearchInput({
   placeholder,
   className,
   onEnter,
+  label,
 }: {
+  /** aria-label cho ô nhập */
+  label?: string;
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
@@ -321,6 +242,7 @@ export function SearchInput({
     <div className={cn("relative w-64", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
       <Input
+        {...(label ? { "aria-label": label } : {})}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
