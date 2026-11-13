@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import { SessionUser } from "../../admin/contracts";
 import { auditColumns, insertAudit, newEntityId, updateAudit } from "../../common/entities";
+import { listAssignedWarehouses } from "../../common/warehouses";
 import { likeContains, offsetOf, orderBy, Page } from "../../common/pagination";
 import { DatabaseService } from "../../database.service";
 import { LabelTemplatesService } from "../label-templates/label-templates.service";
@@ -32,6 +33,8 @@ const visible = (param: number) => `(t.warehouse_id IS NULL OR t.warehouse_id = 
 /** EPC ngẫu nhiên 96 bit (24 ký tự hex in hoa). Trùng (xác suất cực nhỏ) được bắt bởi UNIQUE và tạo lại. */
 const newEpc = () => randomBytes(12).toString("hex").toUpperCase();
 const MAX_GENERATE_ROUNDS = 5;
+/** Số RFID chèn mỗi câu lệnh */
+const INSERT_CHUNK = 5000;
 
 @Injectable()
 export class RfidService {
@@ -55,10 +58,7 @@ export class RfidService {
     return { items: rows, total, page: query.page, pageSize: query.pageSize };
   }
 
-  async myWarehouses(actor: SessionUser): Promise<{ id: string; code: string; name: string }[]> {
-    return (await this.db.pool.query(
-      "SELECT id, code, name FROM sasco.warehouses WHERE id = ANY($1::uuid[]) AND active ORDER BY code", [actor.warehouseIds])).rows;
-  }
+  myWarehouses(actor: SessionUser) { return listAssignedWarehouses(this.db.pool, actor); }
 
   async get(actor: SessionUser, id: string, client?: Pick<PoolClient, "query">): Promise<RfidTagView> {
     const result = await (client ?? this.db.pool).query(`${SELECT} WHERE t.id = $2 AND ${visible(1)}`, [actor.warehouseIds, id]);
@@ -77,23 +77,44 @@ export class RfidService {
   async generate(actor: SessionUser, input: GenerateRfidInput): Promise<{ skuId: string; quantity: number; labelTemplateId: string | null; items: { id: string; epc: string }[] }> {
     return this.db.transaction(async client => {
       const labelTemplateId = await this.labels.usableId(client, input.labelTemplateId);
-      const items: { id: string; epc: string }[] = [];
-      for (let round = 0; items.length < input.quantity && round < MAX_GENERATE_ROUNDS; round++) {
-        const need = input.quantity - items.length;
-        const epcs = Array.from({ length: need }, newEpc);
-        const ids = epcs.map(newEntityId);
-        const audit = insertAudit(5);
-        const inserted = await client.query(
-          `INSERT INTO sasco.rfid_tags (id, epc, sku_id, status, label_template_id, ${audit.columns})
-           SELECT u.id, u.epc, $3, $4, $6, ${audit.values} FROM unnest($1::uuid[], $2::varchar[]) AS u(id, epc)
-           ON CONFLICT (epc) DO NOTHING RETURNING id, epc`,
-          [ids, epcs, input.skuId, RfidStatus.Created, actor.id, labelTemplateId],
-        );
-        items.push(...inserted.rows);
-      }
-      if (items.length < input.quantity) throw new ConflictException("Không sinh đủ mã RFID không trùng. Vui lòng thử lại.");
+      const items = await this.insertTags(client, { skuId: input.skuId, quantity: input.quantity, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });
       return { skuId: input.skuId, quantity: items.length, labelTemplateId, items };
     });
+  }
+
+  /**
+   * Khi hoàn tất phiếu nhập: tạo mỗi đơn vị nhập một RFID `in_stock` tại kho nhận, gắn với dòng phiếu và mẫu tem mặc định.
+   * Gọi trong giao dịch của phiếu nhập.
+   */
+  async createForReceiptLine(client: PoolClient, actor: SessionUser, line: { id: string; skuId: string; quantity: number }, warehouseId: string): Promise<number> {
+    const labelTemplateId = await this.labels.usableId(client, undefined);
+    const items = await this.insertTags(client, {
+      skuId: line.skuId, quantity: line.quantity, status: RfidStatus.InStock, warehouseId, receiptLineId: line.id, labelTemplateId, actorId: actor.id,
+    });
+    return items.length;
+  }
+
+  /** Chèn `quantity` RFID với EPC ngẫu nhiên không trùng (chia lô; trùng EPC được bỏ qua và sinh bù). */
+  private async insertTags(client: Pick<PoolClient, "query">, o: {
+    skuId: string; quantity: number; status: RfidStatusValue; labelTemplateId: string | null; actorId: string;
+    warehouseId?: string; receiptLineId?: string;
+  }): Promise<{ id: string; epc: string }[]> {
+    const items: { id: string; epc: string }[] = [];
+    let failedRounds = 0;
+    while (items.length < o.quantity && failedRounds < MAX_GENERATE_ROUNDS) {
+      const epcs = Array.from({ length: Math.min(INSERT_CHUNK, o.quantity - items.length) }, newEpc);
+      const inserted = await client.query(
+        `INSERT INTO sasco.rfid_tags (id, epc, sku_id, status, warehouse_id, receipt_line_id, label_template_id, stocked_at, created_by, updated_by)
+         SELECT u.id, u.epc, $3::uuid, $4::varchar, $5::uuid, $6::uuid, $7::uuid, CASE WHEN $4::varchar = $9 THEN now() END, $8::uuid, $8::uuid
+         FROM unnest($1::uuid[], $2::varchar[]) AS u(id, epc)
+         ON CONFLICT (epc) DO NOTHING RETURNING id, epc`,
+        [epcs.map(newEntityId), epcs, o.skuId, o.status, o.warehouseId ?? null, o.receiptLineId ?? null, o.labelTemplateId, o.actorId, RfidStatus.InStock],
+      );
+      items.push(...inserted.rows);
+      failedRounds = inserted.rowCount === epcs.length ? 0 : failedRounds + 1;
+    }
+    if (items.length < o.quantity) throw new ConflictException("Không sinh đủ mã RFID không trùng. Vui lòng thử lại.");
+    return items;
   }
 
   async changeStatus(actor: SessionUser, id: string, input: ChangeStatusInput): Promise<RfidTagView> {

@@ -2,11 +2,11 @@ import { useMemo } from "react";
 import { FilterBar, type FilterField, type FilterValues } from "@/components/common";
 import type { LabelTemplate } from "@/types/label-template.types";
 import { RFID_STATUS_OPTIONS } from "@/constants/rfid.constants";
-import type { MyWarehouse } from "@/types/rfid.types";
+import type { AssignedWarehouse } from "@/types/warehouse.types";
 
 /** Bộ lọc danh sách RFID. Tùy chọn kho và mẫu tem do trang cha cấp. */
 export function RfidFilter({ warehouses, templates, onSearch }: {
-  warehouses: MyWarehouse[];
+  warehouses: AssignedWarehouse[];
   templates: LabelTemplate[];
   onSearch: (values: FilterValues) => void;
 }) {

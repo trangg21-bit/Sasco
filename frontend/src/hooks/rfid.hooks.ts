@@ -1,14 +1,9 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { LABEL_TEMPLATE_QUERY_KEY } from "@/constants/label-template.constants";
 import { useApiMutation } from "@/hooks/use-api-mutation";
-import { RFID_QUERY_KEY, RFID_STATUS_LABEL } from "@/constants/rfid.constants";
+import { RFID_STATUS_LABEL } from "@/constants/rfid.constants";
 import { rfidService } from "@/services/rfid.service";
 import type { ChangeStatusInput } from "@/types/rfid.types";
-
-/** Kho đang hoạt động mà người dùng được gán (cho ô chọn kho). */
-export function useMyWarehouses(enabled = true) {
-  return useQuery({ queryKey: [RFID_QUERY_KEY, "warehouses"], queryFn: rfidService.warehouses, enabled, staleTime: 5 * 60_000 });
-}
 
 /** Sau khi ghi, số RFID đang dùng của mẫu tem thay đổi nên làm mới cả danh sách mẫu tem. */
 function useAfterWrite(onSuccess?: () => void) {

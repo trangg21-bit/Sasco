@@ -3,10 +3,12 @@ import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { AdminModule } from "./admin/admin.module";
 import { LabelTemplatesModule } from "./features/label-templates/label-templates.module";
+import { InventoryModule } from "./features/inventory/inventory.module";
+import { ReceiptsModule } from "./features/receipts/receipts.module";
 import { RfidModule } from "./features/rfid/rfid.module";
 
 @Module({
-  imports: [AdminModule, LabelTemplatesModule, RfidModule],
+  imports: [AdminModule, LabelTemplatesModule, RfidModule, InventoryModule, ReceiptsModule],
   controllers: [AppController],
   providers: [AppService],
 })

@@ -1,6 +1,6 @@
-import { LabelElementType, type LabelElementTypeValue } from "@/types/label-template.types";
+import { LabelElementType } from "@/types/label-template.types";
 
-export const LABEL_ELEMENT_LABEL: Record<LabelElementTypeValue, string> = {
+export const LABEL_ELEMENT_LABEL: Record<LabelElementType, string> = {
   [LabelElementType.Name]: "Tên hàng",
   [LabelElementType.Sku]: "Mã SKU",
   [LabelElementType.Price]: "Giá bán",

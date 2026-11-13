@@ -11,6 +11,9 @@ export const Permission = {
   RfidWrite: "rfid.write",
   LabelsRead: "labels.read",
   LabelsWrite: "labels.write",
+  ReceiptsRead: "receipts.read",
+  ReceiptsWrite: "receipts.write",
+  InventoryRead: "inventory.read",
 } as const;
 export const AdminResource = {
   Users: "users",
@@ -97,11 +100,11 @@ export class ApiError extends Error {
     super(message);
   }
 }
+/** Địa chỉ đầy đủ của một route API (dùng cho tải / tải lên file, nơi không thể dùng `api()`). */
+export const apiUrl = (route: string) =>
+  `${import.meta.env["VITE_API_URL"] ?? `${window.location.protocol}//${window.location.hostname}:3001/api`}${route}`;
 export async function api<T>(route: string, method?: string, data?: unknown): Promise<T> {
-  const origin =
-    import.meta.env["VITE_API_URL"] ??
-    `${window.location.protocol}//${window.location.hostname}:3001/api`;
-  const response = await fetch(`${origin}${route}`, {
+  const response = await fetch(apiUrl(route), {
     credentials: "include",
     ...(method ? { method } : {}),
     ...(data === undefined

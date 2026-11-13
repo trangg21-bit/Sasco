@@ -1,0 +1,14 @@
+import { Module } from "@nestjs/common";
+import { AdminModule } from "../../admin/admin.module";
+import { InventoryModule } from "../inventory/inventory.module";
+import { RfidModule } from "../rfid/rfid.module";
+import { ReceiptsController } from "./receipts.controller";
+import { ReceiptsService } from "./receipts.service";
+
+@Module({
+  imports: [AdminModule, InventoryModule, RfidModule],
+  controllers: [ReceiptsController],
+  providers: [ReceiptsService],
+  exports: [ReceiptsService],
+})
+export class ReceiptsModule {}

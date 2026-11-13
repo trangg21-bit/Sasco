@@ -5,6 +5,8 @@ export const Permission = {
   WarehousesRead: "warehouses.read", WarehousesWrite: "warehouses.write",
   RfidRead: "rfid.read", RfidWrite: "rfid.write",
   LabelsRead: "labels.read", LabelsWrite: "labels.write",
+  ReceiptsRead: "receipts.read", ReceiptsWrite: "receipts.write",
+  InventoryRead: "inventory.read",
 } as const;
 export const WarehouseType = { Warehouse: "warehouse", Store: "store" } as const;
 export const AdminResource = { Users: "users", Groups: "groups", Shifts: "shifts", Warehouses: "warehouses" } as const;
