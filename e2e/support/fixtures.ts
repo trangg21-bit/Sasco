@@ -277,7 +277,7 @@ export const test = base.extend<{ harness: Harness; adminPage: Page }>({
 export { expect };
 
 export async function loginThroughUi(page: Page, email: string, password: string) {
-  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Tên đăng nhập", { exact: true }).fill(email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: Ui.Login, exact: true }).click();
 }

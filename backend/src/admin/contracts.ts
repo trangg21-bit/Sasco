@@ -30,7 +30,10 @@ const ids = z.array(z.string().uuid()).max(500).refine(v => new Set(v).size === 
 const email = z.string().trim().toLowerCase().email("Email không hợp lệ").max(254);
 export const password = z.string().min(10, "Mật khẩu cần ít nhất 10 ký tự").max(128);
 export const identitySchema = z.object({ name, email, password }).strict();
-export const loginSchema = z.object({ email, password: z.string().min(1).max(128) }).strict();
+export const loginSchema = z.object({
+  email: z.string().trim().toLowerCase(),
+  password: z.string(),
+}).strict();
 export const userSchema = z.object({
   name, email, password: password.optional(), active: z.boolean(),
   groupIds: ids, warehouseIds: ids, shiftId: z.string().uuid().nullable(),

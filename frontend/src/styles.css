@@ -285,3 +285,135 @@
 @media (prefers-reduced-motion: reduce) {
   [data-sonner-toaster] [data-sonner-toast][data-styled="true"]::after { animation-duration: 1ms; }
 }
+
+/* Login motion follows interaction and the real request lifecycle. */
+.login-panel {
+  animation: login-enter 450ms ease-out both;
+}
+.login-form input {
+  transition: border-color 180ms, box-shadow 180ms, background-color 180ms;
+}
+.login-form input:focus-visible {
+  background-color: var(--card);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--primary) 10%, transparent);
+}
+.login-form label,
+.login-form input + button,
+.login-form .relative > svg {
+  transition: color 180ms, transform 180ms;
+}
+.login-form div:has(> .relative > input:focus-visible) > label,
+.login-form .relative:has(> input:focus-visible) > svg {
+  color: var(--primary);
+}
+.login-submit {
+  transition: box-shadow 180ms, transform 180ms;
+}
+.login-submit:not(:disabled):hover {
+  box-shadow: 0 5px 16px color-mix(in oklch, var(--primary) 20%, transparent);
+  transform: translateY(-1px);
+}
+.login-submit:not(:disabled):active {
+  transform: translateY(1px);
+}
+.login-submit > svg {
+  transition: translate 180ms;
+}
+.login-submit:not(:disabled):hover > svg {
+  translate: 3px 0;
+}
+.login-form[aria-busy="true"] .login-submit::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: currentColor;
+  opacity: .6;
+  animation: login-progress 1.2s ease-in-out infinite;
+}
+.login-scan {
+  opacity: .35;
+  animation: login-scan 7s ease-in-out infinite alternate;
+}
+.login-panel:has(input:focus-visible) .login-scan {
+  opacity: .7;
+  transition: opacity 250ms;
+}
+.login-panel[data-busy="true"] .login-scan {
+  opacity: .6;
+  animation: login-scan 1.8s ease-in-out infinite alternate;
+}
+.login-shelf {
+  animation: login-shelf 4.2s ease-in-out infinite;
+}
+.login-beacon {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: login-beacon 2.4s ease-in-out infinite;
+}
+.login-parcel {
+  animation: login-parcel 6s linear infinite;
+}
+.login-forklift {
+  animation: login-forklift 8s ease-in-out infinite;
+}
+.login-forklift-load {
+  animation: login-lift 8s ease-in-out infinite;
+}
+.login-panel[data-busy="true"] .login-parcel {
+  animation-duration: 3s;
+}
+.login-panel[data-busy="true"] .login-beacon {
+  animation-duration: 1s;
+}
+.login-error {
+  animation: login-error 320ms ease-out;
+}
+@keyframes login-enter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes login-progress {
+  from { transform: translateX(-100%) scaleX(.35); }
+  to { transform: translateX(100%) scaleX(.35); }
+}
+@keyframes login-scan {
+  from { transform: translateX(0); }
+  to { transform: translateX(510px); }
+}
+@keyframes login-shelf {
+  0%, 65%, 100% { opacity: .55; }
+  25%, 40% { opacity: 1; }
+}
+@keyframes login-beacon {
+  0%, 100% { opacity: .4; transform: scale(.85); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+@keyframes login-parcel {
+  0% { opacity: 0; transform: translateX(0); }
+  8%, 88% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(260px); }
+}
+@keyframes login-forklift {
+  0%, 15%, 100% { transform: translateX(0); }
+  45%, 65% { transform: translateX(42px); }
+}
+@keyframes login-lift {
+  0%, 15%, 90%, 100% { transform: translateY(0); }
+  30%, 70% { transform: translateY(-10px); }
+}
+@keyframes login-error {
+  0%, 100% { transform: translateX(0); }
+  25%, 75% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-panel,
+  .login-panel *,
+  .login-panel *::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    translate: none !important;
+  }
+}

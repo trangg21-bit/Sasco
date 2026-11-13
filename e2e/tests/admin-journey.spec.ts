@@ -79,7 +79,37 @@ test("@journey Quản trị Huy — chạy liên tục trên một tab", async (
   await page.context().clearCookies();
   await page.goto(Screen[AdminResource.Users].path);
   try {
-    await step("Đăng nhập bằng tài khoản quản trị kiểm thử", async () => {
+    await step("Kiểm tra giao diện login và đăng nhập quản trị", async () => {
+      await expect(
+        page.getByRole("heading", { name: "Đăng nhập hệ thống kho", exact: true }),
+      ).toBeVisible();
+      const viewport = page.viewportSize()!;
+      const captureStyle = '[aria-label="Tiến trình Playwright"] { visibility: hidden; }';
+      await page.screenshot({
+        path: testInfo.outputPath("login-desktop.png"),
+        fullPage: true,
+        style: captureStyle,
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page.getByLabel("Tên đăng nhập", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: Ui.Login, exact: true })).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      await page.screenshot({
+        path: testInfo.outputPath("login-mobile.png"),
+        fullPage: true,
+        style: captureStyle,
+      });
+      await page.setViewportSize(viewport);
+      const password = page.getByLabel("Mật khẩu", { exact: true });
+      await password.fill(harness.password);
+      await expect(password).toHaveAttribute("type", "password");
+      await page.getByRole("button", { name: "Hiện mật khẩu", exact: true }).click();
+      await expect(password).toHaveAttribute("type", "text");
+      await expect(password).toHaveValue(harness.password);
+      await page.getByRole("button", { name: "Ẩn mật khẩu", exact: true }).click();
+      await expect(password).toHaveAttribute("type", "password");
       await loginThroughUi(page, harness.admin.email, harness.password);
       await expect(page.getByRole("heading", { name: "Người dùng", exact: true })).toBeVisible();
     });
