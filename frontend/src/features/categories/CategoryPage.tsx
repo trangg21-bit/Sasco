@@ -5,7 +5,7 @@ import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
 import { CATEGORY_TEXT } from "@/constants/category.constants";
 import { useCategoryOptions, useDeleteCategory, useSetCategoryActive } from "@/hooks/category.hooks";
-import { useRecordNavigation } from "@/hooks/use-record-navigation";
+import { useActiveRecord } from "@/hooks/use-active-record";
 import { Permission } from "@/lib/admin-api";
 import { CategoryKind, type Category } from "@/types/category.types";
 import { CategoryDetail } from "./components/CategoryDetail";
@@ -28,7 +28,7 @@ export function CategoryPage({ kind }: { kind: CategoryKind }) {
   const [rows, setRows] = useState<Category[]>([]);
   const [form, setForm] = useState<Category | "create" | null>(null);
   const [deleting, setDeleting] = useState<Category | null>(null);
-  const detail = useRecordNavigation(rows);
+  const detail = useActiveRecord(rows);
   const needsTypes = kind === CategoryKind.ProductGroups;
   const typeOptions = useCategoryOptions(CategoryKind.ProductTypes, canRead && needsTypes).data;
 
@@ -57,7 +57,7 @@ export function CategoryPage({ kind }: { kind: CategoryKind }) {
         <CategoryTable kind={kind} tableRef={table} params={filters} actions={rowActions} onRowClick={detail.open} onLoaded={setRows} />
       </Panel>
 
-      <CategoryDetail kind={kind} category={detail.active} onClose={detail.close} navigation={detail.navigation} canWrite={canWrite}
+      <CategoryDetail kind={kind} category={detail.active} onClose={detail.close} canWrite={canWrite}
         onEdit={(c) => { setForm(c); detail.close(); }}
         onToggleActive={(c) => setActive.mutate({ id: c.id, active: !c.active })}
         onDelete={(c) => { setDeleting(c); detail.close(); }} />

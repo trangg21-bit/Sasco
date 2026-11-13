@@ -23,3 +23,6 @@ export function gridItemProps(layout?: FieldLayout): { className: string; style:
 }
 
 export const GRID_CLASS = "grid grid-cols-12 gap-x-4 gap-y-4";
+
+/** Chiều rộng tối đa của mọi hộp thoại (form, xem chi tiết, import…) để các modal đồng nhất. */
+export const MODAL_WIDTH_CLASS = "max-w-5xl";

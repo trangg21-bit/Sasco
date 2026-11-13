@@ -1,9 +1,10 @@
-import { useRef } from "react";
-import { Loader2 } from "lucide-react";
+import { useRef, type ReactNode } from "react";
+import { Loader2, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { MODAL_WIDTH_CLASS } from "./layout";
 import { FieldGrid, TabsBlock, useFormEngine, type FormConfig, type FormValues } from "./FormSidebar";
 
 export type FormDialogAction = {
@@ -12,6 +13,8 @@ export type FormDialogAction = {
   label: string;
   /** Mặc định: nút cuối là chính (default), các nút còn lại là outline */
   variant?: ButtonProps["variant"];
+  /** Biểu tượng đầu nút (mặc định: Lưu) */
+  icon?: ReactNode;
 };
 
 export type FormDialogProps = {
@@ -20,7 +23,6 @@ export type FormDialogProps = {
   /** Cùng cấu hình với FormSidebar. `defaultColumns` mặc định 4 (lưới 3 cột) */
   config: FormConfig;
   saving?: boolean;
-  width?: "md" | "lg" | "xl" | "2xl" | "3xl";
   /** Các nút ở chân hộp thoại, đứng sau nút "Hủy". Mặc định: một nút "Lưu" / "Cập nhật" */
   actions?: FormDialogAction[];
   /** Nhận giá trị đã kiểm tra hợp lệ + khóa nút được bấm */
@@ -30,8 +32,6 @@ export type FormDialogProps = {
   invalidMessage?: string | false;
   className?: string;
 };
-
-const WIDTH = { md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-3xl", "2xl": "max-w-4xl", "3xl": "max-w-6xl" } as const;
 
 /**
  * Hộp thoại thêm mới / chỉnh sửa dùng chung. Chỉ cần truyền `config` (field, bố cục, kiểm tra) và `onSubmit`:
@@ -44,7 +44,7 @@ const WIDTH = { md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-3xl", "2xl": "max-w-
  *   onSubmit={(values, action) => save(values, action)} />
  * ```
  */
-export function FormDialog({ open, onOpenChange, config, saving = false, width = "xl", actions, onSubmit, onCancel, invalidMessage, className }: FormDialogProps) {
+export function FormDialog({ open, onOpenChange, config, saving = false, actions, onSubmit, onCancel, invalidMessage, className }: FormDialogProps) {
   const { values, errors, setValue, submit, formRef, idPrefix } = useFormEngine(config, open);
   const cols = config.defaultColumns ?? 4;
   const list: FormDialogAction[] = actions?.length ? actions : [{ key: "save", label: config.submitLabel ?? (config.isEdit ? "Cập nhật" : "Lưu") }];
@@ -64,7 +64,7 @@ export function FormDialog({ open, onOpenChange, config, saving = false, width =
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className={cn("gap-0 p-0", WIDTH[width], className)}>
+      <DialogContent className={cn("gap-0 p-0", MODAL_WIDTH_CLASS, className)}>
         <form ref={formRef} noValidate onSubmit={(e) => { e.preventDefault(); run(last.key); }}>
           <DialogHeader className="border-b border-border px-6 py-4">
             <DialogTitle className="text-base">{title}</DialogTitle>
@@ -77,12 +77,12 @@ export function FormDialog({ open, onOpenChange, config, saving = false, width =
           </div>
           <DialogFooter className="items-center border-t border-border px-6 py-3">
             {config.extraFooter && <div className="mr-auto">{config.extraFooter}</div>}
-            <Button type="button" variant="ghost" onClick={close} disabled={saving}>{config.cancelLabel ?? "Hủy"}</Button>
+            <Button type="button" variant="outline" onClick={close} disabled={saving}><X />{config.cancelLabel ?? "Hủy"}</Button>
             {list.map((a, i) => {
               const isLast = i === list.length - 1;
               return (
                 <Button key={a.key} type={isLast ? "submit" : "button"} variant={a.variant ?? (isLast ? "default" : "outline")} disabled={saving} onClick={isLast ? undefined : () => run(a.key)}>
-                  {saving && pending.current === a.key && <Loader2 className="animate-spin" />}
+                  {saving && pending.current === a.key ? <Loader2 className="animate-spin" /> : (a.icon ?? <Save />)}
                   {a.label}
                 </Button>
               );

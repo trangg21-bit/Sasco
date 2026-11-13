@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Eye, EyeOff, FileText, Loader2, Plus, Trash2, Upload, X } from "lucide-react";
+import { Eye, EyeOff, FileText, Loader2, Plus, Save, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { DataTable, Th } from "@/components/app/table-kit";
 import { cn } from "@/lib/utils";
 import { ComboSelect } from "./ComboSelect";
 import { DateField } from "./DateField";
@@ -312,8 +313,8 @@ function FieldControl({ field, value, set, error, values, id, compact = false }:
       );
     case "checkbox":
       return (
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <Checkbox id={id} checked={value === true} disabled={disabled} aria-invalid={invalid || undefined} onCheckedChange={(c) => set(c === true)} />
+        <label className={cn(compact ? "flex cursor-pointer items-center gap-2 text-sm" : "form-control-box cursor-pointer", disabled && "cursor-not-allowed opacity-50", invalid && "border-destructive")}>
+          <Checkbox id={id} checked={value === true} disabled={disabled} aria-invalid={invalid || undefined} onCheckedChange={(c) => set(c === true)} className={compact ? "" : "size-[18px]"} />
           {field.checkboxText ?? field.label}
         </label>
       );
@@ -366,40 +367,46 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
             {canAdd && <Button type="button" variant="outline" size="sm" onClick={() => setValue([...value, { ...(a.defaultItem ?? {}) }])}><Plus className="size-4" />{a.addLabel ?? "Thêm dòng"}</Button>}
           </div>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th className="w-10 px-3 py-2 text-left font-semibold">#</th>
-                {cols.map((c) => <th key={c.key} style={c.width ? { width: c.width } : undefined} className={cn("px-3 py-2 font-semibold", c.align === "right" ? "text-right" : "text-left")}>{c.label}</th>)}
-                <th className="w-10" />
+        {/* Bảng dùng chung với CommonTable (DataTable + Th của table-kit) để cùng kiểu tiêu đề, đường kẻ và khoảng cách */}
+        <div className="overflow-hidden rounded-xl border border-border">
+          <DataTable minWidth={0}>
+            <thead>
+              <tr className="border-b border-border/70">
+                <Th className="w-16 text-center">STT</Th>
+                {cols.map((c) => <Th key={c.key} align={c.align ?? "left"} {...(c.width ? { width: c.width } : {})}>{c.label}</Th>)}
+                <Th className="w-14"><span className="sr-only">Thao tác</span></Th>
               </tr>
             </thead>
             <tbody>
+              {value.length === 0 && (
+                <tr>
+                  <td colSpan={cols.length + 2} className="text-center text-sm text-muted-foreground">Chưa có dòng nào{canAdd ? `. Bấm "${a.addLabel ?? "Thêm dòng"}" để thêm.` : "."}</td>
+                </tr>
+              )}
               {value.map((item, i) => (
-                <tr key={i} className="border-t border-border align-top">
-                  <td className="num px-3 py-3 text-muted-foreground">{i + 1}</td>
+                <tr key={i} className="align-middle">
+                  <td className="num w-16 text-center text-muted-foreground">{i + 1}</td>
                   {cols.map((c) => (
-                    <td key={c.key} className={cn("px-3 py-2", c.align === "right" && "text-right")}>
+                    <td key={c.key} className={cn(c.align === "right" && "text-right")}>
                       {resolve(c.hidden, item) ? null : <FieldBlock bare field={c} value={item[c.key]} set={(v) => update(i, c.key, v)} error={errors[`${field.key}.${i}.${c.key}`]} values={item} idPrefix={`${idPrefix}-${field.key}-${i}`} />}
                     </td>
                   ))}
-                  <td className="px-1 py-2">
+                  <td className="w-14 text-center">
                     <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-destructive" disabled={!canRemove} onClick={() => setValue(value.filter((_, j) => j !== i))} aria-label={`Xóa dòng ${i + 1}`}><Trash2 className="size-4" /></Button>
                   </td>
                 </tr>
               ))}
             </tbody>
             {firstTotal >= 0 && (
-              <tfoot className="border-t border-border bg-muted/40 text-sm">
-                <tr>
-                  <td colSpan={firstTotal + 1} className="px-3 py-2 font-medium">{a.totalLabel ?? "Tổng cộng"}</td>
-                  {cols.slice(firstTotal).map((c) => <td key={c.key} className={cn("num px-3 py-2 font-semibold", c.align === "right" && "text-right")}>{a.totals?.[c.key]?.(rows)}</td>)}
+              <tfoot className="border-t border-border/70 bg-muted/40 text-sm">
+                <tr className="h-11">
+                  <td colSpan={firstTotal + 1} className="px-4 font-medium">{a.totalLabel ?? "Tổng cộng"}</td>
+                  {cols.slice(firstTotal).map((c) => <td key={c.key} className={cn("num px-4 font-semibold", c.align === "right" && "text-right")}>{a.totals?.[c.key]?.(rows)}</td>)}
                   <td />
                 </tr>
               </tfoot>
             )}
-          </table>
+          </DataTable>
         </div>
         {errors[field.key] && <p role="alert" className="mt-1.5 text-xs text-destructive">{errors[field.key]}</p>}
       </div>
@@ -552,8 +559,8 @@ export function FormSidebar({ open, onOpenChange, config, saving = false, side =
           <div className="flex items-center justify-between gap-2 border-t border-border px-6 py-3">
             <div>{config.extraFooter}</div>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={close} disabled={saving}>{config.cancelLabel ?? "Hủy"}</Button>
-              <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" />}{config.submitLabel ?? (config.isEdit ? "Cập nhật" : "Lưu")}</Button>
+              <Button type="button" variant="outline" onClick={close} disabled={saving}><X />{config.cancelLabel ?? "Hủy"}</Button>
+              <Button type="submit" disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : <Save />}{config.submitLabel ?? (config.isEdit ? "Cập nhật" : "Lưu")}</Button>
             </div>
           </div>
         </form>

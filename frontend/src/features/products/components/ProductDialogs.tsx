@@ -16,7 +16,7 @@ export function CreateProductDialog({ open, onOpenChange, onDone }: { open: bool
   const create = useCreateProduct(() => { onOpenChange(false); onDone(); });
   const categories = useCategories(open);
   return (
-    <FormDialog open={open} onOpenChange={onOpenChange} width="xl" saving={create.isPending}
+    <FormDialog open={open} onOpenChange={onOpenChange} saving={create.isPending}
       config={createProductFormConfig(categories)} onSubmit={(v) => create.mutate(toProductInput(v))} />
   );
 }
@@ -31,7 +31,7 @@ function EditProductForm({ product, onClose, onDone }: { product: Product; onClo
   const update = useUpdateProduct(product, () => { onClose(); onDone(); });
   const categories = useCategories(true);
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} width="xl" saving={update.isPending}
+    <FormDialog open onOpenChange={(o) => !o && onClose()} saving={update.isPending}
       config={editProductFormConfig(product, categories)} onSubmit={(v) => update.mutate(toUpdateProductInput(v))} />
   );
 }

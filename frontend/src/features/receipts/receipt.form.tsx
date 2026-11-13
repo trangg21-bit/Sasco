@@ -62,6 +62,7 @@ export function receiptFormConfig(o: {
     editTitle: "Chỉnh sửa phiếu nhập",
     description: "Ghi nhận hàng nhập vào kho/cửa hàng. Phiếu chỉ cộng tồn kho khi được hoàn tất.",
     isEdit: receipt !== null,
+    defaultColumns: 6,
     ...(receipt ? {
       data: {
         [ReceiptField.Warehouse]: receipt.warehouseId,
@@ -75,7 +76,7 @@ export function receiptFormConfig(o: {
     fields: [
       { key: ReceiptField.Warehouse, type: "select", label: "Kho nhận", required: true, placeholder: "Chọn kho",
         options: o.warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })), validation: { errorMessage: "Chọn kho nhận" } },
-      { key: ReceiptField.Supplier, type: "text", label: "Nhà cung cấp", required: true, placeholder: "Tên nhà cung cấp", layout: { columns: 8 },
+      { key: ReceiptField.Supplier, type: "text", label: "Nhà cung cấp", required: true, placeholder: "Tên nhà cung cấp",
         validation: { maxLength: SUPPLIER_MAX_LENGTH, errorMessage: "Nhập nhà cung cấp" } },
       { key: ReceiptField.ReceiptDate, type: "date", label: "Ngày chứng từ", required: true, defaultValue: toISODate(new Date()) },
       { key: ReceiptField.InvoiceNo, type: "text", label: "Số hóa đơn / tờ khai", placeholder: "VD: HD-00123", validation: { maxLength: INVOICE_MAX_LENGTH } },
@@ -94,12 +95,12 @@ export function receiptFormConfig(o: {
           fields: [
             { key: ReceiptLineField.SkuId, type: "select", label: "SKU", required: true, placeholder: "Tìm theo mã hoặc tên SKU",
               options: o.skuLabels, loadOptions: loadSkus, validation: { errorMessage: "Chọn SKU" } },
-            { key: ReceiptLineField.Quantity, type: "number", label: "Số lượng", required: true, width: "9rem", align: "right",
+            { key: ReceiptLineField.Quantity, type: "number", label: "Số lượng", required: true, width: "6rem", align: "right",
               validation: { min: 1, max: MAX_RECEIPT_QUANTITY, errorMessage: "Số lượng lớn hơn 0" } },
-            { key: ReceiptLineField.UnitCost, type: "number", label: "Giá nhập", width: "11rem", align: "right", validation: { min: 0 } },
-            { key: ReceiptLineField.LotNo, type: "text", label: "Số lô", width: "9rem", validation: { maxLength: LOT_MAX_LENGTH } },
-            { key: ReceiptLineField.ExpiryDate, type: "date", label: "Hạn dùng", width: "12rem" },
-            { key: ReceiptLineField.Amount, type: "template", label: "Thành tiền", width: "10rem", align: "right",
+            { key: ReceiptLineField.UnitCost, type: "number", label: "Giá nhập", width: "8rem", align: "right", validation: { min: 0 } },
+            { key: ReceiptLineField.LotNo, type: "text", label: "Số lô", width: "6rem", validation: { maxLength: LOT_MAX_LENGTH } },
+            { key: ReceiptLineField.ExpiryDate, type: "date", label: "Hạn dùng", width: "10rem" },
+            { key: ReceiptLineField.Amount, type: "template", label: "Thành tiền", width: "8rem", align: "right",
               render: ({ values }) => <span className="num">{hasAmount(values) ? fmtVnd(lineAmount(values)) : "—"}</span> },
           ],
         } },

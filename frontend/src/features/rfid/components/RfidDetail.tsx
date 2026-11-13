@@ -1,4 +1,4 @@
-import { ViewSidebar, type ViewAction, type ViewField, type ViewNavigation } from "@/components/common";
+import { ViewDialog, type ViewAction, type ViewField } from "@/components/common";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { RFID_STATUS_LABEL, RFID_STATUS_MAP, RFID_STATUS_TONE } from "@/constants/rfid.constants";
 import type { RfidTag } from "@/types/rfid.types";
@@ -20,15 +20,14 @@ const fields: ViewField[] = [
 ];
 
 /** Xem chi tiết một RFID, kèm nút hành động và chuyển qua lại giữa các dòng của trang. */
-export function RfidDetail({ tag, onClose, actions, navigation }: {
+export function RfidDetail({ tag, onClose, actions }: {
   tag: RfidTag | null;
   onClose: () => void;
   actions: ViewAction[];
-  navigation?: ViewNavigation | undefined;
 }) {
   if (!tag) return null;
   return (
-    <ViewSidebar open onOpenChange={(o) => !o && onClose()} navigation={navigation}
+    <ViewDialog open onOpenChange={(o) => !o && onClose()}
       config={{
         title: tag.epc,
         subtitle: "Thông tin RFID",

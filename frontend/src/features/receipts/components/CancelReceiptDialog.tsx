@@ -15,7 +15,6 @@ export function CancelReceiptDialog({ receipt, onClose, onDone }: { receipt: Rec
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      width="md"
       saving={cancel.isPending}
       onSubmit={(v) => cancel.mutate({ id: receipt.id, reason: String(v[CancelField.Reason]) })}
       config={{

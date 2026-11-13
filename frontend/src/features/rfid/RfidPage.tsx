@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import { ArrowRightLeft, Eye, Plus, ScanSearch, Tag } from "lucide-react";
+import { ArrowRightLeft, Eye, Plus, ScanSearch, Tag, X } from "lucide-react";
 import { SubHeader, type CommonTableHandle, type FilterValues, type RowAction, type ViewAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useActiveLabelTemplates } from "@/hooks/label-template.hooks";
-import { useRecordNavigation } from "@/hooks/use-record-navigation";
+import { useActiveRecord } from "@/hooks/use-active-record";
 import { Permission } from "@/lib/admin-api";
 import { AssignLabelDialog } from "./components/AssignLabelDialog";
 import { ChangeStatusDialog } from "./components/ChangeStatusDialog";
@@ -36,7 +36,7 @@ export function RfidPage() {
   const [lookingUp, setLookingUp] = useState(false);
   const [statusTag, setStatusTag] = useState<RfidTag | null>(null);
   const [assignTags, setAssignTags] = useState<RfidTag[] | null>(null);
-  const detail = useRecordNavigation(rows);
+  const detail = useActiveRecord(rows);
 
   const warehouses = useAssignedWarehouses(WarehouseRoute.Rfid, canRead).data ?? [];
   const templates = useActiveLabelTemplates(canRead && auth.can(Permission.LabelsRead, Permission.LabelsWrite)).data ?? [];
@@ -74,14 +74,14 @@ export function RfidPage() {
           <div className="flex items-center gap-3 border-b border-border/70 bg-primary-soft px-5 py-2.5 text-sm">
             <span>Đã chọn <span className="num font-semibold">{selected.length}</span> RFID</span>
             <Button size="sm" variant="outline" disabled={assignable.length === 0} onClick={() => setAssignTags(assignable)}><Tag />Gán mẫu tem</Button>
-            <Button size="sm" variant="ghost" onClick={() => table.current?.clearSelection()}>Bỏ chọn</Button>
+            <Button size="sm" variant="ghost" onClick={() => table.current?.clearSelection()}><X />Bỏ chọn</Button>
           </div>
         )}
         <RfidTable tableRef={table} params={filters} selectable={canWrite} actions={rowActions} onRowClick={detail.open}
           onSelectionChange={setSelected} onLoaded={(r) => { setRows(r); setSelected([]); }} />
       </Panel>
 
-      <RfidDetail tag={t} onClose={detail.close} actions={detailActions} navigation={detail.navigation} />
+      <RfidDetail tag={t} onClose={detail.close} actions={detailActions} />
       <GenerateRfidDialog open={generating} onOpenChange={setGenerating} templates={templates} onDone={refresh} />
       <ChangeStatusDialog tag={statusTag} onClose={() => setStatusTag(null)} warehouses={warehouses} onDone={refresh} />
       <AssignLabelDialog tags={assignTags} onClose={() => setAssignTags(null)} templates={templates} onDone={() => { table.current?.clearSelection(); refresh(); }} />

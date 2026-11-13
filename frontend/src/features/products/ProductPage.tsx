@@ -4,7 +4,7 @@ import { ConfirmDialog, SubHeader, type CommonTableHandle, type FilterValues, ty
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
 import { useDeleteProduct, useExportProducts, useProductCategoryOptions, useProductSummary, useSetProductStatus } from "@/hooks/product.hooks";
-import { useRecordNavigation } from "@/hooks/use-record-navigation";
+import { useActiveRecord } from "@/hooks/use-active-record";
 import { Permission } from "@/lib/admin-api";
 import { toProductFilterParams } from "@/services/product.service";
 import { CategoryKind } from "@/types/category.types";
@@ -32,7 +32,7 @@ export function ProductPage() {
   const [editing, setEditing] = useState<Product | null>(null);
   const [discontinuing, setDiscontinuing] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
-  const detail = useRecordNavigation(rows);
+  const detail = useActiveRecord(rows);
 
   const params = toProductFilterParams(filters);
   const summary = useProductSummary(params, canRead).data;
@@ -82,7 +82,7 @@ export function ProductPage() {
         <ProductTable tableRef={table} params={filters} actions={rowActions} onRowClick={detail.open} onLoaded={setRows} />
       </Panel>
 
-      <ProductDetail product={t} onClose={detail.close} actions={detailActions} navigation={detail.navigation} />
+      <ProductDetail product={t} onClose={detail.close} actions={detailActions} />
       <CreateProductDialog open={creating} onOpenChange={setCreating} onDone={refresh} />
       <ProductImportDialog open={importing} onOpenChange={setImporting} onDone={refresh} />
       <EditProductDialog product={editing} onClose={() => setEditing(null)} onDone={refresh} />

@@ -10,7 +10,7 @@ export function GenerateSkuDialog({ open, onOpenChange, onDone }: { open: boolea
   const groups = useSkuCategoryOptions(CategoryKind.ProductGroups, open).data;
   const units = useSkuCategoryOptions(CategoryKind.Units, open).data;
   return (
-    <FormDialog open={open} onOpenChange={onOpenChange} width="xl" saving={generate.isPending}
+    <FormDialog open={open} onOpenChange={onOpenChange} saving={generate.isPending}
       config={generateSkuFormConfig({ groups: groups ?? [], units: units ?? [] })} onSubmit={(v) => generate.mutate(toGenerateSkuInput(v))} />
   );
 }
@@ -24,7 +24,7 @@ export function EditSkuDialog({ sku, onClose, onDone }: { sku: Sku | null; onClo
 function EditSkuForm({ sku, onClose, onDone }: { sku: Sku; onClose: () => void; onDone: () => void }) {
   const update = useUpdateSku(sku, () => { onClose(); onDone(); });
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} width="md" saving={update.isPending}
+    <FormDialog open onOpenChange={(o) => !o && onClose()} saving={update.isPending}
       config={editSkuFormConfig(sku)} onSubmit={(v) => update.mutate(toUpdateSkuInput(v))} />
   );
 }

@@ -15,8 +15,8 @@ export {
   type FormConfig, type FormField, type FormFieldType, type FormSidebarProps, type FormTab, type FormValues,
 } from "./FormSidebar";
 export {
-  ViewSidebar, ViewFields, ViewValue,
-  type ViewAction, type ViewConfig, type ViewData, type ViewField, type ViewFieldType, type ViewNavigation, type ViewSidebarProps, type ViewTab,
-} from "./ViewSidebar";
+  ViewDialog, ViewFields, ViewValue,
+  type ViewAction, type ViewConfig, type ViewData, type ViewField, type ViewFieldType, type ViewDialogProps, type ViewTab,
+} from "./ViewDialog";
 export { FormDialog, type FormDialogAction, type FormDialogProps } from "./FormDialog";
 export { ConfirmDialog } from "./ConfirmDialog";

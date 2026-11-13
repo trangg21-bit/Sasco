@@ -15,14 +15,19 @@ function withCurrent(options: Option[], current: { id: string | null; label: str
   return [{ value: current.id, label: current.label }, ...options];
 }
 
+/** Lưới 12 cột: mỗi ô chiếm nửa hàng. */
+const FORM_COLUMNS = 6;
+const FORM_FULL_WIDTH = 12;
+
 interface Categories { groups: CategoryOption[]; units: CategoryOption[] }
 
-const commonFields = (o: { groups: Option[]; units: Option[] }): FormConfig["fields"] => [
-  { key: ProductField.Name, type: "text", label: "Tên sản phẩm", required: true, placeholder: "VD: Áo thun SASCO", layout: { columns: 12 }, validation: { maxLength: PRODUCT_NAME_MAX_LENGTH } },
+/** Lưới 2 cột đều nhau; tên chiếm cả hàng khi không có ô mã đứng cạnh (form sửa). */
+const commonFields = (o: { groups: Option[]; units: Option[]; nameColumns: number }): FormConfig["fields"] => [
+  { key: ProductField.Name, type: "text", label: "Tên sản phẩm", required: true, placeholder: "VD: Áo thun SASCO", layout: { columns: o.nameColumns }, validation: { maxLength: PRODUCT_NAME_MAX_LENGTH } },
   { key: ProductField.ProductGroup, type: "select", label: "Nhóm hàng hóa", required: true, placeholder: "Chọn nhóm hàng hóa", searchable: true,
-    description: "Loại hàng hóa được suy ra từ nhóm.", options: o.groups, validation: { errorMessage: "Chọn nhóm hàng hóa" } },
+    options: o.groups, validation: { errorMessage: "Chọn nhóm hàng hóa" } },
   { key: ProductField.UnitId, type: "select", label: "Đơn vị tính", required: true, placeholder: "Chọn đơn vị tính", options: o.units, validation: { errorMessage: "Chọn đơn vị tính" } },
-  { key: ProductField.Description, type: "text", label: "Mô tả", layout: { columns: 12 }, validation: { maxLength: PRODUCT_DESCRIPTION_MAX_LENGTH } },
+  { key: ProductField.Description, type: "textarea", label: "Mô tả", rows: 2, layout: { columns: 12 }, validation: { maxLength: PRODUCT_DESCRIPTION_MAX_LENGTH } },
   attributesFormField(ProductField.Attributes),
 ];
 
@@ -32,10 +37,11 @@ export function createProductFormConfig(c: Categories): FormConfig {
     title: "Thêm sản phẩm",
     description: "Mã sản phẩm không đổi được sau khi tạo vì mã SKU được sinh từ mã sản phẩm.",
     submitLabel: "Thêm sản phẩm",
+    defaultColumns: FORM_COLUMNS,
     fields: [
       { key: ProductField.Code, type: "text", label: "Mã sản phẩm", required: true, placeholder: "VD: AO-THUN",
         validation: { pattern: PRODUCT_CODE_PATTERN, errorMessage: "Mã chỉ gồm chữ, số, gạch ngang hoặc gạch dưới (tối đa 30 ký tự)" } },
-      ...commonFields({ groups: groupOptions(c.groups), units: unitOptions(c.units) }),
+      ...commonFields({ groups: groupOptions(c.groups), units: unitOptions(c.units), nameColumns: FORM_COLUMNS }),
       { key: ProductField.GenerateSkus, type: "checkbox", label: "Tạo SKU", checkboxText: "Tạo luôn các SKU từ đặc tính (mỗi tổ hợp giá trị một SKU)", layout: { columns: 12 } },
     ],
   };
@@ -50,6 +56,7 @@ export function editProductFormConfig(product: Product, c: Categories): FormConf
     description: `${product.code} · Đổi đặc tính không làm thay đổi các SKU đã có; dùng "Tạo SKU tự động" ở Quản lý SKU để bổ sung SKU mới.`,
     isEdit: true,
     submitLabel: "Lưu thay đổi",
+    defaultColumns: FORM_COLUMNS,
     data: {
       [ProductField.Name]: product.name,
       [ProductField.ProductGroup]: product.productGroupId ?? "",
@@ -57,7 +64,7 @@ export function editProductFormConfig(product: Product, c: Categories): FormConf
       [ProductField.Description]: product.description,
       [ProductField.Attributes]: attributeRows(product.attributes),
     },
-    fields: commonFields({ groups, units }),
+    fields: commonFields({ groups, units, nameColumns: FORM_FULL_WIDTH }),
   };
 }
 

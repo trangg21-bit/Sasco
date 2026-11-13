@@ -25,7 +25,7 @@ export function categoryFormConfig(kind: CategoryKind, category: Category | null
       ],
       validation: { errorMessage: "Chọn loại hàng hóa" },
     }] : []),
-    { key: CategoryField.Name, type: "text", label: "Tên", required: true, layout: { columns: 8 },
+    { key: CategoryField.Name, type: "text", label: "Tên", required: true,
       validation: { maxLength: text.nameMaxLength, errorMessage: "Nhập tên" } },
     ...(kind === CategoryKind.Units ? [{ key: CategoryField.Symbol, type: "text" as const, label: "Ký hiệu", placeholder: "VD: kg", validation: { maxLength: SYMBOL_MAX_LENGTH } }] : []),
     ...(hasSortOrder(kind) ? [{ key: CategoryField.SortOrder, type: "number" as const, label: "Thứ tự hiển thị", defaultValue: 0, validation: { min: 0, max: MAX_SORT_ORDER } }] : []),
@@ -37,6 +37,7 @@ export function categoryFormConfig(kind: CategoryKind, category: Category | null
     editTitle: `Chỉnh sửa ${text.singular}`,
     description: text.description,
     isEdit: editing,
+    defaultColumns: 6,
     submitLabel: editing ? "Lưu thay đổi" : `Thêm ${text.singular}`,
     ...(category ? {
       data: {

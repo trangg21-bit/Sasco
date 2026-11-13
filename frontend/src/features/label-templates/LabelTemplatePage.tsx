@@ -3,7 +3,7 @@ import { CheckCircle2, Eye, PauseCircle, Pencil, Plus, Star, Trash2 } from "luci
 import { ConfirmDialog, SubHeader, type CommonTableHandle, type FilterValues, type RowAction, type ViewAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
-import { useRecordNavigation } from "@/hooks/use-record-navigation";
+import { useActiveRecord } from "@/hooks/use-active-record";
 import { Permission } from "@/lib/admin-api";
 import { LabelTemplateDetail } from "./components/LabelTemplateDetail";
 import { LabelTemplateFilter } from "./components/LabelTemplateFilter";
@@ -23,7 +23,7 @@ export function LabelTemplatePage() {
   const [rows, setRows] = useState<LabelTemplate[]>([]);
   const [form, setForm] = useState<{ template: LabelTemplate | null } | null>(null);
   const [removing, setRemoving] = useState<LabelTemplate | null>(null);
-  const detail = useRecordNavigation(rows);
+  const detail = useActiveRecord(rows);
 
   const refresh = () => table.current?.reloadCurrentPage();
   const setActive = useSetLabelTemplateActive(refresh);
@@ -59,7 +59,7 @@ export function LabelTemplatePage() {
         <LabelTemplateTable tableRef={table} params={filters} actions={rowActions} onRowClick={detail.open} onLoaded={setRows} />
       </Panel>
 
-      <LabelTemplateDetail template={t} onClose={detail.close} actions={detailActions} navigation={detail.navigation} />
+      <LabelTemplateDetail template={t} onClose={detail.close} actions={detailActions} />
       <LabelTemplateFormDialog open={!!form} onOpenChange={(o) => !o && setForm(null)} template={form?.template} onSaved={refresh} />
       <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} destructive confirmLabel="Xóa mẫu tem"
         title={`Xóa mẫu tem ${removing?.code ?? ""}?`}

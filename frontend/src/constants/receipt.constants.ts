@@ -74,7 +74,7 @@ export const RECEIPT_STATUS_TONE: Record<ReceiptStatus, Tone> = {
   [ReceiptStatus.Cancelled]: "danger",
 };
 
-/** Dùng cho cột trạng thái của CommonTable / ViewSidebar. */
+/** Dùng cho cột trạng thái của CommonTable / ViewDialog. */
 export const RECEIPT_STATUS_MAP = Object.fromEntries(
   Object.values(ReceiptStatus).map((s) => [s, { label: RECEIPT_STATUS_LABEL[s], tone: RECEIPT_STATUS_TONE[s] }]),
 );

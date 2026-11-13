@@ -160,7 +160,7 @@ function RootComponent() {
                 </main>
               </div>
             </div>
-            <Toaster position="top-right" richColors={false} closeButton />
+            <Toaster />
           </TooltipProvider>
         </WorkspaceProvider>
       </AuthProvider>

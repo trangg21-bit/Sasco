@@ -1,15 +1,14 @@
-import { ViewSidebar, type ViewAction, type ViewField, type ViewNavigation } from "@/components/common";
+import { ViewDialog, type ViewAction, type ViewField } from "@/components/common";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { LABEL_ELEMENT_LABEL } from "@/constants/label-template.constants";
 import type { LabelTemplate } from "@/types/label-template.types";
 import { LabelPreview } from "./LabelPreview";
 
 /** Xem chi tiết mẫu tem: thông tin chung, bản xem trước và danh sách thành phần. */
-export function LabelTemplateDetail({ template, onClose, actions, navigation }: {
+export function LabelTemplateDetail({ template, onClose, actions }: {
   template: LabelTemplate | null;
   onClose: () => void;
   actions: ViewAction[];
-  navigation?: ViewNavigation | undefined;
 }) {
   if (!template) return null;
   const fields: ViewField[] = [
@@ -34,7 +33,7 @@ export function LabelTemplateDetail({ template, onClose, actions, navigation }: 
     { key: "updatedAt", label: "Cập nhật lúc", type: "datetime" },
   ];
   return (
-    <ViewSidebar open onOpenChange={(o) => !o && onClose()} width="xl" navigation={navigation}
+    <ViewDialog open onOpenChange={(o) => !o && onClose()}
       config={{ title: template.code, subtitle: template.name, data: { ...template }, fields, actions }} />
   );
 }

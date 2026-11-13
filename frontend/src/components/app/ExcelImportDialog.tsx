@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
-import { Download, FileSpreadsheet, Loader2 } from "lucide-react";
+import { Check, Download, FileCheck2, FileSpreadsheet, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { CommonTable, type TableColumn } from "@/components/common";
+import { MODAL_WIDTH_CLASS } from "@/components/common/layout";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -64,7 +66,7 @@ export function ExcelImportDialog<TResult extends ImportCheck, TDuplicate extend
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-w-2xl gap-0 p-0">
+      <DialogContent className={cn("gap-0 p-0", MODAL_WIDTH_CLASS)}>
         <DialogHeader className="border-b border-border px-6 py-4">
           <DialogTitle className="text-base">{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -98,13 +100,12 @@ export function ExcelImportDialog<TResult extends ImportCheck, TDuplicate extend
           )}
         </div>
         <DialogFooter className="items-center border-t border-border px-6 py-3">
-          <Button type="button" variant="ghost" onClick={() => close(false)}>Đóng</Button>
           <Button type="button" variant={result ? "outline" : "default"} disabled={!file || check.isPending || applying} onClick={() => check.mutate({ file: file!, duplicates })}>
-            {check.isPending && <Loader2 className="animate-spin" />}Kiểm tra file
+            {check.isPending ? <Loader2 className="animate-spin" /> : <FileCheck2 />}Kiểm tra file
           </Button>
           {result && valid > 0 && (
             <Button type="button" disabled={applying} onClick={() => onApply(result, () => close(false))}>
-              {applying && <Loader2 className="animate-spin" />}{applyLabel(result)}
+              {applying ? <Loader2 className="animate-spin" /> : <Check />}{applyLabel(result)}
             </Button>
           )}
         </DialogFooter>
