@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { AdminStatus } from "@/lib/admin-api";
 
 type Tone = "success" | "warning" | "danger" | "info" | "neutral" | "brand";
 const toneClass: Record<Tone, string> = {
@@ -22,12 +23,14 @@ const statusTone: Record<string, Tone> = {
   "Hoàn tất": "success",
   "Đã hủy": "neutral",
   "Đang kinh doanh": "success",
-  "Tạm ngưng": "warning",
+  [AdminStatus.Suspended]: "warning",
   "Ngừng kinh doanh": "neutral",
   "Đang hợp tác": "success",
   "Tạm dừng": "neutral",
-  "Hoạt động": "success",
-  "Đã khóa": "neutral",
+  [AdminStatus.Active]: "success",
+  [AdminStatus.Locked]: "neutral",
+  [AdminStatus.SystemGroup]: "brand",
+  [AdminStatus.CustomGroup]: "neutral",
 };
 
 export function StatusBadge({

@@ -3,12 +3,14 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import logo from "@/assets/sasco-logo.png";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { currentUser } from "@/data/mock";
+import { useAuth, userInitials } from "./AuthProvider";
 import { navItems } from "./nav";
 import { pendingCount } from "./counts";
 
 export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const auth = useAuth();
+  const currentUser = { name: auth.user!.name, initials: userInitials(auth.user!.name), role: auth.user!.email };
   return (
     <aside
       className={cn(
@@ -33,7 +35,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
       </div>
       <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Điều hướng chính">
         <ul className="space-y-0.5">
-          {navItems.map((item) => {
+          {navItems.filter(item => !("permissions" in item) || auth.can(...item.permissions)).map((item) => {
             const active = path === item.to;
             const badge =
               item.to === "/nhap-kho"

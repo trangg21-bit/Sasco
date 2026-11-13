@@ -16,6 +16,7 @@ dist-ssr
 .nitro
 *.local
 *.tsbuildinfo
+.test-build
 .env
 .env.*
 !.env.example

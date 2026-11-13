@@ -25,12 +25,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { currentUser, products, warehouses, whName, receipts, issues } from "@/data/mock";
+import { products, warehouses, whName, receipts, issues } from "@/data/mock";
+import { useAuth, userInitials } from "./AuthProvider";
+import { getErrorMessage } from "@/lib/admin-api";
 import { pageTitle } from "./nav";
 import { useWorkspace } from "./workspace";
 import { alertStock } from "./counts";
 
 export function AppHeader() {
+  const auth = useAuth();
+  const currentUser = { name: auth.user!.name, initials: userInitials(auth.user!.name), role: auth.user!.email };
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { warehouse, setWarehouse } = useWorkspace();
   const navigate = useNavigate();
@@ -167,7 +171,7 @@ export function AppHeader() {
               Đổi mật khẩu
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => toast("Đã đăng xuất (mẫu)")}>
+            <DropdownMenuItem onClick={() => { void auth.logout().catch(error => toast.error(getErrorMessage(error))); }}>
               Đăng xuất
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -12,7 +12,7 @@ export class ApiErrorFilter implements ExceptionFilter {
     else if (error instanceof ZodError) { status = 400; message = error.issues.map(i => i.message).join("; "); }
     else if (typeof error === "object" && error !== null && "code" in error) {
       if (error.code === PostgresError.Unique) { status = 409; message = "Mã, tên nhóm hoặc email đã tồn tại."; }
-      if (error.code === PostgresError.ForeignKey) { status = 409; message = "Dữ liệu đang được sử dụng hoặc mục được chọn không còn tồn tại."; }
+      if (error.code === PostgresError.ForeignKey || error.code === PostgresError.Restrict) { status = 409; message = "Dữ liệu đang được sử dụng hoặc mục được chọn không còn tồn tại."; }
       if (error.code === PostgresError.InvalidValue) { status = 400; message = "Mã định danh không hợp lệ."; }
     }
     if (status === 500) console.error("API request failed", error instanceof Error ? error.name : "UnknownError");

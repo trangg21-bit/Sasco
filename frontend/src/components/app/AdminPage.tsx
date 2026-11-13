@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import {
   AdminResource,
+  AdminStatus,
   ApiRoute,
   FilterValue,
   HttpMethod,
@@ -69,7 +70,7 @@ import {
   useTable,
 } from "./table-kit";
 
-const StatusLabel = { Active: "Hoạt động", Locked: "Đã khóa" } as const;
+const StatusLabel = AdminStatus;
 const resourceInfo = {
   [AdminResource.Users]: {
     title: "Người dùng",
@@ -183,7 +184,7 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
           code: entity.description,
           detail: `${entity.permissions.length} quyền`,
           scope: `${entity.userIds.length} người dùng`,
-          status: entity.system ? "Nhóm hệ thống" : "Nhóm tùy chỉnh",
+          status: entity.system ? AdminStatus.SystemGroup : AdminStatus.CustomGroup,
           entity,
         }));
       case AdminResource.Shifts:
@@ -203,7 +204,7 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
           code: entity.code,
           detail: entity.type === WarehouseType.Warehouse ? "Kho" : "Cửa hàng",
           scope: entity.address,
-          status: entity.active ? StatusLabel.Active : "Tạm ngưng",
+          status: entity.active ? StatusLabel.Active : AdminStatus.Suspended,
           entity,
         }));
     }

@@ -10,4 +10,4 @@ export const AuthRoute = { Root: "auth", Status: "status", Setup: "setup", Login
 export const AdminRoute = { Root: "admin", Data: "data", Id: ":id" } as const;
 export const UserAction = { Active: "active" } as const;
 export const SecurityKey = { Permission: "permission", SessionCookie: "sasco_session" } as const;
-export const PostgresError = { Unique: "23505", ForeignKey: "23503", InvalidValue: "22P02" } as const;
+export const PostgresError = { Unique: "23505", ForeignKey: "23503", Restrict: "23001", InvalidValue: "22P02" } as const;

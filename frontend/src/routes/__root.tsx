@@ -153,7 +153,7 @@ function RootComponent() {
               <div className="flex min-w-0 flex-1 flex-col">
                 <AppHeader />
                 <main className="flex-1 px-5 pb-6 pt-1">
-                  <div className="mx-auto max-w-[1260px]">
+                  <div className="w-full min-w-0">
                     <Outlet />
                   </div>
                 </main>

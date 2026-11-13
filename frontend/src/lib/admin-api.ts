@@ -34,6 +34,8 @@ export const FilterValue = {
   Locked: "locked",
   None: "none",
 } as const;
+export const AdminStatus = { Active: "Hoạt động", Locked: "Đã khóa", Suspended: "Tạm ngưng", SystemGroup: "Nhóm hệ thống", CustomGroup: "Nhóm tùy chỉnh" } as const;
+export const AppRoute = { Users: "/nguoi-dung", Groups: "/nhom-nguoi-dung", Shifts: "/ca-lam-viec", Warehouses: "/kho-cua-hang" } as const;
 export interface AdminUser {
   id: string;
   name: string;
@@ -93,7 +95,7 @@ export class ApiError extends Error {
 }
 export async function api<T>(route: string, method?: string, data?: unknown): Promise<T> {
   const origin =
-    import.meta.env.VITE_API_URL ??
+    import.meta.env["VITE_API_URL"] ??
     `${window.location.protocol}//${window.location.hostname}:3001/api`;
   const response = await fetch(`${origin}${route}`, {
     credentials: "include",
