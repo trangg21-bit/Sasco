@@ -51,9 +51,9 @@ import {
   type AdminUser,
   type AdminWarehouse,
 } from "@/lib/admin-api";
+import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";
 import { NameCell } from "./Avatar";
-import { DetailSheet } from "./DetailSheet";
 import { KpiCard, KpiRow } from "./KpiCard";
 import { PageHeader, Panel, Toolbar } from "./PageHeader";
 import { StatusBadge } from "./StatusBadge";
@@ -278,17 +278,33 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
       );
     }
     if (resource === AdminResource.Warehouses)
-      fields.push(["Thành viên", names((row.entity as AdminWarehouse).userIds, data!.users)]);
+      fields.push([
+        "Danh sách nhân sự",
+        names((row.entity as AdminWarehouse).userIds, data!.users),
+      ]);
     if (resource === AdminResource.Groups) {
       const group = row.entity as AdminGroup;
+      const grantedPermissions = data!.permissionCatalog.filter((p) =>
+        group.permissions.includes(p.key),
+      );
       fields.push(
-        ["Thành viên", names(group.userIds, data!.users)],
+        ["Danh sách thành viên", names(group.userIds, data!.users)],
         [
           "Chi tiết quyền",
-          data!.permissionCatalog
-            .filter((p) => group.permissions.includes(p.key))
-            .map((p) => p.label)
-            .join(", ") || "Chưa cấp quyền",
+          grantedPermissions.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {grantedPermissions.map((p) => (
+                <span
+                  key={p.key}
+                  className="inline-flex items-center rounded-md border border-border/70 bg-muted/60 px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs"
+                >
+                  {p.label}
+                </span>
+              ))}
+            </div>
+          ) : (
+            "Chưa cấp quyền"
+          ),
         ],
       );
     }
@@ -511,28 +527,51 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
               />
             )}
             {selected && (
-              <DetailSheet
-                open
+              <Dialog
+                open={selected !== null}
                 onOpenChange={(open) => {
                   if (!open) setSelected(null);
                 }}
-                title={selected.name}
-                subtitle={`Chi tiết ${info.single}`}
-                fields={detailFields(selected)}
               >
-                {canWrite && (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setEditor({ entity: selected.entity });
-                      setSelected(null);
-                    }}
-                  >
-                    <Pencil className="size-4" />
-                    Chỉnh sửa
-                  </Button>
-                )}
-              </DetailSheet>
+                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+                  <DialogHeader className="border-b border-border/60 pb-3.5 text-left">
+                    <div className="flex items-center gap-2.5">
+                      <DialogTitle className="num text-xl font-bold">{selected.name}</DialogTitle>
+                      {selected.status && <StatusBadge status={selected.status} />}
+                    </div>
+                    <DialogDescription className="text-xs text-muted-foreground">
+                      Chi tiết {info.single}
+                    </DialogDescription>
+                  </DialogHeader>
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-4 py-4 sm:grid-cols-2 text-sm">
+                    {detailFields(selected).map(([k, v], index) => {
+                      const isFull = k === "Chi tiết quyền" || k === "Mô tả" || k === "Địa chỉ";
+                      return (
+                        <div key={`${k}-${index}`} className={cn(isFull && "sm:col-span-2")}>
+                          <dt className="text-xs font-medium text-muted-foreground">{k}</dt>
+                          <dd className="mt-1 font-medium text-foreground">{v}</dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                  <DialogFooter className="flex items-center justify-end gap-2 border-t border-border/60 pt-3">
+                    <Button variant="outline" onClick={() => setSelected(null)}>
+                      Đóng
+                    </Button>
+                    {canWrite && (
+                      <Button
+                        onClick={() => {
+                          setEditor({ entity: selected.entity });
+                          setSelected(null);
+                        }}
+                      >
+                        <Pencil className="size-4" />
+                        Chỉnh sửa
+                      </Button>
+                    )}
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             )}
           </>
         )
@@ -568,6 +607,7 @@ interface FormState {
   name: string;
   email: string;
   password: string;
+  confirmPassword: string;
   active: boolean;
   shiftId: string;
   groupIds: string[];
@@ -604,6 +644,7 @@ function EntityEditor({
     name: entity?.name ?? "",
     email: user?.email ?? "",
     password: "",
+    confirmPassword: "",
     active: user?.active ?? warehouse?.active ?? true,
     shiftId: user?.shiftId ?? FilterValue.None,
     groupIds: user?.groupIds ?? [],
@@ -624,6 +665,20 @@ function EntityEditor({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
+    if (resource === AdminResource.Users) {
+      if (!entity && !form.password) {
+        setError("Vui lòng nhập mật khẩu cho tài khoản mới.");
+        return;
+      }
+      if (form.password && form.password.length < 10) {
+        setError("Mật khẩu phải có ít nhất 10 ký tự.");
+        return;
+      }
+      if (form.password && form.password !== form.confirmPassword) {
+        setError("Mật khẩu nhập lại không khớp với mật khẩu đã nhập.");
+        return;
+      }
+    }
     setBusy(true);
     let payload: object;
     switch (resource) {
@@ -697,77 +752,129 @@ function EntityEditor({
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5">
           <fieldset disabled={busy} className="space-y-4">
-            <Field label="Tên *" id="entity-name">
-              <Input
-                id="entity-name"
-                required
-                maxLength={150}
-                value={form.name}
-                onChange={(e) => set("name", e.target.value)}
-              />
-            </Field>
-            {resource === AdminResource.Users && (
+            {resource === AdminResource.Users ? (
               <>
-                <Field label="Email *" id="entity-email">
-                  <Input
-                    id="entity-email"
-                    type="email"
-                    required
-                    maxLength={254}
-                    autoComplete="off"
-                    value={form.email}
-                    onChange={(e) => set("email", e.target.value)}
-                  />
-                </Field>
-                <Field
-                  label={entity ? "Mật khẩu mới (để trống nếu giữ nguyên)" : "Mật khẩu *"}
-                  id="entity-password"
-                >
-                  <Input
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="Tên *" id="entity-name">
+                    <Input
+                      id="entity-name"
+                      required
+                      maxLength={150}
+                      placeholder="Họ và tên"
+                      value={form.name}
+                      onChange={(e) => set("name", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Email *" id="entity-email">
+                    <Input
+                      id="entity-email"
+                      type="email"
+                      required
+                      maxLength={254}
+                      autoComplete="off"
+                      placeholder="email@sasco.com.vn"
+                      value={form.email}
+                      onChange={(e) => set("email", e.target.value)}
+                    />
+                  </Field>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field
+                    label={entity ? "Mật khẩu mới (để trống nếu giữ nguyên)" : "Mật khẩu *"}
                     id="entity-password"
-                    type="password"
-                    autoComplete="new-password"
-                    required={!entity}
-                    minLength={10}
-                    maxLength={128}
-                    value={form.password}
-                    onChange={(e) => set("password", e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
+                  >
+                    <Input
+                      id="entity-password"
+                      type="password"
+                      autoComplete="new-password"
+                      required={!entity}
+                      minLength={10}
+                      maxLength={128}
+                      placeholder="Ít nhất 10 ký tự"
+                      value={form.password}
+                      onChange={(e) => set("password", e.target.value)}
+                    />
+                  </Field>
+                  <Field
+                    label={entity ? "Nhập lại mật khẩu mới" : "Nhập lại mật khẩu *"}
+                    id="entity-confirm-password"
+                  >
+                    <Input
+                      id="entity-confirm-password"
+                      type="password"
+                      autoComplete="new-password"
+                      required={!entity || Boolean(form.password)}
+                      minLength={form.password ? 10 : undefined}
+                      maxLength={128}
+                      placeholder="Xác nhận mật khẩu"
+                      value={form.confirmPassword}
+                      onChange={(e) => set("confirmPassword", e.target.value)}
+                    />
+                  </Field>
+                </div>
+                {(!entity || form.password) && (
+                  <p className="-mt-2 text-xs text-muted-foreground">
                     Ít nhất 10 ký tự. Đổi mật khẩu sẽ kết thúc các phiên đăng nhập cũ.
                   </p>
-                </Field>
-                <Field label="Ca làm việc" id="entity-shift">
-                  <Select value={form.shiftId} onValueChange={(v) => set("shiftId", v)}>
-                    <SelectTrigger id="entity-shift">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={FilterValue.None}>Chưa phân ca</SelectItem>
-                      {data.shifts.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name} · {s.startTime} – {s.endTime}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <CheckList
-                  title="Nhóm người dùng"
-                  options={data.groups.map((g) => ({ id: g.id, label: g.name }))}
-                  value={form.groupIds}
-                  onChange={(v) => set("groupIds", v)}
-                />
-                <CheckList
-                  title="Phạm vi kho/cửa hàng"
-                  options={data.warehouses.map((w) => ({
-                    id: w.id,
-                    label: `${w.code} · ${w.name}`,
-                  }))}
-                  value={form.warehouseIds}
-                  onChange={(v) => set("warehouseIds", v)}
-                />
+                )}
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
+                  <Field label="Ca làm việc" id="entity-shift">
+                    <Select value={form.shiftId} onValueChange={(v) => set("shiftId", v)}>
+                      <SelectTrigger id="entity-shift">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={FilterValue.None}>Chưa phân ca</SelectItem>
+                        {data.shifts.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name} · {s.startTime} – {s.endTime}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <div className="flex h-10 items-center gap-3 rounded-lg border border-border bg-muted/20 px-3">
+                    <Switch
+                      id="entity-active"
+                      checked={form.active}
+                      onCheckedChange={(v) => set("active", v)}
+                    />
+                    <Label htmlFor="entity-active" className="cursor-pointer text-sm font-medium">
+                      Tài khoản hoạt động
+                    </Label>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <CheckList
+                    title="Nhóm người dùng"
+                    options={data.groups.map((g) => ({ id: g.id, label: g.name }))}
+                    value={form.groupIds}
+                    onChange={(v) => set("groupIds", v)}
+                  />
+                  <CheckList
+                    title="Phạm vi kho/cửa hàng"
+                    options={data.warehouses.map((w) => ({
+                      id: w.id,
+                      label: `${w.code} · ${w.name}`,
+                    }))}
+                    value={form.warehouseIds}
+                    onChange={(v) => set("warehouseIds", v)}
+                  />
+                </div>
               </>
+            ) : (
+              <Field label="Tên *" id="entity-name">
+                <Input
+                  id="entity-name"
+                  required
+                  maxLength={150}
+                  value={form.name}
+                  onChange={(e) => set("name", e.target.value)}
+                />
+              </Field>
             )}
             {(resource === AdminResource.Shifts || resource === AdminResource.Warehouses) && (
               <Field label="Mã *" id="entity-code">
@@ -869,16 +976,14 @@ function EntityEditor({
                 onChange={(v) => set("userIds", v)}
               />
             )}
-            {(resource === AdminResource.Users || resource === AdminResource.Warehouses) && (
+            {resource === AdminResource.Warehouses && (
               <div className="flex items-center gap-3">
                 <Switch
                   id="entity-active"
                   checked={form.active}
                   onCheckedChange={(v) => set("active", v)}
                 />
-                <Label htmlFor="entity-active">
-                  {resource === AdminResource.Users ? "Tài khoản hoạt động" : "Đang hoạt động"}
-                </Label>
+                <Label htmlFor="entity-active">Đang hoạt động</Label>
               </div>
             )}
           </fieldset>

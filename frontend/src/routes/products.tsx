@@ -48,7 +48,7 @@ import {
 } from "@/data/mock";
 import { fmtNum, fmtVnd } from "@/lib/format";
 
-export const Route = createFileRoute("/hang-hoa")({
+export const Route = createFileRoute("/products")({
   head: () => ({
     meta: [
       { title: "Hàng hóa · SASCO Quản lý kho" },

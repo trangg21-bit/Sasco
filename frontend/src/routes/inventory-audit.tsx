@@ -27,7 +27,7 @@ import { stock, stockCounts as seed, warehouses, whName, type StockCount } from 
 import { fmtNum, fmtVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/kiem-ke")({
+export const Route = createFileRoute("/inventory-audit")({
   head: () => ({
     meta: [
       { title: "Kiểm kê · SASCO Quản lý kho" },
