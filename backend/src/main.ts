@@ -8,7 +8,12 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api");
-  app.enableCors({ origin: appOrigins, credentials: true });
+  app.enableCors({
+    origin: true,
+    credentials: true,
+    methods: "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS",
+    allowedHeaders: "*",
+  });
   app.use((_request: IncomingMessage, response: ServerResponse, next: () => void) => {
     response.setHeader("Cache-Control", "no-store");
     next();
