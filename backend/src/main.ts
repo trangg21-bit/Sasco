@@ -12,7 +12,13 @@ async function bootstrap() {
     origin: true,
     credentials: true,
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS",
-    allowedHeaders: "*",
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Requested-With",
+      "Accept",
+      "Origin",
+    ],
   });
   app.use((_request: IncomingMessage, response: ServerResponse, next: () => void) => {
     response.setHeader("Cache-Control", "no-store");
