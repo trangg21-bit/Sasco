@@ -18,6 +18,15 @@ export function useProfile(enabled: boolean) {
   });
 }
 
+/** Đổi mật khẩu của chính người dùng. */
+export function useChangePassword(onDone: () => void) {
+  return useApiMutation<{ currentPassword: string; newPassword: string }, { success: boolean }>({
+    mutationFn: (input) => profileService.changePassword(input),
+    success: { title: "Đã đổi mật khẩu", description: "Các thiết bị khác đã được đăng xuất." },
+    onSuccess: onDone,
+  });
+}
+
 /** Đặt (data URL) hoặc xóa (null) ảnh đại diện; cập nhật ngay ảnh ở mọi nơi đang hiển thị. */
 export function useUpdateAvatar() {
   const queryClient = useQueryClient();

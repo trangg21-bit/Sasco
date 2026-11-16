@@ -32,6 +32,7 @@ import { AppRoute, getErrorMessage, Permission } from "@/lib/admin-api";
 import { useDashboardNotifications } from "@/hooks/dashboard.hooks";
 import { TOUR_ATTRIBUTE, TourTarget } from "@/constants/onboarding.constants";
 import { useOnboarding } from "@/features/onboarding/OnboardingProvider";
+import { ChangePasswordDialog } from "@/features/profile/ChangePasswordDialog";
 import { ProfileDialog } from "@/features/profile/ProfileDialog";
 import { pageTitle } from "./nav";
 import { useWorkspace } from "./workspace";
@@ -50,6 +51,7 @@ export function AppHeader() {
   const [open, setOpen] = useState(false);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
 
   const results = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -187,7 +189,7 @@ export function AppHeader() {
             <DropdownMenuItem onClick={() => window.setTimeout(() => setProfileOpen(true), 200)}>
               Thông tin cá nhân
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => toast("Mở trang đổi mật khẩu (mẫu)")}>
+            <DropdownMenuItem onClick={() => window.setTimeout(() => setPasswordOpen(true), 200)}>
               Đổi mật khẩu
             </DropdownMenuItem>
             {/* Đợi menu đóng xong (Radix trả tiêu điểm về nút mở) rồi mới bật hướng dẫn. */}
@@ -206,6 +208,7 @@ export function AppHeader() {
         </DropdownMenu>
       </div>
       <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
+      <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
     </header>
   );
 }

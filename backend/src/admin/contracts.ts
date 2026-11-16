@@ -39,6 +39,10 @@ export const password = z.string().min(10, "Mật khẩu cần ít nhất 10 ký
 export const avatarSchema = z.object({
   avatar: z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/, "Ảnh không hợp lệ").max(90_000, "Ảnh quá lớn").nullable(),
 }).strict();
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại").max(128),
+  newPassword: password,
+}).strict();
 export const identitySchema = z.object({ name, email, password }).strict();
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase(),
