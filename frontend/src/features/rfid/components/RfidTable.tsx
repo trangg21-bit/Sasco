@@ -15,6 +15,7 @@ const columns: TableColumn<RfidTag>[] = [
   { key: key("skuName"), title: "Tên hàng", maxLength: 30 },
   { key: key("status"), title: "Trạng thái", type: "status", statusMap: RFID_STATUS_MAP },
   { key: key("warehouseName"), title: "Kho hiện tại", render: (t) => t.warehouseName ?? "—" },
+  { key: key("areaName"), title: "Khu vực / Quầy", render: (t) => t.areaName ?? <span className="text-muted-foreground">—</span> },
   { key: key("labelTemplateName"), title: "Mẫu tem", render: (t) => t.labelTemplateName ?? <span className="text-muted-foreground">—</span> },
   { key: key("stockedAt"), title: "Vào kho", type: "datetime" },
   { key: key("createdAt"), title: "Ngày tạo", type: "datetime" },

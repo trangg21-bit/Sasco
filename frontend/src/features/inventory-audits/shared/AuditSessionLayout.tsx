@@ -12,7 +12,6 @@ import { inventoryAuditService } from "@/services/inventory-audit.service";
 import {
   AUDIT_STATUS_MAP,
   AuditAction,
-  AuditOpeningSource,
   AuditRead,
   AuditStatus,
 } from "@/constants/inventory-audit.constants";
@@ -69,8 +68,8 @@ export function AuditSessionLayout({
   const actual =
     a.status === AuditStatus.Counting
       ? detail.reads.filter(
-          (r) => r.runId === a.selectedRunId && r.classification === AuditRead.Valid,
-        ).length
+        (r) => r.runId === a.selectedRunId && r.classification === AuditRead.Valid,
+      ).length
       : detail.lines.reduce((n, l) => n + (l.actualQuantity ?? 0), 0);
   return (
     <>
@@ -88,12 +87,12 @@ export function AuditSessionLayout({
           },
           ...(auth.can(Permission.AuditsWrite) && !terminal
             ? [
-                {
-                  label: "Hủy phiên",
-                  variant: "outline" as const,
-                  onClick: () => setCancelling(true),
-                },
-              ]
+              {
+                label: "Hủy phiên",
+                variant: "outline" as const,
+                onClick: () => setCancelling(true),
+              },
+            ]
             : []),
         ]}
       >
@@ -116,12 +115,6 @@ export function AuditSessionLayout({
           />
         </div>
       </Panel>
-      {a.openingSource === AuditOpeningSource.Initial && (
-        <p className="mb-4 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          Phiên khởi tạo: tồn đầu kỳ được chụp tại thời điểm tạo phiên. Các phiên sau kế thừa bàn
-          giao và tính biến động trong ca.
-        </p>
-      )}
       <KpiRow>
         <KpiCard
           icon={Boxes}
