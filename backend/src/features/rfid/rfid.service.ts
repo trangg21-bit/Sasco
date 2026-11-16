@@ -91,6 +91,88 @@ export class RfidService {
     return { items: epcs.map(e => rows.find(r => r.epc === e)).filter((r): r is RfidTagView => !!r), notFound: epcs.filter(e => !found.has(e)) };
   }
 
+  /**
+   * Quét và kiểm tra hàng theo mã EPC/Barcode:
+   * Kiểm tra thông tin sản phẩm, trạng thái thẻ (in_stock, sold, lost, created, void),
+   * và số lượng hàng tồn kho thực tế.
+   */
+  async scan(actor: SessionUser, input: { epc: string; warehouseId?: string }) {
+    const rawCode = input.epc.trim();
+    // 1. Tìm theo EPC hoặc SKU code
+    const query = `${SELECT} WHERE (t.epc = $1 OR UPPER(t.epc) = UPPER($1) OR k.code = $1) LIMIT 1`;
+    const res = await this.db.pool.query(query, [rawCode]);
+
+    if (!res.rowCount) {
+      return {
+        found: false,
+        epc: rawCode,
+        status: null,
+        statusLabel: "Không tìm thấy",
+        inStock: false,
+        stockQuantity: 0,
+        product: null,
+        location: null,
+        stockedAt: null,
+        scannedAt: new Date(),
+        message: "Mã RFID/Barcode chưa được đăng ký trong hệ thống SASCO.",
+      };
+    }
+
+    const tag: RfidTagView = res.rows[0];
+    const targetWarehouseId = input.warehouseId || tag.warehouseId;
+
+    // 2. Lấy số lượng tồn kho của SKU này
+    let stockQuantity = 0;
+    if (targetWarehouseId) {
+      const balanceRes = await this.db.pool.query(
+        `SELECT COALESCE(quantity, 0) AS quantity FROM sasco.inventory_balances WHERE warehouse_id = $1 AND sku_id = $2`,
+        [targetWarehouseId, tag.skuId],
+      );
+      if (balanceRes.rowCount) {
+        stockQuantity = Number(balanceRes.rows[0].quantity) || 0;
+      }
+    } else {
+      const balanceRes = await this.db.pool.query(
+        `SELECT COALESCE(SUM(quantity), 0) AS quantity FROM sasco.inventory_balances WHERE sku_id = $1`,
+        [tag.skuId],
+      );
+      if (balanceRes.rowCount) {
+        stockQuantity = Number(balanceRes.rows[0].quantity) || 0;
+      }
+    }
+
+    const inStock = tag.status === RfidStatus.InStock && stockQuantity > 0;
+    const statusLabel = STATUS_LABEL[tag.status as RfidStatusValue] || tag.status;
+
+    return {
+      found: true,
+      epc: tag.epc,
+      status: tag.status,
+      statusLabel,
+      inStock,
+      stockQuantity,
+      product: {
+        skuId: tag.skuId,
+        skuCode: tag.skuCode,
+        skuName: tag.skuName,
+        productName: tag.productName,
+        unit: tag.unit,
+      },
+      location: {
+        warehouseId: tag.warehouseId,
+        warehouseName: tag.warehouseName,
+        areaId: tag.areaId,
+        areaName: tag.areaName,
+        areaCode: tag.areaCode,
+      },
+      stockedAt: tag.stockedAt,
+      scannedAt: new Date(),
+      message: inStock
+        ? `Sản phẩm "${tag.productName || tag.skuName}" đang có sẵn trong kho (${stockQuantity} ${tag.unit || 'đơn vị'}).`
+        : `Sản phẩm "${tag.productName || tag.skuName}" hiện trạng thái: ${statusLabel} (Tồn kho: ${stockQuantity}).`,
+    };
+  }
+
   /** Tạo hàng loạt RFID `created` cho SKU. */
   async generate(actor: SessionUser, input: GenerateRfidInput): Promise<{ skuId: string; quantity: number; labelTemplateId: string | null; items: { id: string; epc: string }[] }> {
     return this.db.transaction(async client => {

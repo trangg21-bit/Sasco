@@ -52,6 +52,12 @@ export const assignLabelSchema = z.object({
 }).strict().refine(v => (v.rfidIds === undefined) !== (v.skuId === undefined), "Truyền danh sách RFID hoặc SKU, không truyền cả hai");
 
 export const rfidIdSchema = id;
+export const scanTagSchema = z.object({
+  epc: z.string().trim().min(1, "Nhập hoặc quét mã RFID/EPC cần kiểm tra").max(128),
+  warehouseId: id.optional().or(z.literal("").transform(() => undefined)),
+});
+
+export type ScanTagInput = z.infer<typeof scanTagSchema>;
 export type GenerateRfidInput = z.infer<typeof generateRfidSchema>;
 export type RfidListQuery = z.infer<typeof rfidListQuery>;
 export type ChangeStatusInput = z.infer<typeof changeStatusSchema>;

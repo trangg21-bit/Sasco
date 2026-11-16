@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import { Permission } from "../../admin/keys";
 import { AuthRequest, OriginGuard, RequirePermission, SessionGuard } from "../../admin/security";
-import { assignLabelSchema, changeStatusSchema, generateRfidSchema, lookupQuery, rfidIdSchema, rfidListQuery } from "./dto/rfid.dto";
+import { assignLabelSchema, changeStatusSchema, generateRfidSchema, lookupQuery, rfidIdSchema, rfidListQuery, scanTagSchema } from "./dto/rfid.dto";
 import { skuOptionsQuery } from "../skus/dto/sku.dto";
 import { RfidService } from "./rfid.service";
 
@@ -28,6 +28,24 @@ export class RfidController {
   /** Phải khai báo trước `:id` để "lookup" không bị hiểu là id. */
   @Get("lookup") @RequirePermission(Permission.RfidRead)
   lookup(@Req() req: AuthRequest, @Query() query: unknown) { return this.service.lookup(req.user, lookupQuery.parse(query).epc); }
+
+  /**
+   * Quét kiểm tra hàng và trạng thái thẻ RFID:
+   * GET /api/rfid/scan?epc=...
+   */
+  @Get("scan") @RequirePermission(Permission.RfidRead)
+  scanGet(@Req() req: AuthRequest, @Query() query: unknown) {
+    return this.service.scan(req.user, scanTagSchema.parse(query));
+  }
+
+  /**
+   * Quét kiểm tra hàng và trạng thái thẻ RFID:
+   * POST /api/rfid/scan với body { epc: "..." }
+   */
+  @Post("scan") @RequirePermission(Permission.RfidRead)
+  scanPost(@Req() req: AuthRequest, @Body() body: unknown) {
+    return this.service.scan(req.user, scanTagSchema.parse(body));
+  }
 
   @Get(":id") @RequirePermission(Permission.RfidRead)
   get(@Req() req: AuthRequest, @Param("id") id: string) { return this.service.get(req.user, rfidIdSchema.parse(id)); }
