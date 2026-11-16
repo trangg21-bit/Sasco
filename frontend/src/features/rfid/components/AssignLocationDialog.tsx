@@ -26,6 +26,7 @@ export function AssignLocationDialog({
 
   const isSelectionMode = !!tags && tags.length > 0;
   const defaultWarehouseId = isSelectionMode ? tags[0]?.warehouseId : (warehouses[0]?.id ?? "");
+  const defaultAreaId = isSelectionMode && tags.length === 1 ? (tags[0]?.areaId ?? undefined) : undefined;
 
   return (
     <FormDialog
@@ -67,12 +68,14 @@ export function AssignLocationDialog({
             label: "Khu vực",
             type: "template",
             required: true,
+            defaultValue: defaultAreaId,
             render: ({ value, set, values }) => {
               const currentWh = String(values["warehouseId"] ?? defaultWarehouseId);
               const availableAreas = areas.filter((ar) => ar.warehouseId === currentWh);
+              const currentVal = typeof value === "string" ? value : (defaultAreaId ?? null);
               return (
                 <ComboSelect
-                  value={typeof value === "string" ? value : null}
+                  value={currentVal}
                   onChange={set}
                   placeholder={
                     availableAreas.length === 0

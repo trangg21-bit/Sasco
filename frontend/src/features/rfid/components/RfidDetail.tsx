@@ -11,6 +11,7 @@ const fields: ViewField[] = [
   { key: "productName", label: "Sản phẩm" },
   { key: "unit", label: "Đơn vị tính" },
   { key: "warehouseName", label: "Kho hiện tại" },
+  { key: "areaName", label: "Khu vực / Quầy kệ" },
   { key: "labelTemplateName", label: "Mẫu tem" },
   { key: "stockedAt", label: "Vào kho lúc", type: "datetime" },
   { key: "receiptLineId", label: "Dòng phiếu nhập" },

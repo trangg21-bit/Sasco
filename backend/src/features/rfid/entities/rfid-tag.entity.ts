@@ -33,5 +33,8 @@ export interface RfidTagView extends RfidTag {
   productName: string;
   unit: string;
   warehouseName: string | null;
+  areaId: string | null;
+  areaName: string | null;
+  areaCode: string | null;
   labelTemplateName: string | null;
 }
