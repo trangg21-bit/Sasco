@@ -151,6 +151,26 @@ export function DataTable({ children, minWidth = 960, maxHeight, className }: { 
   );
 }
 
+/**
+ * Trạng thái "không có dữ liệu" dùng chung (bảng, biểu đồ, danh sách): biểu tượng hộp thư trong ô tròn góc, tiêu đề, dòng gợi ý.
+ * Nội dung luôn nằm chính giữa vùng chứa; muốn căn giữa theo chiều dọc trong một khung cố định thì đặt chiều cao cho `className`
+ * (vd. `h-[17rem]`).
+ */
+export function EmptyState({ title, hint, className, children }: { title: string; hint?: string | undefined; className?: string | undefined; children?: ReactNode }) {
+  return (
+    <div className={cn("grid place-items-center px-4 py-10 text-center", className)}>
+      <div>
+        <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted">
+          <Inbox className="size-6 text-muted-foreground" />
+        </div>
+        <p className="mt-3 text-[13px] font-medium">{title}</p>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function EmptyRow({ colSpan, onReset }: { colSpan: number; onReset?: () => void }) {
   return (
     <tr>

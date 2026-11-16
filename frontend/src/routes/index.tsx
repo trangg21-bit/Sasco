@@ -19,7 +19,7 @@ import {
 } from "recharts";
 import { useAuth } from "@/components/app/AuthProvider";
 import { PageHeader, Panel } from "@/components/app/PageHeader";
-import { FilterSelect, useAppliedFilters } from "@/components/app/table-kit";
+import { EmptyState, FilterSelect, useAppliedFilters } from "@/components/app/table-kit";
 import { CommonTable, type TableColumn } from "@/components/common";
 import { ATTENTION_STATUS_LABEL } from "@/constants/dashboard.constants";
 import { PeriodFilter } from "@/features/dashboard/PeriodFilter";
@@ -48,6 +48,9 @@ export const Route = createFileRoute("/")({
 });
 
 const ALL = "all";
+/** Chiều cao vùng thân của các khung biểu đồ / danh sách; trạng thái trống dùng cùng chiều cao để biểu tượng nằm chính giữa khung. */
+const BODY_HEIGHT = "h-[17rem]";
+const BODY_HEIGHT_REM = "17rem";
 const PIE_COLORS = [
   "var(--chart-1)",
   "var(--chart-3)",
@@ -284,12 +287,7 @@ function Dashboard() {
           }
         >
           {recentReceipts.length === 0 ? (
-            <div className="px-5 py-12 text-center">
-              <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted">
-                <PackagePlus className="size-6 text-muted-foreground" />
-              </div>
-              <p className="mt-3 text-sm font-medium">Chưa có phiếu nhập</p>
-            </div>
+            <EmptyState className={BODY_HEIGHT} title="Chưa có phiếu nhập" hint="Phiếu nhập đã hoàn tất sẽ hiện ở đây." />
           ) : (
             <ul>
               {recentReceipts.map((r) => (
@@ -325,9 +323,7 @@ function Dashboard() {
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
         <Panel title="Cơ cấu giá trị tồn theo nhóm hàng">
           {pie.length === 0 ? (
-            <div className="px-5 py-12 text-center text-sm text-muted-foreground">
-              Không có dữ liệu tồn kho tại kho này.
-            </div>
+            <EmptyState className={BODY_HEIGHT} title="Chưa có dữ liệu tồn kho" hint="Kho đang chọn chưa có hàng tồn." />
           ) : (
             <div className="h-[17rem] px-2 py-3">
               <ResponsiveContainer width="100%" height="100%">
@@ -412,7 +408,7 @@ function Dashboard() {
             data={attention.items}
             pageSize={5}
             minWidth={700}
-            minHeight={0}
+            minHeight={BODY_HEIGHT_REM}
             emptyText="Tồn kho đang ổn"
             emptyHint="Chưa có mã hàng nào hết hoặc sắp hết."
           />

@@ -41,7 +41,8 @@ export const avatarSchema = z.object({
 }).strict();
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại").max(128),
-  newPassword: password,
+  // Tự đổi mật khẩu không ép độ dài tối thiểu (khác với tạo / đặt lại mật khẩu bởi quản trị)
+  newPassword: z.string().min(1, "Nhập mật khẩu mới").max(128),
 }).strict();
 export const identitySchema = z.object({ name, email, password }).strict();
 export const loginSchema = z.object({

@@ -25,7 +25,8 @@ import { toast } from "sonner";
 import logo from "@/assets/sasco-logo.png";
 import loginBg from "@/assets/login-bg.jpg";
 import loginHero from "@/assets/login-hero.jpg";
-import loginPetal from "@/assets/login-petal.png";
+// ?no-inline: giữ SVG thành tệp riêng, không để Vite nhúng thành data URI
+import loginPetal from "@/assets/login-petal.svg?no-inline";
 import {
   api,
   ApiRoute,
@@ -181,12 +182,12 @@ function LoginScreen({
 
           {/* Cột phải: Form đăng nhập / khởi tạo */}
           <div className="relative flex flex-col justify-between overflow-hidden bg-white p-8 sm:p-10 lg:p-12 xl:p-14">
-            {/* Logo cánh hoa SASCO làm mờ ở góc trên bên phải */}
+            {/* Biểu tượng SASCO (vector, một màu) làm họa tiết ở góc trên bên phải */}
             <img
               src={loginPetal}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute -right-10 -top-10 size-60 sm:size-72 select-none opacity-40"
+              className="pointer-events-none absolute -right-14 -top-14 size-64 select-none opacity-70 sm:size-80"
             />
 
             <div className="relative z-10">

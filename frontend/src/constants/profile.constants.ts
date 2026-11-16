@@ -8,9 +8,6 @@ export enum ProfileQueryKey {
   Profile = "user-profile",
 }
 
-/** Độ dài tối thiểu của mật khẩu (khớp backend). */
-export const PASSWORD_MIN_LENGTH = 10;
-
 export const WAREHOUSE_TYPE_LABEL = { warehouse: "Kho", store: "Cửa hàng" } as const;
 
 /** Ảnh đại diện: cạnh ảnh sau khi thu nhỏ (px), kích thước tệp tối đa được chọn và số ký tự tối đa của data URL gửi lên. */

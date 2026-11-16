@@ -17,6 +17,10 @@ const tourAttr = (section: NavSection | undefined) => ({
   [TOUR_ATTRIBUTE]: section ? SECTION_TOUR_TARGET[section] : TourTarget.Overview,
 });
 
+/** Chiều rộng menu: mở rộng 251px (gọn hơn 16rem một chút), thu gọn 4rem. Khung giữ chỗ và menu cố định dùng chung hai giá trị này. */
+const EXPANDED_WIDTH = "w-62.75";
+const COLLAPSED_WIDTH = "w-16";
+
 type NavItem = (typeof navItems)[number];
 type NavEntry = ({ kind: "item"; item: NavItem } | { kind: "group"; key: NavGroupKey; children: NavItem[] }) & { section?: NavSection | undefined };
 const sectionOf = (item: NavItem): NavSection | undefined => ("section" in item ? item.section : undefined);
@@ -88,30 +92,30 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
 
   return (
     // Giữ chỗ cho menu; menu cố định theo khung nhìn nên logo và menu không cuộn theo nội dung trang
-    <div className={cn("shrink-0 transition-[width] duration-200", collapsed ? "w-16" : "w-64")}>
+    <div className={cn("shrink-0 transition-[width] duration-200", collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH)}>
     <aside
       className={cn(
         "fixed inset-y-0 left-0 z-30 flex flex-col bg-sidebar border-r border-border shadow-xs transition-[width] duration-200",
-        collapsed ? "w-16" : "w-64",
+        collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH,
       )}
     >
       <div
         className={cn(
-          "flex h-24 shrink-0 items-center justify-center bg-gradient-to-b from-primary-soft to-sidebar",
+          "flex h-24 shrink-0 items-center justify-center",
           collapsed ? "px-2" : "px-5",
         )}
       >
         <Link
           to={AppRoute.Overview}
           aria-label="Về trang Tổng quan"
-          className="rounded-lg transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           {collapsed ? (
             <div className="h-10 w-10 overflow-hidden">
               <img src={logo} alt="SASCO" className="h-10 max-w-none" />
             </div>
           ) : (
-            <img src={logo} alt="SASCO" className="h-14 w-auto" />
+            <img src={logo} alt="SASCO" className="h-12 w-auto" />
           )}
         </Link>
       </div>
