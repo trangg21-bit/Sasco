@@ -25,10 +25,10 @@ export function categoryFormConfig(kind: CategoryKind, category: Category | null
       ],
       validation: { errorMessage: "Chọn loại hàng hóa" },
     }] : []),
-    { key: CategoryField.Name, type: "text", label: "Tên", required: true,
+    { key: CategoryField.Name, type: "text", label: "Tên", required: true, placeholder: `Nhập tên ${text.singular}`,
       validation: { maxLength: text.nameMaxLength, errorMessage: "Nhập tên" } },
     ...(kind === CategoryKind.Units ? [{ key: CategoryField.Symbol, type: "text" as const, label: "Ký hiệu", placeholder: "VD: kg", validation: { maxLength: SYMBOL_MAX_LENGTH } }] : []),
-    ...(hasSortOrder(kind) ? [{ key: CategoryField.SortOrder, type: "number" as const, label: "Thứ tự hiển thị", defaultValue: 0, validation: { min: 0, max: MAX_SORT_ORDER } }] : []),
+    ...(hasSortOrder(kind) ? [{ key: CategoryField.SortOrder, type: "number" as const, label: "Thứ tự hiển thị", placeholder: "VD: 1", defaultValue: 0, validation: { min: 0, max: MAX_SORT_ORDER } }] : []),
     { key: CategoryField.Description, type: "textarea", label: "Mô tả", rows: 2, layout: { columns: 12 }, validation: { maxLength: DESCRIPTION_MAX_LENGTH } },
     { key: CategoryField.Active, type: "checkbox", label: "Trạng thái", checkboxText: "Đang sử dụng", defaultValue: true, layout: { columns: 12 } },
   ];

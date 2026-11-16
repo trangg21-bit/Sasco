@@ -23,7 +23,7 @@ export function CreateAuditForm({
       saving={saving}
       width="lg"
       config={{
-        defaultColumns: 12,
+        defaultColumns: 6,
         title: "Tạo phiên giao ca",
         submitLabel: "Tạo phiên & chụp tồn",
         description:
@@ -34,6 +34,7 @@ export function CreateAuditForm({
             label: "Kho / cửa hàng",
             type: "select",
             required: true,
+            placeholder: "Chọn kho / cửa hàng",
             defaultValue: warehouseId,
             disabled: !!warehouseId,
             options: options.warehouses.map((w) => ({
@@ -70,6 +71,7 @@ export function CreateAuditForm({
             label: "Ca làm việc",
             type: "select",
             required: true,
+            placeholder: "Chọn ca làm việc",
             options: options.shifts.map((s) => ({ value: s.id, label: s.name })),
           },
           {
@@ -96,7 +98,7 @@ export function CreateAuditForm({
                   : "Người nhận phải được gán vào kho.",
             },
           },
-          { key: "note", label: "Ghi chú", type: "textarea", validation: { maxLength: 1000 } },
+          { key: "note", label: "Ghi chú", type: "textarea", placeholder: "Nhập ghi chú (nếu có)", layout: { columns: 12 }, validation: { maxLength: 1000 } },
         ],
       }}
       onSubmit={(values) =>

@@ -47,7 +47,7 @@ export function editSkuFormConfig(sku: Sku): FormConfig {
     defaultColumns: 12,
     data: { [UpdateSkuField.Name]: sku.name, [UpdateSkuField.Barcode]: sku.barcode ?? "", [UpdateSkuField.Active]: sku.active },
     fields: [
-      { key: UpdateSkuField.Name, type: "text", label: "Tên SKU", required: true, validation: { maxLength: 250 } },
+      { key: UpdateSkuField.Name, type: "text", label: "Tên SKU", required: true, placeholder: "Nhập tên SKU", validation: { maxLength: 250 } },
       { key: UpdateSkuField.Barcode, type: "text", label: "Mã vạch", placeholder: "Bỏ trống nếu chưa có", validation: { maxLength: 50 } },
       { key: UpdateSkuField.Active, type: "checkbox", label: "Trạng thái", checkboxText: "Đang sử dụng" },
     ],
