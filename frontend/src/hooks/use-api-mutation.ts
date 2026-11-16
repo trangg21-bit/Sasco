@@ -21,6 +21,7 @@ export function useApiMutation<TVars, TResult>(options: {
       else toast.success(message.title, message.description ? { description: message.description } : {});
       options.onSuccess?.(result, vars);
     },
-    onError: (error) => toast.error(getErrorMessage(error)),
+    // Tiêu đề ngắn cố định + nội dung lỗi của API ở dòng mô tả, để thông báo dài vẫn gọn và dễ đọc.
+    onError: (error) => toast.error("Không thể hoàn tất thao tác", { description: getErrorMessage(error) }),
   });
 }

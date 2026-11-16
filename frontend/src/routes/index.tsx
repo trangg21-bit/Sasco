@@ -1,22 +1,14 @@
-import { useMemo } from "react";
+import { useState } from "react";
+import { format } from "date-fns";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowDownToLine,
-  ArrowLeftRight,
-  ArrowUpFromLine,
-  ClipboardCheck,
-  ChevronRight,
-  Boxes,
-  Wallet,
-  AlertTriangle,
-  Clock,
-} from "lucide-react";
+import { Boxes, Wallet, AlertTriangle, ScanBarcode, PackagePlus } from "lucide-react";
 import { KpiCard, KpiRow } from "@/components/app/KpiCard";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  Label,
   Legend,
   Pie,
   PieChart,
@@ -25,33 +17,28 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useAuth } from "@/components/app/AuthProvider";
 import { PageHeader, Panel } from "@/components/app/PageHeader";
-import { StatusBadge } from "@/components/app/StatusBadge";
-import { DataTable, FilterSelect, Th, useAppliedFilters } from "@/components/app/table-kit";
-import { useWorkspace } from "@/components/app/workspace";
-import {
-  categories,
-  dataUpdatedAt,
-  issues,
-  movement,
-  products,
-  receipts,
-  stock,
-  transfers,
-  warehouses,
-  whName,
-} from "@/data/mock";
+import { FilterSelect, useAppliedFilters } from "@/components/app/table-kit";
+import { CommonTable, type TableColumn } from "@/components/common";
+import { ATTENTION_STATUS_LABEL } from "@/constants/dashboard.constants";
+import { PeriodFilter } from "@/features/dashboard/PeriodFilter";
+import { defaultPeriod, periodParams } from "@/lib/dashboard-period";
+import { WarehouseRoute } from "@/constants/warehouse.constants";
+import { useDashboardOverview } from "@/hooks/dashboard.hooks";
+import { useAssignedWarehouses } from "@/hooks/warehouse.hooks";
 import { fmtNum, fmtVndShort } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import { AppRoute } from "@/lib/admin-api";
+import { keyOf } from "@/lib/typed-key";
+import { AppRoute, Permission } from "@/lib/admin-api";
+import type { DashboardAttentionItem, DashboardOverview } from "@/types/dashboard.types";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Tổng quan kho · SASCO Quản lý kho" },
+      { title: "Tổng quan · SASCO Quản lý kho" },
       {
         name: "description",
-        content: "Tổng quan tồn kho, biến động nhập xuất và phiếu chờ xử lý tại các kho SASCO.",
+        content: "Tổng quan tồn kho, biến động nhập xuất và phiếu nhập gần đây tại các kho SASCO.",
       },
       { property: "og:title", content: "Tổng quan kho · SASCO Quản lý kho" },
       { property: "og:description", content: "Tổng quan tồn kho và nghiệp vụ kho SASCO." },
@@ -60,114 +47,127 @@ export const Route = createFileRoute("/")({
   component: Dashboard,
 });
 
-const ranges = [
-  { value: "14", label: "14 ngày gần nhất" },
-  { value: "7", label: "7 ngày gần nhất" },
+const ALL = "all";
+const PIE_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-3)",
+  "var(--chart-2)",
+  "var(--chart-4)",
+  "var(--chart-5)",
 ];
-const kindIcon = {
-  nhap: ArrowDownToLine,
-  xuat: ArrowUpFromLine,
-  "dieu-chuyen": ArrowLeftRight,
-  "kiem-ke": ClipboardCheck,
+
+const attentionKey = keyOf<DashboardAttentionItem>();
+const ATTENTION_STATUS_MAP = Object.fromEntries(
+  Object.entries(ATTENTION_STATUS_LABEL).map(([status, label]) => [status, { label }]),
+);
+const ATTENTION_COLUMNS: TableColumn<DashboardAttentionItem>[] = [
+  { key: attentionKey("skuCode"), title: "Mã hàng", primary: true },
+  { key: attentionKey("skuName"), title: "Tên hàng", maxLength: 30 },
+  { key: attentionKey("warehouseName"), title: "Kho" },
+  {
+    key: attentionKey("quantity"),
+    title: "Tồn hiện tại",
+    type: "number",
+    render: (r) => `${fmtNum(r.quantity)} ${r.unit}`,
+    cellClassName: (r) =>
+      r.quantity === 0 ? "font-semibold text-destructive" : "font-semibold text-warning",
+  },
+  {
+    key: attentionKey("minStock"),
+    title: "Tồn tối thiểu",
+    type: "number",
+    render: (r) => (r.minStock > 0 ? fmtNum(r.minStock) : "Chưa đặt"),
+    cellClassName: "text-muted-foreground",
+  },
+  {
+    key: attentionKey("status"),
+    title: "Trạng thái",
+    type: "status",
+    statusMap: ATTENTION_STATUS_MAP,
+  },
+];
+
+/** Dữ liệu trống khi chưa tải xong hoặc chưa có quyền xem. */
+const EMPTY: DashboardOverview = {
+  updatedAt: "",
+  dateFrom: "",
+  dateTo: "",
+  granularity: "day",
+  kpis: {
+    skuInStock: 0,
+    skuTotal: 0,
+    productTotal: 0,
+    stockValue: 0,
+    lowCount: 0,
+    outCount: 0,
+  },
+  movements: [],
+  inboundTotal: 0,
+  outboundTotal: 0,
+  recentReceipts: [],
+  rfid: { created: 0, inStock: 0, sold: 0, lost: 0, void: 0 },
+  valueByGroup: [],
+  attention: { total: 0, items: [] },
 };
 
-function Dashboard() {
-  const { warehouse, setWarehouse } = useWorkspace();
-  const f = useAppliedFilters(
-    { range: "14", warehouse },
-    { neutral: { warehouse: "all" }, onApply: (a) => setWarehouse(a.warehouse) },
-  );
-  const inWh = <T extends { warehouse: string }>(r: T) =>
-    f.applied.warehouse === "all" || r.warehouse === f.applied.warehouse;
+/** yyyy-MM-dd → dd/MM (hoặc dd/MM/yyyy). */
+const fmtDay = (iso: string, withYear = false) => {
+  const [y, m, d] = iso.split("-");
+  return withYear ? `${d}/${m}/${y}` : `${d}/${m}`;
+};
+/** yyyy-MM-dd (ngày đầu tháng) → MM/yyyy. */
+const fmtMonth = (iso: string) => {
+  const [y, m] = iso.split("-");
+  return `${m}/${y}`;
+};
+const fmtUpdatedAt = (iso: string) => (iso ? new Date(iso).toLocaleString("vi-VN") : "—");
 
-  const rows = stock.filter(inWh);
-  const kpis = useMemo(() => {
-    const pending =
-      [...receipts, ...issues].filter(inWh).filter((r) => r.status === "Chờ duyệt").length +
-      transfers.filter(
-        (t) =>
-          (f.applied.warehouse === "all" ||
-            t.from === f.applied.warehouse ||
-            t.to === f.applied.warehouse) &&
-          t.status === "Chờ duyệt",
-      ).length;
-    return {
-      skus: new Set(rows.map((r) => r.sku)).size,
-      value: rows.reduce((s, r) => s + r.value, 0),
-      low: rows.filter((r) => r.status === "Sắp hết").length,
-      out: rows.filter((r) => r.status === "Hết hàng").length,
-      pending,
-    };
-  }, [f.applied.warehouse]); // eslint-disable-line react-hooks/exhaustive-deps
-  const attention = rows
-    .filter((r) => r.status !== "Đủ hàng")
-    .sort((a, b) => a.qty / a.minStock - b.qty / b.minStock);
-  const pendingList = [
-    ...receipts
-      .filter(inWh)
-      .filter((r) => r.status === "Chờ duyệt")
-      .map((r) => ({
-        kind: "nhap" as const,
-        code: r.code,
-        party: r.supplier,
-        date: r.createdAt,
-        qty: r.totalQty,
-      })),
-    ...issues
-      .filter(inWh)
-      .filter((r) => r.status === "Chờ duyệt")
-      .map((r) => ({
-        kind: "xuat" as const,
-        code: r.code,
-        party: whName(r.warehouse),
-        date: r.createdAt,
-        qty: r.totalQty,
-      })),
-  ];
-  const chart = movement.slice(-Number(f.applied.range));
-  const sumIn = chart.reduce((s, d) => s + d.nhap, 0),
-    sumOut = chart.reduce((s, d) => s + d.xuat, 0);
-  const pie = categories
-    .map((c) => ({
-      name: c,
-      value: rows.filter((r) => r.category === c).reduce((s, r) => s + r.value, 0),
-    }))
-    .filter((d) => d.value > 0);
+function Dashboard() {
+  const auth = useAuth();
+  const canRead = auth.can(Permission.InventoryRead);
+  const f = useAppliedFilters({ warehouse: ALL }, { neutral: { warehouse: ALL } });
+  const [period, setPeriod] = useState(() => defaultPeriod());
+  const warehouses = useAssignedWarehouses(WarehouseRoute.Inventory, canRead);
+  // Khoảng tùy chọn chưa chọn đủ ngày thì chưa gọi API, vẫn giữ số liệu đang hiển thị
+  const range = periodParams(period);
+  const overview = useDashboardOverview(
+    { ...range, warehouseId: f.applied.warehouse === ALL ? undefined : f.applied.warehouse },
+    canRead && range !== null,
+  );
+  const data = overview.data ?? EMPTY;
+  const { kpis, recentReceipts, attention, rfid } = data;
+
+  const monthly = data.granularity === "month";
+  const periodText = data.dateFrom
+    ? `${fmtDay(data.dateFrom, true)} – ${fmtDay(data.dateTo, true)}`
+    : "";
+  const chart = data.movements.map((d) => ({
+    day: monthly ? fmtMonth(d.date) : fmtDay(d.date),
+    date: d.date,
+    nhap: d.inbound,
+    xuat: d.outbound,
+  }));
+  const pie = data.valueByGroup.map((g) => ({ name: g.name, value: g.value }));
   const pieTotal = pie.reduce((s, d) => s + d.value, 0);
-  const pieColors = [
-    "var(--chart-1)",
-    "var(--chart-3)",
-    "var(--chart-2)",
-    "var(--chart-4)",
-    "var(--chart-5)",
-  ];
+  const pct = (v: number) => (pieTotal > 0 ? Math.round((v / pieTotal) * 100) : 0);
 
   return (
     <>
       <PageHeader
-        title="Tổng quan kho"
+        title="Tổng quan"
         description={
           <>
             Dữ liệu cập nhật lúc{" "}
-            <span className="num font-medium text-foreground">{dataUpdatedAt}</span>
+            <span className="num font-medium text-foreground">{fmtUpdatedAt(data.updatedAt)}</span>
           </>
         }
         actions={
           <>
-            <FilterSelect
-              value={f.applied.range === "14" ? "all" : f.applied.range}
-              onChange={(v) => f.setLive("range", v === "all" ? "14" : v)}
-              options={ranges.slice(1)}
-              allLabel="14 ngày gần nhất"
-              className="w-44"
-            />
+            <PeriodFilter value={period} onChange={setPeriod} />
             <FilterSelect
               value={f.applied.warehouse}
-              onChange={(v) => {
-                f.setLive("warehouse", v);
-                setWarehouse(v);
-              }}
-              options={warehouses.map((w) => ({ value: w.code, label: w.name }))}
+              onChange={(v) => f.setLive("warehouse", v)}
+              options={(warehouses.data ?? []).map((w) => ({ value: w.id, label: w.name }))}
               allLabel="Tất cả kho"
               className="w-60"
             />
@@ -178,45 +178,44 @@ function Dashboard() {
       <KpiRow>
         <KpiCard
           icon={Boxes}
-          label="Tổng mã hàng"
-          value={fmtNum(kpis.skus)}
-          hint={`trên ${fmtNum(products.length)} mã trong danh mục`}
+          label="Tổng mã hàng (SKU)"
+          value={fmtNum(kpis.skuTotal)}
+          hint={`${fmtNum(kpis.productTotal)} sản phẩm · ${fmtNum(kpis.skuInStock)} mã đang có tồn`}
           to={AppRoute.Products}
         />
         <KpiCard
           icon={Wallet}
           label="Tổng giá trị tồn"
-          value={fmtVndShort(kpis.value)}
+          value={fmtVndShort(kpis.stockValue)}
           hint="Theo giá vốn bình quân"
-          to={AppRoute.Reports}
           tone="success"
         />
         <KpiCard
           icon={AlertTriangle}
           label="Sắp hết / hết hàng"
-          value={`${kpis.low} / ${kpis.out}`}
+          value={`${kpis.lowCount} / ${kpis.outCount}`}
           hint="Dưới mức tồn tối thiểu"
-          to={AppRoute.Inventory}
-          tone={kpis.low + kpis.out > 0 ? "warning" : "success"}
+          to={AppRoute.InventoryMovements}
+          tone={kpis.lowCount + kpis.outCount > 0 ? "warning" : "success"}
         />
         <KpiCard
-          icon={Clock}
-          label="Phiếu chờ xử lý"
-          value={fmtNum(kpis.pending)}
-          hint="Nhập, xuất, điều chuyển chờ duyệt"
-          to={AppRoute.Receipts}
-          tone={kpis.pending > 0 ? "warning" : "success"}
+          icon={ScanBarcode}
+          label="Tem RFID trong kho"
+          value={fmtNum(rfid.inStock)}
+          hint={`Mới tạo ${fmtNum(rfid.created)} · Đã bán ${fmtNum(rfid.sold)} · Thất lạc ${fmtNum(rfid.lost)} · Hủy ${fmtNum(rfid.void)}`}
+          to={AppRoute.Rfid}
         />
       </KpiRow>
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Panel
           className="xl:col-span-2"
-          title="Biến động nhập / xuất (số lượng đơn vị)"
+          title={`Biến động nhập / xuất kho theo ${monthly ? "tháng" : "ngày"} (số lượng)`}
           action={
             <p className="num text-xs text-muted-foreground">
-              Nhập <b className="text-foreground">{fmtNum(sumIn)}</b> · Xuất{" "}
-              <b className="text-foreground">{fmtNum(sumOut)}</b>
+              {periodText && <>{periodText} · </>}
+              Nhập <b className="text-foreground">{fmtNum(data.inboundTotal)}</b> · Xuất{" "}
+              <b className="text-foreground">{fmtNum(data.outboundTotal)}</b>
             </p>
           }
         >
@@ -226,11 +225,13 @@ function Dashboard() {
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis
                   dataKey="day"
+                  minTickGap={8}
                   tickLine={false}
                   axisLine={false}
                   tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
                 />
                 <YAxis
+                  allowDecimals={false}
                   tickLine={false}
                   axisLine={false}
                   width={44}
@@ -245,7 +246,11 @@ function Dashboard() {
                     fontSize: 13,
                   }}
                   formatter={(v: number, n) => [fmtNum(v), n]}
-                  labelFormatter={(l) => `Ngày ${l}/2026`}
+                  labelFormatter={(l, items) => {
+                    const iso = (items?.[0]?.payload as { date?: string } | undefined)?.date;
+                    if (!iso) return l;
+                    return monthly ? `Tháng ${fmtMonth(iso)}` : `Ngày ${fmtDay(iso, true)}`;
+                  }}
                 />
                 <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
                 <Bar
@@ -268,66 +273,57 @@ function Dashboard() {
         </Panel>
 
         <Panel
-          title={
-            <>
-              Phiếu chờ duyệt{" "}
-              <span className="num ml-1 font-normal text-muted-foreground">
-                ({pendingList.length})
-              </span>
-            </>
-          }
+          title="Phiếu nhập gần đây"
           action={
-            <Link to={AppRoute.Receipts} className="text-xs font-medium text-primary hover:underline">
+            <Link
+              to={AppRoute.Receipts}
+              className="text-xs font-medium text-primary hover:underline"
+            >
               Xem tất cả
             </Link>
           }
         >
-          {pendingList.length === 0 ? (
+          {recentReceipts.length === 0 ? (
             <div className="px-5 py-12 text-center">
-              <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-success-soft">
-                <ClipboardCheck className="size-6 text-success" />
+              <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted">
+                <PackagePlus className="size-6 text-muted-foreground" />
               </div>
-              <p className="mt-3 text-sm font-medium">Không có phiếu chờ duyệt</p>
-              <p className="text-xs text-muted-foreground">Mọi phiếu tại kho này đã được xử lý.</p>
+              <p className="mt-3 text-sm font-medium">Chưa có phiếu nhập</p>
             </div>
           ) : (
-            <ul className="px-1.5 py-1.5 space-y-1">
-              {pendingList.slice(0, 5).map((a) => {
-                const Icon = kindIcon[a.kind];
-                return (
-                  <li key={a.code}>
-                    <Link
-                      to={a.kind === "nhap" ? AppRoute.Receipts : AppRoute.Issues}
-                      className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 hover:bg-muted"
-                    >
-                      <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-warning-soft text-warning">
-                        <Icon className="size-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="num truncate text-xs font-semibold">{a.code}</p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {a.party} · {a.date}
-                        </p>
-                      </div>
-                      <span className="num text-xs font-bold">{fmtNum(a.qty)}</span>
-                    </Link>
-                  </li>
-                );
-              })}
+            <ul>
+              {recentReceipts.map((r) => (
+                <li
+                  key={r.id}
+                  className="flex items-center gap-3 border-b border-border/60 px-5 py-3 last:border-0"
+                >
+                  <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
+                    <PackagePlus className="size-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="num truncate text-sm font-semibold">{r.code}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {r.party} · {r.warehouseName}
+                    </p>
+                    <p className="num text-[11px] text-muted-foreground">
+                      {format(new Date(r.createdAt), "HH:mm dd/MM/yyyy")}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="num text-lg font-bold leading-none text-success">
+                      +{fmtNum(r.quantity)}
+                    </p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">đơn vị</p>
+                  </div>
+                </li>
+              ))}
             </ul>
           )}
         </Panel>
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <Panel
-          title="Cơ cấu giá trị tồn theo nhóm hàng"
-          action={
-            <p className="num text-xs text-muted-foreground">
-              Tổng <b className="text-foreground">{fmtVndShort(pieTotal)}</b>
-            </p>
-          }
-        >
+        <Panel title="Cơ cấu giá trị tồn theo nhóm hàng">
           {pie.length === 0 ? (
             <div className="px-5 py-12 text-center text-sm text-muted-foreground">
               Không có dữ liệu tồn kho tại kho này.
@@ -343,13 +339,20 @@ function Dashboard() {
                       boxShadow: "var(--shadow-pop)",
                       fontSize: 13,
                     }}
-                    formatter={(v: number, n) => [fmtVndShort(v), n]}
+                    formatter={(v: number, n) => [`${fmtVndShort(v)} (${pct(v)}%)`, n]}
                   />
                   <Legend
                     iconType="circle"
                     iconSize={10}
                     wrapperStyle={{ fontSize: 12 }}
-                    formatter={(v: string) => <span className="text-muted-foreground">{v}</span>}
+                    formatter={(v: string, entry) => {
+                      const value = (entry.payload as { value?: number } | undefined)?.value ?? 0;
+                      return (
+                        <span className="text-muted-foreground">
+                          {v} · {fmtVndShort(value)} ({pct(value)}%)
+                        </span>
+                      );
+                    }}
                   />
                   <Pie
                     data={pie}
@@ -361,8 +364,30 @@ function Dashboard() {
                     strokeWidth={0}
                   >
                     {pie.map((d, i) => (
-                      <Cell key={d.name} fill={pieColors[i % pieColors.length]} />
+                      <Cell key={d.name} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                     ))}
+                    <Label
+                      position="center"
+                      content={({ viewBox }) => {
+                        const { cx, cy } = viewBox as { cx: number; cy: number };
+                        return (
+                          <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">
+                            <tspan x={cx} dy="-0.7em" fontSize={12} fill="var(--muted-foreground)">
+                              Tổng
+                            </tspan>
+                            <tspan
+                              x={cx}
+                              dy="1.5em"
+                              fontSize={18}
+                              fontWeight={700}
+                              fill="var(--foreground)"
+                            >
+                              {fmtVndShort(pieTotal)}
+                            </tspan>
+                          </text>
+                        );
+                      }}
+                    />
                   </Pie>
                 </PieChart>
               </ResponsiveContainer>
@@ -376,61 +401,21 @@ function Dashboard() {
             <>
               Hàng hóa cần chú ý{" "}
               <span className="num ml-1 font-normal text-muted-foreground">
-                ({attention.length})
+                ({attention.total})
               </span>
             </>
           }
-          action={
-            <Link
-              to={AppRoute.Inventory}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-            >
-              Xem tồn kho <ChevronRight className="size-3.5" />
-            </Link>
-          }
         >
-          <DataTable minWidth={700}>
-            <thead>
-              <tr>
-                <Th>Mã hàng</Th>
-                <Th>Tên hàng</Th>
-                <Th>Kho</Th>
-                <Th align="right">Tồn hiện tại</Th>
-                <Th align="right">Tồn tối thiểu</Th>
-                <Th>Trạng thái</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {attention.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
-                    Không có mã hàng nào dưới mức tồn tối thiểu tại kho này.
-                  </td>
-                </tr>
-              ) : (
-                attention.map((r) => (
-                  <tr key={r.id} className="hover:bg-muted/40">
-                    <td className="num font-medium text-primary">{r.sku}</td>
-                    <td>{r.name}</td>
-                    <td className="text-muted-foreground">{whName(r.warehouse)}</td>
-                    <td
-                      className={cn(
-                        "num text-right font-semibold",
-                        r.qty === 0 ? "text-destructive" : "text-warning",
-                      )}
-                    >
-                      {fmtNum(r.qty)}{" "}
-                      <span className="font-normal text-muted-foreground">{r.unit}</span>
-                    </td>
-                    <td className="num text-right text-muted-foreground">{fmtNum(r.minStock)}</td>
-                    <td>
-                      <StatusBadge status={r.status} />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </DataTable>
+          <CommonTable<DashboardAttentionItem>
+            rowKey={(r) => `${r.warehouseId}:${r.skuId}`}
+            columns={ATTENTION_COLUMNS}
+            data={attention.items}
+            pageSize={5}
+            minWidth={700}
+            minHeight={0}
+            emptyText="Tồn kho đang ổn"
+            emptyHint="Chưa có mã hàng nào hết hoặc sắp hết."
+          />
         </Panel>
       </div>
     </>

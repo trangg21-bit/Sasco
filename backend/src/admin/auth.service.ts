@@ -1,7 +1,7 @@
 import { ConflictException, HttpException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database.service";
-import { permissionKeys, SessionUser } from "./contracts";
+import { permissionKeys, SessionUser, UserProfile } from "./contracts";
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 export async function hashPassword(password: string) {
@@ -72,6 +72,31 @@ export class AuthService {
       FROM sasco.sessions s JOIN sasco.users u ON u.id=s.user_id
       WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active`, [hashToken(token)]);
     return result.rows[0] ?? null;
+  }
+
+  /** Thông tin cá nhân của người dùng: ca làm việc, nhóm và kho / cửa hàng được gán. */
+  async profile(userId: string): Promise<UserProfile> {
+    const [user, groups, warehouses] = await Promise.all([
+      this.db.pool.query(`SELECT u.name, u.email, u.active, u.last_login AS "lastLogin", u.created_at AS "createdAt", u.avatar,
+          s.code AS "shiftCode", s.name AS "shiftName", s.start_time AS "startTime", s.end_time AS "endTime"
+        FROM sasco.users u LEFT JOIN sasco.shifts s ON s.id = u.shift_id WHERE u.id = $1`, [userId]),
+      this.db.pool.query(`SELECT g.name, g.description FROM sasco.user_groups ug JOIN sasco.groups g ON g.id = ug.group_id
+        WHERE ug.user_id = $1 ORDER BY g.name`, [userId]),
+      this.db.pool.query(`SELECT w.code, w.name, w.type FROM sasco.user_warehouses uw JOIN sasco.warehouses w ON w.id = uw.warehouse_id
+        WHERE uw.user_id = $1 ORDER BY w.type, w.name`, [userId]),
+    ]);
+    const u = user.rows[0];
+    return {
+      name: u.name, email: u.email, active: u.active, lastLogin: u.lastLogin, createdAt: u.createdAt, avatar: u.avatar,
+      shift: u.shiftCode ? { code: u.shiftCode, name: u.shiftName, startTime: u.startTime, endTime: u.endTime } : null,
+      groups: groups.rows, warehouses: warehouses.rows,
+    };
+  }
+
+  /** Đặt hoặc xóa (null) ảnh đại diện của chính người dùng. */
+  async setAvatar(userId: string, avatar: string | null) {
+    await this.db.pool.query("UPDATE sasco.users SET avatar=$2 WHERE id=$1", [userId, avatar]);
+    return { avatar };
   }
 
   async logout(token: string) { await this.db.pool.query("DELETE FROM sasco.sessions WHERE token_hash=$1", [hashToken(token)]); }

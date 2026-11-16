@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { CheckCircle2, Pencil, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Pencil, Trash2, Undo2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { ViewDialog, type ViewAction, type ViewField } from "@/components/common";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -22,8 +22,11 @@ const fields: ViewField[] = [
   { key: key("totalAmount"), label: "Giá trị", type: "money" },
   { key: key("createdByName"), label: "Người tạo" },
   { key: key("createdAt"), label: "Tạo lúc", type: "datetime" },
-  { key: key("completedByName"), label: "Người hoàn tất", hidden: (d) => d[key("status")] !== ReceiptStatus.Completed },
-  { key: key("completedAt"), label: "Nhập kho lúc", type: "datetime", hidden: (d) => d[key("status")] !== ReceiptStatus.Completed },
+  // Phiếu hoàn tất rồi bị hủy vẫn giữ thông tin lần nhập kho trước đó.
+  { key: key("completedByName"), label: "Người hoàn tất", hidden: (d) => !d[key("completedAt")] },
+  { key: key("completedAt"), label: "Nhập kho lúc", type: "datetime", hidden: (d) => !d[key("completedAt")] },
+  { key: key("cancelledByName"), label: "Người hủy", hidden: (d) => d[key("status")] !== ReceiptStatus.Cancelled },
+  { key: key("cancelledAt"), label: "Hủy lúc", type: "datetime", hidden: (d) => d[key("status")] !== ReceiptStatus.Cancelled },
   { key: key("note"), label: "Ghi chú" },
   { key: key("cancelReason"), label: "Lý do hủy", layout: { columns: 12 }, hidden: (d) => d[key("status")] !== ReceiptStatus.Cancelled },
   { key: key("lines"), label: "Chi tiết sản phẩm", type: "array", layout: { columns: 12 },
@@ -38,11 +41,13 @@ const fields: ViewField[] = [
     ] },
 ];
 
-/** Xem chi tiết phiếu nhập (tải kèm các dòng). Phiếu Nháp có thêm nút sửa / hoàn tất / hủy / xóa. */
-export function ReceiptDetail({ receiptId, onClose, canWrite, onEdit, onComplete, onCancel, onDelete }: {
+/** Xem chi tiết phiếu nhập (tải kèm các dòng). Phiếu Nháp có thêm nút sửa / hoàn tất / hủy / xóa; phiếu Hoàn tất có nút hủy (đảo tồn kho) cho người có quyền. */
+export function ReceiptDetail({ receiptId, onClose, canWrite, canReverse, onEdit, onComplete, onCancel, onDelete }: {
   receiptId: string | null;
   onClose: () => void;
   canWrite: boolean;
+  /** Được hủy phiếu đã hoàn tất (đảo tồn kho). */
+  canReverse: boolean;
   onEdit: (receipt: Receipt) => void;
   onComplete: (receipt: Receipt) => void;
   onCancel: (receipt: Receipt) => void;
@@ -59,6 +64,8 @@ export function ReceiptDetail({ receiptId, onClose, canWrite, onEdit, onComplete
     { key: "cancel", label: "Hủy phiếu", icon: <XCircle />, variant: "outline", onClick: () => onCancel(receipt) },
     { key: "edit", label: "Chỉnh sửa", icon: <Pencil />, variant: "outline", onClick: () => onEdit(receipt) },
     { key: "complete", label: "Hoàn tất", icon: <CheckCircle2 />, onClick: () => onComplete(receipt) },
+  ] : canReverse && receipt.status === ReceiptStatus.Completed ? [
+    { key: "reverse", label: "Hủy phiếu (đảo tồn kho)", icon: <Undo2 />, variant: "outline", onClick: () => onCancel(receipt) },
   ] : [];
 
   return (

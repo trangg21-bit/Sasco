@@ -141,10 +141,10 @@ export function Th({ children, align = "left", className, rowSpan, colSpan, widt
   return <th rowSpan={rowSpan} colSpan={colSpan} style={width ? { width } : undefined} className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" ? "text-right" : "text-left", className)}>{children}</th>;
 }
 
-export function DataTable({ children, minWidth = 960, maxHeight }: { children: ReactNode; minWidth?: number; /** Chiều cao tối đa: bảng cuộn dọc và giữ cố định hàng tiêu đề */ maxHeight?: number | string }) {
+export function DataTable({ children, minWidth = 960, maxHeight, className }: { children: ReactNode; /** px, hoặc chuỗi CSS (vd `calc(...)`) */ minWidth?: number | string; /** Ghi đè kiểu của <table>, vd `[&_td]:px-2.5` để bảng gọn hơn */ className?: string; /** Chiều cao tối đa: bảng cuộn dọc và giữ cố định hàng tiêu đề */ maxHeight?: number | string }) {
   return (
     <div className={cn("w-full overflow-x-auto", maxHeight != null && "overflow-y-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-card")} style={maxHeight != null ? { maxHeight } : undefined}>
-      <table className="w-full text-left text-sm [&_tbody_tr]:h-14 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/60 [&_td]:px-4 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-4 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold" style={{ minWidth }}>
+      <table className={cn("w-full text-left text-sm [&_tbody_tr]:h-14 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/60 [&_td]:px-4 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-4 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold", className)} style={{ minWidth }}>
         {children}
       </table>
     </div>
@@ -186,7 +186,7 @@ export function TablePagination({ page, pageCount, total, pageSize, setPage, set
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-sm text-muted-foreground">
       <span>
         Hiển thị{" "}
         <span className="num font-medium text-foreground">
@@ -198,12 +198,12 @@ export function TablePagination({ page, pageCount, total, pageSize, setPage, set
         <div className="flex items-center gap-2">
           <span>Số dòng</span>
           <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
-            <SelectTrigger className="h-7 w-[68px] text-xs">
+            <SelectTrigger className="h-7 w-[68px] text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {[10, 20, 50].map((n) => (
-                <SelectItem key={n} value={String(n)} className="text-xs">
+                <SelectItem key={n} value={String(n)} className="text-sm">
                   {n}
                 </SelectItem>
               ))}

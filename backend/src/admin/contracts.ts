@@ -16,6 +16,7 @@ export const permissionCatalog = [
   { key: Permission.LabelsWrite, label: "Quản lý mẫu tem" },
   { key: Permission.ReceiptsRead, label: "Xem, xuất danh sách phiếu nhập" },
   { key: Permission.ReceiptsWrite, label: "Tạo, sửa, hoàn tất, hủy phiếu nhập" },
+  { key: Permission.ReceiptsReverse, label: "Hủy phiếu nhập đã hoàn tất (đảo tồn kho và RFID)" },
   { key: Permission.InventoryRead, label: "Xem tồn kho và lịch sử biến động" },
   { key: Permission.SkusRead, label: "Xem sản phẩm và SKU" },
   { key: Permission.SkusWrite, label: "Tạo sản phẩm, tự động sinh và quản lý SKU" },
@@ -34,6 +35,10 @@ const name = z.string().trim().min(1, "Tên không được để trống").max(
 const ids = z.array(z.string().uuid()).max(500).refine(v => new Set(v).size === v.length, "Không chọn trùng mục");
 const email = z.string().trim().toLowerCase().email("Email không hợp lệ").max(254);
 export const password = z.string().min(10, "Mật khẩu cần ít nhất 10 ký tự").max(128);
+/** Ảnh đại diện dạng data URL đã thu nhỏ ở trình duyệt; null = xóa ảnh. Giới hạn nằm dưới mức body JSON mặc định (100 KB). */
+export const avatarSchema = z.object({
+  avatar: z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/, "Ảnh không hợp lệ").max(90_000, "Ảnh quá lớn").nullable(),
+}).strict();
 export const identitySchema = z.object({ name, email, password }).strict();
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase(),
@@ -84,3 +89,10 @@ export interface PublicUser {
   groupIds: string[]; warehouseIds: string[]; lastLogin: string | null;
 }
 export interface SessionUser extends PublicUser { permissions: string[] }
+/** Thông tin cá nhân của người đang đăng nhập, đã tra tên ca / nhóm / kho. */
+export interface UserProfile {
+  name: string; email: string; active: boolean; lastLogin: string | null; createdAt: string; avatar: string | null;
+  shift: { code: string; name: string; startTime: string; endTime: string } | null;
+  groups: { name: string; description: string }[];
+  warehouses: { code: string; name: string; type: "warehouse" | "store" }[];
+}

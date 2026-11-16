@@ -53,11 +53,11 @@ export const inventoryAuditNav = [
 export const navItems = [
   { to: AppRoute.Overview, label: "Tổng quan", icon: LayoutDashboard },
 
+  { to: AppRoute.Products, label: "Quản lý sản phẩm", icon: Package, section: NavSection.Catalog, permissions: [Permission.ProductsRead, Permission.ProductsWrite] },
+  { to: AppRoute.Skus, label: "Quản lý SKU", icon: Layers, section: NavSection.Catalog, permissions: [Permission.SkusRead, Permission.SkusWrite] },
   { to: AppRoute.ProductTypes, label: "Loại hàng hóa", icon: Shapes, section: NavSection.Catalog, parent: NavGroupKey.Categories, permissions: [Permission.CategoriesRead, Permission.CategoriesWrite] },
   { to: AppRoute.ProductGroups, label: "Nhóm hàng hóa", icon: FolderTree, section: NavSection.Catalog, parent: NavGroupKey.Categories, permissions: [Permission.CategoriesRead, Permission.CategoriesWrite] },
   { to: AppRoute.Units, label: "Đơn vị tính", icon: Ruler, section: NavSection.Catalog, parent: NavGroupKey.Categories, permissions: [Permission.CategoriesRead, Permission.CategoriesWrite] },
-  { to: AppRoute.Products, label: "Quản lý sản phẩm", icon: Package, section: NavSection.Catalog, permissions: [Permission.ProductsRead, Permission.ProductsWrite] },
-  { to: AppRoute.Skus, label: "Quản lý SKU", icon: Layers, section: NavSection.Catalog, permissions: [Permission.SkusRead, Permission.SkusWrite] },
 
   { to: AppRoute.Rfid, label: "RFID", icon: ScanBarcode, section: NavSection.Receiving, permissions: [Permission.RfidRead, Permission.RfidWrite] },
   { to: AppRoute.LabelTemplates, label: "Cấu hình tem", icon: Tag, section: NavSection.Receiving, permissions: [Permission.LabelsRead, Permission.LabelsWrite] },
@@ -83,7 +83,7 @@ const unlistedPageTitles: Record<string, string> = {
 
 export const pageTitle = (path: string) =>
   path === AppRoute.Overview
-    ? "Tổng quan kho"
+    ? "Tổng quan"
     : (navItems.find((n) => n.to === path)?.label ??
       inventoryAuditNav.find((n) => n.to === path)?.label ??
       unlistedPageTitles[path] ??

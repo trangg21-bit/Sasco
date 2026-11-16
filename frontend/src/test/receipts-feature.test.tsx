@@ -103,8 +103,11 @@ describe("Quản lý phiếu nhập", () => {
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
     fireEvent.click(within(row).getByRole("combobox"));
     fireEvent.click(await screen.findByText("AO-S-DO · Áo thun - S, Đỏ"));
-    fireEvent.change(within(row).getAllByRole("spinbutton")[0]!, { target: { value: "10" } });
-    fireEvent.change(within(row).getAllByRole("spinbutton")[1]!, { target: { value: "150000" } });
+    fireEvent.change(within(row).getByRole("spinbutton"), { target: { value: "10" } });
+    // Giá nhập là ô tiền: gõ số thô, ô hiện 150.000 ₫ nhưng giá trị gửi đi vẫn là số 150000
+    const unitCost = within(row).getByPlaceholderText("0") as HTMLInputElement;
+    fireEvent.change(unitCost, { target: { value: "150000" } });
+    expect(unitCost.value).toBe("150.000");
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu nháp" }));
 
     await waitFor(() => expect(calls.find((c) => c.method === "POST")).toBeDefined());

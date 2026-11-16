@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { CheckCircle2, Eye, FileSpreadsheet, Pencil, Plus, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, FileSpreadsheet, Pencil, Plus, Trash2, Undo2, XCircle } from "lucide-react";
 import { ConfirmDialog, SubHeader, type CommonTableHandle, type FilterValues, type RowAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
@@ -23,6 +23,7 @@ export function ReceiptPage() {
   const auth = useAuth();
   const canRead = auth.can(Permission.ReceiptsRead, Permission.ReceiptsWrite);
   const canWrite = auth.can(Permission.ReceiptsWrite);
+  const canReverse = auth.can(Permission.ReceiptsReverse);
 
   const table = useRef<CommonTableHandle<Receipt>>(null);
   const [filters, setFilters] = useState<FilterValues>({});
@@ -49,6 +50,9 @@ export function ReceiptPage() {
       { key: "cancel", label: "Hủy phiếu", icon: <XCircle />, hide: (r: Receipt) => !isDraft(r), onClick: setCancelling },
       { key: "delete", label: "Xóa", icon: <Trash2 />, variant: "destructive" as const, hide: (r: Receipt) => !isDraft(r), onClick: setDeleting },
     ] : []),
+    ...(canReverse ? [
+      { key: "reverse", label: "Hủy phiếu (đảo tồn kho)", icon: <Undo2 />, variant: "destructive" as const, hide: (r: Receipt) => r.status !== ReceiptStatus.Completed, onClick: setCancelling },
+    ] : []),
   ];
 
   return (
@@ -68,6 +72,7 @@ export function ReceiptPage() {
         onClose={detail.close}
        
         canWrite={canWrite}
+        canReverse={canReverse}
         onEdit={(r) => { setFormMode({ kind: "edit", id: r.id }); detail.close(); }}
         onComplete={(r) => { setCompleting(r); detail.close(); }}
         onCancel={(r) => { setCancelling(r); detail.close(); }}
@@ -77,7 +82,7 @@ export function ReceiptPage() {
       <CancelReceiptDialog receipt={cancelling} onClose={() => setCancelling(null)} onDone={refresh} />
       <ConfirmDialog open={!!completing} onOpenChange={(o) => !o && setCompleting(null)} confirmLabel="Hoàn tất"
         title={`Hoàn tất phiếu ${completing?.code}?`}
-        description="Hệ thống sẽ cộng tồn kho và tạo RFID cho từng đơn vị nhập. Phiếu đã hoàn tất không thể sửa hay hủy."
+        description="Hệ thống sẽ cộng tồn kho và tạo RFID cho từng đơn vị nhập. Phiếu đã hoàn tất không thể sửa hay xóa; nếu nhập nhầm, người có quyền sẽ hủy phiếu để trừ lại tồn kho."
         onConfirm={() => complete.mutate(completing!.id)} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} destructive confirmLabel="Xóa phiếu"
         title={`Xóa phiếu ${deleting?.code}?`} description="Phiếu nháp sẽ bị xóa khỏi danh sách."

@@ -45,5 +45,6 @@ export interface ReceiptView extends Receipt {
   warehouseName: string;
   createdByName: string;
   completedByName: string | null;
+  cancelledByName: string | null;
   lines?: ReceiptLineView[];
 }

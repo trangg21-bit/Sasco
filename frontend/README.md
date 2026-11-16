@@ -71,10 +71,10 @@ KHUNG GIAO DIỆN
 3. Trang mặc định: “Tổng quan kho”
    - Tiêu đề “Tổng quan kho” và ngày cập nhật dữ liệu.
    - Bộ lọc thời gian và kho.
-   - 4 chỉ số thiết thực: Tổng mã hàng, Tổng giá trị tồn, Sắp hết hàng, Phiếu chờ xử lý.
+   - 4 chỉ số thiết thực: Tổng mã hàng, Tổng giá trị tồn, Sắp hết / hết hàng, Tem RFID trong kho (xem docs/tong-quan.md).
    - Một biểu đồ đơn giản thể hiện biến động nhập/xuất theo thời gian, có nhãn và chú giải rõ ràng.
    - Bảng “Hàng hóa cần chú ý” gồm mã hàng, tên hàng, kho, tồn hiện tại, tồn tối thiểu và trạng thái.
-   - Danh sách hoạt động gần đây như phiếu nhập đã duyệt, phiếu xuất đang chờ, điều chuyển hoàn tất.
+   - Danh sách 5 phiếu nhập hoàn tất mới tạo gần nhất (theo thời gian tạo, chỉ xem).
    - Chỉ dùng màu cảnh báo khi có vấn đề cần người dùng xử lý.
 
 4. Trang “Tồn kho”:
@@ -100,7 +100,7 @@ TƯƠNG TÁC PROTOTYPE
 - Có thể mở chi tiết từ một dòng bảng.
 - Có thông báo toast sau khi lưu hoặc thực hiện thao tác mẫu.
 - Trạng thái phiếu hiển thị rõ bằng nhãn màu nhẹ.
-- Dùng dữ liệu mẫu có tình huống đa dạng: phiếu nháp, chờ duyệt, đã duyệt, đã hoàn tất; hàng đủ, sắp hết và hết hàng.
+- Dùng dữ liệu mẫu có tình huống đa dạng: phiếu nháp, đã hoàn tất, đã hủy; hàng đủ, sắp hết và hết hàng.
 
 YÊU CẦU KỸ THUẬT
 

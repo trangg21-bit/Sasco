@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Eye, EyeOff, FileText, Loader2, Plus, Save, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { DataTable, Th } from "@/components/app/table-kit";
 import { cn } from "@/lib/utils";
 import { ComboSelect } from "./ComboSelect";
+import { MoneyInput } from "./MoneyInput";
 import { DateField } from "./DateField";
 import { GRID_CLASS, gridItemProps, sortByLayout } from "./layout";
 import type { FieldLayout, Option, OptionValue } from "./types";
@@ -19,7 +20,7 @@ import type { FieldLayout, Option, OptionValue } from "./types";
 
 export type FormValues = Record<string, unknown>;
 export type FormFieldType =
-  | "text" | "email" | "password" | "number" | "textarea" | "select" | "multiselect" | "radio" | "checkbox"
+  | "text" | "email" | "password" | "number" | "money" | "textarea" | "select" | "multiselect" | "radio" | "checkbox"
   | "date" | "datetime" | "time" | "file" | "array" | "tabs" | "title" | "template";
 
 export type FormTab = { key: string; label: string; fields: FormField[] };
@@ -63,8 +64,12 @@ export type FormField = {
     /** variant "table": nút bổ sung cạnh "Thêm dòng" (vd. Import Excel); nhận danh sách dòng hiện tại và hàm thay toàn bộ danh sách */
     toolbar?: (ctx: { rows: FormValues[]; setRows: (rows: FormValues[]) => void }) => ReactNode;
   };
-  /** Trong bảng (array variant "table"): độ rộng và căn lề cột */
+  /**
+   * Trong bảng (array variant "table"): độ rộng mặc định (cũng là tối thiểu, ô không bao giờ nhỏ hơn) và căn lề cột.
+   * Ô text / số tự giãn theo độ dài nội dung, tối đa `maxWidth` (mặc định `24rem`).
+   */
   width?: string;
+  maxWidth?: string;
   align?: "left" | "right";
   /** type "tabs": các tab con */
   tabs?: FormTab[];
@@ -128,7 +133,8 @@ const blankFor = (f: FormField): unknown => {
   if (f.defaultValue !== undefined) return f.defaultValue;
   switch (f.type) {
     case "checkbox": return false;
-    case "number": return null;
+    case "number":
+    case "money": return null;
     case "multiselect": return [];
     case "file": return f.fileConfig?.multiple ? [] : null;
     case "array": return Array.from({ length: f.arrayConfig?.minItems ?? 0 }, () => ({ ...(f.arrayConfig?.defaultItem ?? {}) }));
@@ -275,6 +281,16 @@ function FileInput({ field, value, onChange, invalid, disabled }: { field: FormF
   );
 }
 
+/** Ô nhập trong bảng: rộng tối thiểu `width`, giãn theo nội dung (`field-sizing: content`) tới `maxWidth`. */
+const fitStyle = (f: FormField): CSSProperties => ({ ...(f.width ? { minWidth: f.width } : {}), maxWidth: f.maxWidth ?? "24rem" });
+const FIT_CLASS = "field-sizing-content w-fit";
+/** Độ rộng cột trong bảng khi field không khai báo `width`. */
+const DEFAULT_COLUMN_WIDTH = "8rem";
+/** Cột STT (4rem) + cột nút xóa (3.5rem). */
+const STT_AND_ACTION_WIDTH = "7.5rem";
+/** Khoảng đệm ngang hai bên mỗi ô (`px-2.5` × 2). */
+const CELL_PADDING_REM = 1.25;
+
 function FieldControl({ field, value, set, error, values, id, compact = false }: { field: FormField; value: unknown; set: (v: unknown) => void; error?: string | undefined; values: FormValues; id: string; compact?: boolean }) {
   const disabled = resolve(field.disabled, values);
   const invalid = !!error;
@@ -283,17 +299,30 @@ function FieldControl({ field, value, set, error, values, id, compact = false }:
   switch (field.type) {
     case "text":
     case "email":
-      return <Input id={id} type={field.type} value={(value as string) ?? ""} disabled={disabled} aria-invalid={invalid || undefined} placeholder={field.placeholder ?? ""} onChange={(e) => set(e.target.value)} className={cn("bg-card", h, invalid && "border-destructive")} />;
+      return <Input id={id} type={field.type} value={(value as string) ?? ""} disabled={disabled} aria-invalid={invalid || undefined} placeholder={field.placeholder ?? ""} onChange={(e) => set(e.target.value)}
+        {...(field.validation?.maxLength ? { maxLength: field.validation.maxLength } : {})} {...(compact ? { style: fitStyle(field) } : {})}
+        className={cn("bg-card", h, compact && FIT_CLASS, invalid && "border-destructive")} />;
     case "password":
       return <PasswordInput id={id} value={(value as string) ?? ""} disabled={disabled} invalid={invalid} placeholder={field.placeholder} onChange={set} />;
     case "number":
       return <Input id={id} type="number" value={(value as number | null) ?? ""} disabled={disabled} aria-invalid={invalid || undefined} placeholder={field.placeholder ?? ""} step="any"
         {...(field.validation?.min != null ? { min: field.validation.min } : {})} {...(field.validation?.max != null ? { max: field.validation.max } : {})}
-        onChange={(e) => set(e.target.value === "" ? null : Number(e.target.value))} className={cn("num bg-card", h, compact && "text-right", invalid && "border-destructive")} />;
+        {...(compact ? { style: fitStyle(field) } : {})}
+        // Số không có maxLength: chặn gõ quá số chữ số của giá trị lớn nhất
+        onChange={(e) => {
+          const max = field.validation?.max;
+          const integerDigits = (e.target.value.split(".")[0] ?? "").replace(/[^0-9]/g, "");
+          if (max != null && integerDigits.length > String(Math.trunc(max)).length) return;
+          set(e.target.value === "" ? null : Number(e.target.value));
+        }}
+        className={cn("num bg-card", h, compact && [FIT_CLASS, "text-right"], invalid && "border-destructive")} />;
+    case "money":
+      return <MoneyInput id={id} value={value as number | null | undefined} onChange={set} disabled={disabled} invalid={invalid} placeholder={field.placeholder} max={field.validation?.max} compact={compact}
+        {...(compact ? { fit: true, style: fitStyle(field) } : {})} />;
     case "textarea":
       return (
         <div>
-          <Textarea id={id} value={(value as string) ?? ""} rows={field.rows ?? 4} disabled={disabled} aria-invalid={invalid || undefined} placeholder={field.placeholder ?? ""} onChange={(e) => set(e.target.value)} className={cn("rounded-xl bg-card", invalid && "border-destructive")} />
+          <Textarea id={id} value={(value as string) ?? ""} rows={field.rows ?? 4} disabled={disabled} {...(field.validation?.maxLength ? { maxLength: field.validation.maxLength } : {})} aria-invalid={invalid || undefined} placeholder={field.placeholder ?? ""} onChange={(e) => set(e.target.value)} className={cn("rounded-xl bg-card", invalid && "border-destructive")} />
           {field.validation?.maxLength && <p className="num mt-1 text-right text-xs text-muted-foreground">{((value as string) ?? "").length}/{field.validation.maxLength}</p>}
         </div>
       );
@@ -339,7 +368,7 @@ function FieldBlock({ field, value, set, error, values, idPrefix, bare = false }
   const id = `${idPrefix}-${field.key}`;
   const showLabel = !bare && field.label && field.type !== "checkbox";
   return (
-    <div className={cn("min-w-0", !bare && "space-y-1.5")}>
+    <div className={cn("min-w-0", !bare && "space-y-1.5", bare && field.align === "right" && "flex justify-end")} style={bare && field.width ? { minWidth: field.width } : undefined}>
       {showLabel && <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">{field.label}{field.required && <span className="ml-0.5 text-destructive">*</span>}</Label>}
       <FieldControl field={field} value={value} set={set} error={error} values={values} id={id} compact={bare} />
       {field.description && !bare && !error && <p className="text-xs text-muted-foreground">{field.description}</p>}
@@ -358,6 +387,8 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
     const cols = a.fields.filter((c) => c.type !== "title");
     const rows = a.ignoreRow ? value.filter((it) => !a.ignoreRow?.(it)) : value;
     const firstTotal = cols.findIndex((c) => a.totals?.[c.key]);
+    // Bảng không bao giờ hẹp hơn tổng độ rộng các cột (+ STT, nút xóa, khoảng đệm ô): chật thì cuộn ngang, không ép ô nhập nhỏ lại.
+    const tableMinWidth = `calc(${cols.map((c) => c.width ?? DEFAULT_COLUMN_WIDTH).join(" + ")} + ${STT_AND_ACTION_WIDTH} + ${(cols.length + 2) * CELL_PADDING_REM}rem)`;
     return (
       <div>
         <div className="mb-2 flex items-center justify-between">
@@ -369,7 +400,7 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
         </div>
         {/* Bảng dùng chung với CommonTable (DataTable + Th của table-kit) để cùng kiểu tiêu đề, đường kẻ và khoảng cách */}
         <div className="overflow-hidden rounded-xl border border-border">
-          <DataTable minWidth={0}>
+          <DataTable minWidth={tableMinWidth} className="[&_td]:px-2.5 [&_th]:px-2.5">
             <thead>
               <tr className="border-b border-border/70">
                 <Th className="w-16 text-center">STT</Th>

@@ -37,6 +37,7 @@ export const receiptService = {
   remove: (id: string) => api<{ deleted: boolean }>(receiptPath(id), HttpMethod.Delete),
   complete: (id: string) => api<Receipt>(receiptPath(id, ReceiptAction.Complete), HttpMethod.Post),
   cancel: (id: string, reason: string) => api<Receipt>(receiptPath(id, ReceiptAction.Cancel), HttpMethod.Post, { reason }),
+  reverse: (id: string, reason: string) => api<Receipt>(receiptPath(id, ReceiptAction.Reverse), HttpMethod.Post, { reason }),
   importLines: (file: File, duplicates: DuplicateMode) =>
     uploadFile<ImportResult>(`${ReceiptApi.ImportLines}${toQuery({ duplicates })}`, file),
   downloadImportTemplate: () => downloadFile(ReceiptApi.ImportTemplate, ReceiptFile.ImportTemplate),

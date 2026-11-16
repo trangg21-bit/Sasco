@@ -3,10 +3,10 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
   ChevronRight,
+  Inbox,
   Search,
   Warehouse as WhIcon,
   AlertTriangle,
-  Clock,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -25,18 +25,22 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { products, warehouses, whName, receipts, issues } from "@/data/mock";
-import { useAuth, userInitials } from "./AuthProvider";
-import { AppRoute, getErrorMessage } from "@/lib/admin-api";
+import { products } from "@/data/mock";
+import { useAuth } from "./AuthProvider";
+import { UserAvatar } from "./UserAvatar";
+import { AppRoute, getErrorMessage, Permission } from "@/lib/admin-api";
+import { useDashboardNotifications } from "@/hooks/dashboard.hooks";
+import { TOUR_ATTRIBUTE, TourTarget } from "@/constants/onboarding.constants";
+import { useOnboarding } from "@/features/onboarding/OnboardingProvider";
+import { ProfileDialog } from "@/features/profile/ProfileDialog";
 import { pageTitle } from "./nav";
 import { useWorkspace } from "./workspace";
-import { alertStock } from "./counts";
 
 export function AppHeader() {
   const auth = useAuth();
+  const onboarding = useOnboarding();
   const currentUser = {
     name: auth.user!.name,
-    initials: userInitials(auth.user!.name),
     role: auth.user!.email,
   };
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -45,6 +49,7 @@ export function AppHeader() {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [readIds, setReadIds] = useState<string[]>([]);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const results = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -54,37 +59,15 @@ export function AppHeader() {
       .slice(0, 6);
   }, [q]);
 
-  const notifications = [
-    ...alertStock
-      .filter((s) => s.status === "Hết hàng")
-      .map((s) => ({
-        id: s.id,
-        icon: AlertTriangle,
-        tone: "text-destructive",
-        text: `${s.name} đã hết hàng tại ${whName(s.warehouse)}`,
-        to: AppRoute.Inventory,
-      })),
-    ...receipts
-      .filter((r) => r.status === "Chờ duyệt")
-      .slice(0, 2)
-      .map((r) => ({
-        id: r.code,
-        icon: Clock,
-        tone: "text-warning",
-        text: `Phiếu nhập ${r.code} chờ bạn duyệt`,
-        to: AppRoute.Receipts,
-      })),
-    ...issues
-      .filter((r) => r.status === "Chờ duyệt")
-      .slice(0, 1)
-      .map((r) => ({
-        id: r.code,
-        icon: Clock,
-        tone: "text-warning",
-        text: `Phiếu xuất ${r.code} chờ bạn duyệt`,
-        to: AppRoute.Issues,
-      })),
-  ];
+  const alerts = useDashboardNotifications(auth.can(Permission.InventoryRead));
+  // Hiện chỉ có cảnh báo hết hàng
+  const notifications = (alerts.data ?? []).map((n) => ({
+    id: n.id,
+    icon: AlertTriangle,
+    title: n.title,
+    description: n.description,
+    to: AppRoute.InventoryMovements,
+  }));
   const unread = notifications.filter((n) => !readIds.includes(n.id)).length;
 
   const goTo = (sku: string) => {
@@ -96,7 +79,10 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-border bg-card px-6">
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
-        <Link to={AppRoute.Overview} className="text-muted-foreground transition-colors hover:text-foreground">
+        <Link
+          to={AppRoute.Overview}
+          className="text-muted-foreground transition-colors hover:text-foreground"
+        >
           Kho hàng
         </Link>
         <ChevronRight className="size-3.5 text-muted-foreground/60" />
@@ -107,6 +93,7 @@ export function AppHeader() {
         <Popover>
           <PopoverTrigger asChild>
             <button
+              {...{ [TOUR_ATTRIBUTE]: TourTarget.Notifications }}
               className="relative grid size-10 place-items-center rounded-full border border-border/60 bg-muted/20 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={`Thông báo, ${unread} chưa đọc`}
             >
@@ -119,44 +106,72 @@ export function AppHeader() {
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-96 p-0">
-            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-              <p className="text-sm font-semibold">Thông báo</p>
-              <button
-                className="text-xs font-medium text-primary hover:underline disabled:text-muted-foreground disabled:no-underline"
-                disabled={unread === 0}
-                onClick={() => setReadIds(notifications.map((n) => n.id))}
-              >
-                Đánh dấu đã đọc
-              </button>
+            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                Thông báo
+                {unread > 0 && (
+                  <span className="num rounded-full bg-destructive px-1.5 text-[11px] font-semibold leading-5 text-destructive-foreground">
+                    {unread}
+                  </span>
+                )}
+              </p>
+              {notifications.length > 0 && (
+                <button
+                  className="text-xs font-medium text-primary hover:underline disabled:text-muted-foreground disabled:no-underline"
+                  disabled={unread === 0}
+                  onClick={() => setReadIds(notifications.map((n) => n.id))}
+                >
+                  Đánh dấu đã đọc
+                </button>
+              )}
             </div>
-            <ul className="max-h-80 overflow-y-auto">
-              {notifications.map((n) => (
-                <li key={n.id}>
-                  <Link
-                    to={n.to}
-                    onClick={() => setReadIds((r) => [...r, n.id])}
-                    className="flex gap-3 border-b border-border px-4 py-3 text-sm last:border-0 hover:bg-muted"
-                  >
-                    <n.icon className={`mt-0.5 size-4 shrink-0 ${n.tone}`} />
-                    <span
-                      className={
-                        readIds.includes(n.id) ? "text-muted-foreground" : "text-foreground"
-                      }
-                    >
-                      {n.text}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {notifications.length === 0 ? (
+              <div className="px-4 py-10 text-center">
+                <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted">
+                  <Inbox className="size-6 text-muted-foreground" />
+                </div>
+                <p className="mt-3 text-sm font-medium">Không có thông báo</p>
+              </div>
+            ) : (
+              <ul className="max-h-[70vh] overflow-y-auto">
+                {notifications.map((n) => {
+                  const read = readIds.includes(n.id);
+                  return (
+                    <li key={n.id}>
+                      <Link
+                        to={n.to}
+                        onClick={() => setReadIds((r) => [...r, n.id])}
+                        className="flex items-start gap-3 border-b border-border px-4 py-3 last:border-0 hover:bg-muted"
+                      >
+                        <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-danger-soft text-destructive">
+                          <n.icon className="size-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`truncate text-sm font-medium ${read ? "text-muted-foreground" : "text-foreground"}`}
+                          >
+                            {n.title}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">{n.description}</p>
+                        </div>
+                        {!read && (
+                          <span className="mt-1.5 size-2 shrink-0 rounded-full bg-destructive" />
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </PopoverContent>
         </Popover>
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <div className="grid size-9 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-              {currentUser.initials}
-            </div>
+          <DropdownMenuTrigger
+            {...{ [TOUR_ATTRIBUTE]: TourTarget.UserMenu }}
+            className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <UserAvatar className="size-9" />
             <span className="text-left leading-tight">
               <span className="block text-sm font-medium">{currentUser.name}</span>
               <span className="block text-xs text-muted-foreground">{currentUser.role}</span>
@@ -168,11 +183,16 @@ export function AppHeader() {
               <p className="text-xs text-muted-foreground">{currentUser.role}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => toast("Mở trang thông tin cá nhân (mẫu)")}>
+            {/* Đợi menu đóng xong rồi mới mở hộp thoại để tiêu điểm không bị trả về nút mở menu. */}
+            <DropdownMenuItem onClick={() => window.setTimeout(() => setProfileOpen(true), 200)}>
               Thông tin cá nhân
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => toast("Mở trang đổi mật khẩu (mẫu)")}>
               Đổi mật khẩu
+            </DropdownMenuItem>
+            {/* Đợi menu đóng xong (Radix trả tiêu điểm về nút mở) rồi mới bật hướng dẫn. */}
+            <DropdownMenuItem onClick={() => window.setTimeout(onboarding.start, 200)}>
+              Hướng dẫn sử dụng
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -185,6 +205,7 @@ export function AppHeader() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
     </header>
   );
 }

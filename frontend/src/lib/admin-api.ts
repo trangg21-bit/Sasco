@@ -13,6 +13,7 @@ export const Permission = {
   LabelsWrite: "labels.write",
   ReceiptsRead: "receipts.read",
   ReceiptsWrite: "receipts.write",
+  ReceiptsReverse: "receipts.reverse",
   InventoryRead: "inventory.read",
   ProductsRead: "products.read",
   ProductsWrite: "products.write",

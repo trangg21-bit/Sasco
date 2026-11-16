@@ -4,11 +4,18 @@ import { ChevronDown, ChevronsLeft, ChevronsRight } from "lucide-react";
 import logo from "@/assets/sasco-logo.png";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { useAuth, userInitials } from "./AuthProvider";
+import { useAuth } from "./AuthProvider";
+import { UserAvatar } from "./UserAvatar";
 import { inventoryAuditNav, navItems } from "./nav";
 import { NAV_GROUPS, NAV_SECTION_LABEL, NavGroupKey, type NavSection } from "./nav-groups";
 import { AppRoute } from "@/lib/admin-api";
 import { AuditSearchKey } from "@/constants/inventory-audit.constants";
+import { SECTION_TOUR_TARGET, TOUR_ATTRIBUTE, TourTarget } from "@/constants/onboarding.constants";
+
+/** Thuộc tính đánh dấu để hướng dẫn làm nổi bật cả nhóm menu (xem `OnboardingTour`). */
+const tourAttr = (section: NavSection | undefined) => ({
+  [TOUR_ATTRIBUTE]: section ? SECTION_TOUR_TARGET[section] : TourTarget.Overview,
+});
 
 type NavItem = (typeof navItems)[number];
 type NavEntry = ({ kind: "item"; item: NavItem } | { kind: "group"; key: NavGroupKey; children: NavItem[] }) & { section?: NavSection | undefined };
@@ -31,7 +38,6 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
   const auth = useAuth();
   const currentUser = {
     name: auth.user!.name,
-    initials: userInitials(auth.user!.name),
     role: auth.user!.email,
   };
   const [openGroups, setOpenGroups] = useState<Partial<Record<NavGroupKey, boolean>>>({});
@@ -81,24 +87,31 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
   };
 
   return (
+    // Giữ chỗ cho menu; menu cố định theo khung nhìn nên logo và menu không cuộn theo nội dung trang
+    <div className={cn("shrink-0 transition-[width] duration-200", collapsed ? "w-16" : "w-64")}>
     <aside
       className={cn(
-        "sticky top-0 flex h-screen shrink-0 flex-col bg-sidebar border-r border-border shadow-xs transition-[width] duration-200",
+        "fixed inset-y-0 left-0 z-30 flex flex-col bg-sidebar border-r border-border shadow-xs transition-[width] duration-200",
         collapsed ? "w-16" : "w-64",
       )}
     >
-      <div className={cn("flex h-16 items-center justify-center", collapsed ? "px-2" : "px-5")}>
+      <div
+        className={cn(
+          "flex h-24 shrink-0 items-center justify-center bg-gradient-to-b from-primary-soft to-sidebar",
+          collapsed ? "px-2" : "px-5",
+        )}
+      >
         <Link
           to={AppRoute.Overview}
           aria-label="Về trang Tổng quan"
-          className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="rounded-lg transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           {collapsed ? (
-            <div className="h-8 w-8 overflow-hidden">
-              <img src={logo} alt="SASCO" className="h-8 max-w-none" />
+            <div className="h-10 w-10 overflow-hidden">
+              <img src={logo} alt="SASCO" className="h-10 max-w-none" />
             </div>
           ) : (
-            <img src={logo} alt="SASCO" className="h-8 w-auto" />
+            <img src={logo} alt="SASCO" className="h-14 w-auto" />
           )}
         </Link>
       </div>
@@ -109,11 +122,11 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
             if (entry.kind === "group") {
               const group = NAV_GROUPS[entry.key];
               // Thu gọn menu: mục con hiện như các biểu tượng riêng; mở rộng: một mục cha xổ ra các mục con
-              if (collapsed) return <Fragment key={entry.key}>{heading && <li>{heading}</li>}{entry.children.map((child) => <li key={child.to}>{renderLink(child, false)}</li>)}</Fragment>;
+              if (collapsed) return <Fragment key={entry.key}>{heading && <li {...tourAttr(entry.section)}>{heading}</li>}{entry.children.map((child) => <li key={child.to} {...tourAttr(entry.section)}>{renderLink(child, false)}</li>)}</Fragment>;
               const open = openGroups[entry.key] ?? entry.children.some((c) => path === c.to);
               const hasActive = entry.children.some((c) => path === c.to);
               return (
-                <li key={entry.key}>
+                <li key={entry.key} {...tourAttr(entry.section)}>
                   {heading}
                   <button
                     type="button"
@@ -138,7 +151,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
             }
             const item = entry.item;
             return (
-              <li key={item.to}>
+              <li key={item.to} {...tourAttr(entry.section)}>
                 {heading}
                 {renderLink(item, false)}
               </li>
@@ -149,9 +162,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
       <div className="border-t border-sidebar-border p-2.5">
         {!collapsed ? (
           <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-muted/20 p-2">
-            <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow-xs">
-              {currentUser.initials}
-            </div>
+            <UserAvatar className="size-8 shadow-xs" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-foreground">{currentUser.name}</p>
               <p className="truncate text-[11px] text-muted-foreground">{currentUser.role}</p>
@@ -159,6 +170,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
             <button
               type="button"
               onClick={onToggle}
+              {...{ [TOUR_ATTRIBUTE]: TourTarget.SidebarToggle }}
               aria-label="Thu gọn thanh điều hướng"
               className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             >
@@ -167,15 +179,13 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
-            <div
-              className="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow-xs"
-              title={`${currentUser.name} (${currentUser.role})`}
-            >
-              {currentUser.initials}
-            </div>
+            <span title={`${currentUser.name} (${currentUser.role})`}>
+              <UserAvatar className="size-8 shadow-xs" />
+            </span>
             <button
               type="button"
               onClick={onToggle}
+              {...{ [TOUR_ATTRIBUTE]: TourTarget.SidebarToggle }}
               aria-label="Mở rộng thanh điều hướng"
               className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
@@ -185,5 +195,6 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
         )}
       </div>
     </aside>
+    </div>
   );
 }
