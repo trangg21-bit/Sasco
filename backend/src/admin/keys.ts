@@ -5,7 +5,7 @@ export const Permission = {
   WarehousesRead: "warehouses.read", WarehousesWrite: "warehouses.write",
   RfidRead: "rfid.read", RfidWrite: "rfid.write",
   LabelsRead: "labels.read", LabelsWrite: "labels.write",
-  ReceiptsRead: "receipts.read", ReceiptsWrite: "receipts.write",
+  ReceiptsRead: "receipts.read", ReceiptsWrite: "receipts.write", ReceiptsReverse: "receipts.reverse",
   InventoryRead: "inventory.read",
   SkusRead: "skus.read", SkusWrite: "skus.write",
   CategoriesRead: "categories.read", CategoriesWrite: "categories.write",
@@ -15,7 +15,7 @@ export const Permission = {
 } as const;
 export const WarehouseType = { Warehouse: "warehouse", Store: "store" } as const;
 export const AdminResource = { Users: "users", Groups: "groups", Shifts: "shifts", Warehouses: "warehouses", Areas: "areas" } as const;
-export const AuthRoute = { Root: "auth", Status: "status", Setup: "setup", Login: "login", Logout: "logout" } as const;
+export const AuthRoute = { Root: "auth", Status: "status", Setup: "setup", Login: "login", Logout: "logout", Profile: "profile", Avatar: "profile/avatar", Password: "password" } as const;
 export const AdminRoute = { Root: "admin", Data: "data", Id: ":id" } as const;
 export const UserAction = { Active: "active" } as const;
 export const SecurityKey = { Permission: "permission", SessionCookie: "sasco_session" } as const;

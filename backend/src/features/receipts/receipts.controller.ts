@@ -64,6 +64,12 @@ export class ReceiptsController {
   @Post(":id/complete") @RequirePermission(Permission.ReceiptsWrite)
   complete(@Req() req: AuthRequest, @Param("id") id: string) { return this.service.complete(req.user, receiptIdSchema.parse(id)); }
 
+  /** Phiếu đã Hoàn tất → Đã hủy: đảo tồn kho và vô hiệu RFID (quyền riêng, cần lý do). */
+  @Post(":id/reverse") @RequirePermission(Permission.ReceiptsReverse)
+  reverse(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.service.reverse(req.user, receiptIdSchema.parse(id), cancelReceiptSchema.parse(body).reason);
+  }
+
   @Post(":id/cancel") @RequirePermission(Permission.ReceiptsWrite)
   cancel(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
     return this.service.cancel(req.user, receiptIdSchema.parse(id), cancelReceiptSchema.parse(body).reason);

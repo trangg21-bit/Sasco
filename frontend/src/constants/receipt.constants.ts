@@ -13,6 +13,8 @@ export enum ReceiptApi {
 export enum ReceiptAction {
   Complete = "complete",
   Cancel = "cancel",
+  /** Hủy phiếu đã hoàn tất: đảo tồn kho và RFID. */
+  Reverse = "reverse",
 }
 
 export const receiptPath = (id: string, action?: ReceiptAction) => `${ReceiptApi.Base}/${id}${action ? `/${action}` : ""}`;
@@ -84,6 +86,8 @@ export const RECEIPT_STATUS_OPTIONS = Object.values(ReceiptStatus).map((s) => ({
 /** Giới hạn khớp backend. */
 export const MAX_RECEIPT_LINES = 1000;
 export const MAX_RECEIPT_QUANTITY = 1_000_000;
+/** Giá nhập tối đa mỗi đơn vị (đồng), khớp giới hạn của API. */
+export const MAX_RECEIPT_UNIT_COST = 1_000_000_000_000;
 export const SUPPLIER_MAX_LENGTH = 150;
 export const INVOICE_MAX_LENGTH = 50;
 export const LOT_MAX_LENGTH = 50;

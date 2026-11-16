@@ -43,6 +43,7 @@ export interface Receipt {
   completedAt: string | null;
   completedByName: string | null;
   cancelledAt: string | null;
+  cancelledByName: string | null;
   cancelReason: string | null;
   createdByName: string;
   createdAt: string;

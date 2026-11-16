@@ -1030,30 +1030,6 @@ export const users: AppUser[] = [
 ];
 
 export const currentUser = { name: "Nguyễn Thị Lan Anh", role: "Trưởng kho", initials: "LA" };
-export const dataUpdatedAt = "12/11/2026 21:00";
-
-// Daily movement (quantity) for the last 14 days
-export const movement = [
-  ["30/10", 420, 380],
-  ["31/10", 310, 455],
-  ["01/11", 520, 410],
-  ["02/11", 260, 390],
-  ["03/11", 480, 430],
-  ["04/11", 610, 470],
-  ["05/11", 350, 520],
-  ["06/11", 400, 495],
-  ["07/11", 560, 540],
-  ["08/11", 300, 610],
-  ["09/11", 690, 505],
-  ["10/11", 445, 480],
-  ["11/11", 720, 560],
-  ["12/11", 540, 498],
-].map(([day, inQty, outQty]) => ({
-  day: day as string,
-  nhap: inQty as number,
-  xuat: outQty as number,
-}));
-
 export type Activity = {
   kind: "nhap" | "xuat" | "dieu-chuyen" | "kiem-ke";
   code: string;

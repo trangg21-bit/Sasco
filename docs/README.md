@@ -26,6 +26,8 @@ Tài liệu tổng quan cho các chức năng do **Hậu** phụ trách trong b�
 | [danh-muc.md](danh-muc.md) | Quản lý danh mục: Loại hàng hóa, Nhóm hàng hóa, Đơn vị tính (menu cha "Danh mục" có 3 mục con, mỗi danh mục một màn hình) |
 | [san-pham.md](san-pham.md) | Quản lý sản phẩm: danh sách, tạo tay, import Excel, chi tiết, cập nhật, kích hoạt / ngừng bán, xuất danh sách; liên kết với danh mục và SKU |
 
+| [tong-quan.md](tong-quan.md) | Màn hình Tổng quan kho: bộ lọc thời gian / kho, cách tính từng khối, thông báo, API `dashboard` (không có trạng thái "chờ duyệt"; chỉ thống kê phiếu nhập đã hoàn tất) |
+
 Thứ tự làm: danh mục trước, sản phẩm sau (sản phẩm chọn danh mục), SKU đã có.
 
 ## Phạm vi

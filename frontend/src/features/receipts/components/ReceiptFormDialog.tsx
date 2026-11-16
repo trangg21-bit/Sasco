@@ -42,6 +42,7 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone }: {
     <>
       <FormDialog
         open
+        className="max-w-6xl"
         onOpenChange={(o) => !o && onClose()}
         saving={save.isPending || saveAndComplete.isPending}
         actions={[

@@ -1,7 +1,7 @@
-import { ConflictException, HttpException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, HttpException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database.service";
-import { permissionKeys, SessionUser } from "./contracts";
+import { permissionKeys, SessionUser, UserProfile } from "./contracts";
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 export async function hashPassword(password: string) {
@@ -12,6 +12,14 @@ export async function hashPassword(password: string) {
 function derive(password: string, salt: string): Promise<Buffer> {
   return new Promise((resolve, reject) => scrypt(password, salt, 64, (error, key) => error ? reject(error) : resolve(key)));
 }
+
+/** So khớp mật khẩu với chuỗi `salt:hash` đã lưu, theo thời gian không đổi. */
+async function matchesPassword(stored: string, password: string) {
+  const [salt = "", hash = ""] = stored.split(":");
+  return timingSafeEqual(await derive(password, salt), Buffer.from(hash, "hex"));
+}
+
+const PASSWORD_ATTEMPTS = { Limit: 5, Window: "15 minutes" } as const;
 
 @Injectable()
 export class AuthService {
@@ -72,6 +80,56 @@ export class AuthService {
       FROM sasco.sessions s JOIN sasco.users u ON u.id=s.user_id
       WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active`, [hashToken(token)]);
     return result.rows[0] ?? null;
+  }
+
+  /** Thông tin cá nhân của người dùng: ca làm việc, nhóm và kho / cửa hàng được gán. */
+  async profile(userId: string): Promise<UserProfile> {
+    const [user, groups, warehouses] = await Promise.all([
+      this.db.pool.query(`SELECT u.name, u.email, u.active, u.last_login AS "lastLogin", u.created_at AS "createdAt", u.avatar,
+          s.code AS "shiftCode", s.name AS "shiftName", s.start_time AS "startTime", s.end_time AS "endTime"
+        FROM sasco.users u LEFT JOIN sasco.shifts s ON s.id = u.shift_id WHERE u.id = $1`, [userId]),
+      this.db.pool.query(`SELECT g.name, g.description FROM sasco.user_groups ug JOIN sasco.groups g ON g.id = ug.group_id
+        WHERE ug.user_id = $1 ORDER BY g.name`, [userId]),
+      this.db.pool.query(`SELECT w.code, w.name, w.type FROM sasco.user_warehouses uw JOIN sasco.warehouses w ON w.id = uw.warehouse_id
+        WHERE uw.user_id = $1 ORDER BY w.type, w.name`, [userId]),
+    ]);
+    const u = user.rows[0];
+    return {
+      name: u.name, email: u.email, active: u.active, lastLogin: u.lastLogin, createdAt: u.createdAt, avatar: u.avatar,
+      shift: u.shiftCode ? { code: u.shiftCode, name: u.shiftName, startTime: u.startTime, endTime: u.endTime } : null,
+      groups: groups.rows, warehouses: warehouses.rows,
+    };
+  }
+
+  /** Đặt hoặc xóa (null) ảnh đại diện của chính người dùng. */
+  async setAvatar(userId: string, avatar: string | null) {
+    await this.db.pool.query("UPDATE sasco.users SET avatar=$2 WHERE id=$1", [userId, avatar]);
+    return { avatar };
+  }
+
+  /**
+   * Người dùng tự đổi mật khẩu: kiểm tra mật khẩu hiện tại (giới hạn số lần thử), đặt mật khẩu mới
+   * và đăng xuất mọi phiên khác, chỉ giữ phiên đang dùng.
+   */
+  async changePassword(userId: string, currentToken: string, currentPassword: string, newPassword: string) {
+    const key = `password:${userId}`;
+    const attempts = await this.db.pool.query(`INSERT INTO sasco.login_attempts(email,attempts,window_start)
+      VALUES ($1,1,now()) ON CONFLICT(email) DO UPDATE SET
+      attempts = CASE WHEN sasco.login_attempts.window_start < now() - interval '${PASSWORD_ATTEMPTS.Window}' THEN 1 ELSE sasco.login_attempts.attempts + 1 END,
+      window_start = CASE WHEN sasco.login_attempts.window_start < now() - interval '${PASSWORD_ATTEMPTS.Window}' THEN now() ELSE sasco.login_attempts.window_start END
+      RETURNING attempts`, [key]);
+    if (attempts.rows[0].attempts > PASSWORD_ATTEMPTS.Limit) throw new HttpException("Nhập sai mật khẩu quá nhiều lần. Vui lòng chờ 15 phút.", 429);
+    const stored = (await this.db.pool.query("SELECT password_hash FROM sasco.users WHERE id=$1", [userId])).rows[0]?.password_hash as string | undefined;
+    // Trả 400 (không phải 401) để giao diện không hiểu nhầm là hết phiên đăng nhập.
+    if (!stored || !(await matchesPassword(stored, currentPassword))) throw new BadRequestException("Mật khẩu hiện tại không đúng.");
+    if (await matchesPassword(stored, newPassword)) throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại.");
+    const hash = await hashPassword(newPassword);
+    await this.db.transaction(async client => {
+      await client.query("UPDATE sasco.users SET password_hash=$2 WHERE id=$1", [userId, hash]);
+      await client.query("DELETE FROM sasco.sessions WHERE user_id=$1 AND token_hash<>$2", [userId, hashToken(currentToken)]);
+      await client.query("DELETE FROM sasco.login_attempts WHERE email=$1", [key]);
+    });
+    return { success: true };
   }
 
   async logout(token: string) { await this.db.pool.query("DELETE FROM sasco.sessions WHERE token_hash=$1", [hashToken(token)]); }

@@ -1,6 +1,7 @@
 export * from "./types";
 export { ComboSelect, type ComboSelectProps } from "./ComboSelect";
 export { DateField, toISODate, fromISODate, displayDate } from "./DateField";
+export { MoneyInput, formatMoneyDigits, type MoneyInputProps } from "./MoneyInput";
 export { SubHeader, type BreadcrumbItem, type SubHeaderAction } from "./SubHeader";
 export {
   CommonTable, formatDateValue,
@@ -20,3 +21,4 @@ export {
 } from "./ViewDialog";
 export { FormDialog, type FormDialogAction, type FormDialogProps } from "./FormDialog";
 export { ConfirmDialog } from "./ConfirmDialog";
+export { ScrollArea, ScrollBar, type ScrollAreaProps } from "@/components/ui/scroll-area";

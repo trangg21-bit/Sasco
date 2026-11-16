@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { format, isValid, parseISO } from "date-fns";
-import { Copy, ImageOff, Inbox, Loader2, MoreHorizontal, RotateCcw } from "lucide-react";
+import { Copy, ImageOff, Loader2, MoreHorizontal, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { StatusBadge, type Tone } from "@/components/app/StatusBadge";
-import { DataTable, SortableHead, TablePagination, Th, type SortState } from "@/components/app/table-kit";
+import { DataTable, EmptyState, SortableHead, TablePagination, Th, type SortState } from "@/components/app/table-kit";
 import { fmtNum, fmtVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { RowAction } from "./types";
@@ -108,6 +108,8 @@ export type CommonTableProps<T> = {
   /** Các <tr> chèn vào <tfoot> */
   footer?: ReactNode;
   emptyText?: string;
+  /** Dòng phụ dưới `emptyText` khi không có dữ liệu (mặc định gợi ý đổi bộ lọc) */
+  emptyHint?: string;
   onLoaded?: (rows: T[]) => void;
   ref?: Ref<CommonTableHandle<T>>;
 };
@@ -188,7 +190,7 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
   const {
     columns, rowKey = "id" as keyof T, data, fetcher, params, enablePaging = true, defaultSort, selection = "none", isSelectable,
     onSelectionChange, onRowClick, rowClassName, actions, actionsAsMenu = true, headerGroups, showIndex = true, minWidth = 960, maxHeight, minHeight = "calc(100vh - 19rem)", bordered = false, footer,
-    emptyText, onLoaded, ref,
+    emptyText, emptyHint, onLoaded, ref,
   } = props;
 
   const serverMode = !!fetcher;
@@ -388,11 +390,7 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
           ) : loading ? (
             <div className="text-muted-foreground"><Loader2 className="mx-auto size-5 animate-spin" /><span className="sr-only">Đang tải</span></div>
           ) : (
-            <div>
-              <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted"><Inbox className="size-6 text-muted-foreground" /></div>
-              <p className="mt-3 font-medium">{emptyText ?? "Không tìm thấy dữ liệu phù hợp"}</p>
-              <p className="text-sm text-muted-foreground">Thử thay đổi từ khóa hoặc bộ lọc.</p>
-            </div>
+            <EmptyState className="p-0" title={emptyText ?? "Không tìm thấy dữ liệu phù hợp"} hint={emptyHint ?? "Thử thay đổi từ khóa hoặc bộ lọc."} />
           )}
         </div>
       )}

@@ -19,8 +19,10 @@ import { WorkspaceProvider } from "@/components/app/workspace";
 import { useState } from "react";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/components/app/AuthProvider";
+import { OnboardingProvider } from "@/features/onboarding/OnboardingProvider";
 import { AppRoute } from "@/lib/admin-api";
-import appBg from "@/assets/app-bg.jpg";
+// ?no-inline: giữ SVG thành tệp riêng, không để Vite nhúng thành data URI (chuỗi có dấu ngoặc kép làm hỏng url() trong CSS)
+import appBg from "@/assets/app-bg.svg?no-inline";
 
 function NotFoundComponent() {
   return (
@@ -150,20 +152,22 @@ function RootComponent() {
       <AuthProvider>
         <WorkspaceProvider>
           <TooltipProvider delayDuration={200}>
-            <div className="flex min-h-screen w-full bg-background">
-              <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <AppHeader />
-                <main
-                  className="relative flex-1 bg-cover bg-[right_top] bg-fixed bg-no-repeat px-6 py-6"
-                  style={{ backgroundImage: `url(${appBg})` }}
+            <OnboardingProvider>
+              <div className="flex min-h-screen w-full bg-background">
+                <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
+                <div
+                  className="flex min-w-0 flex-1 flex-col bg-cover bg-[right_top] bg-fixed bg-no-repeat"
+                  style={{ backgroundImage: `url("${appBg}")` }}
                 >
-                  <div className="relative z-10 w-full min-w-0">
-                    <Outlet />
-                  </div>
-                </main>
+                  <AppHeader />
+                  <main className="relative flex-1 px-6 py-6">
+                    <div className="relative z-10 w-full min-w-0">
+                      <Outlet />
+                    </div>
+                  </main>
+                </div>
               </div>
-            </div>
+            </OnboardingProvider>
             <Toaster />
           </TooltipProvider>
         </WorkspaceProvider>

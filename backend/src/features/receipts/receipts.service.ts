@@ -8,6 +8,7 @@ import { DatabaseService } from "../../database.service";
 import { InventoryService } from "../inventory/inventory.service";
 import { MovementType } from "../inventory/entities/inventory.entity";
 import { RfidService } from "../rfid/rfid.service";
+import { InventoryAuditStatus as AuditStatus } from "../inventory-audits/inventory-audit.keys";
 import { ImportQuery, ReceiptExportQuery, ReceiptInput, ReceiptLineInput, ReceiptListQuery } from "./dto/receipt.dto";
 import { ReceiptLine, ReceiptStatus, ReceiptStatusValue, ReceiptView } from "./entities/receipt.entity";
 import { SkusService } from "../skus/skus.service";
@@ -18,12 +19,13 @@ const SELECT = `SELECT r.id, r.code, r.warehouse_id AS "warehouseId", w.name AS 
   to_char(r.receipt_date, 'YYYY-MM-DD') AS "receiptDate", r.invoice_no AS "invoiceNo", r.note, r.status,
   r.total_quantity AS "totalQuantity", r.total_amount::float8 AS "totalAmount",
   r.completed_at AS "completedAt", r.completed_by AS "completedBy", cu.name AS "completedByName",
-  r.cancelled_at AS "cancelledAt", r.cancelled_by AS "cancelledBy", r.cancel_reason AS "cancelReason",
+  r.cancelled_at AS "cancelledAt", r.cancelled_by AS "cancelledBy", xu.name AS "cancelledByName", r.cancel_reason AS "cancelReason",
   uc.name AS "createdByName", ${auditColumns("r")}, ${softDeleteColumns("r")}
   FROM sasco.receipts r
   JOIN sasco.warehouses w ON w.id = r.warehouse_id
   JOIN sasco.users uc ON uc.id = r.created_by
-  LEFT JOIN sasco.users cu ON cu.id = r.completed_by`;
+  LEFT JOIN sasco.users cu ON cu.id = r.completed_by
+  LEFT JOIN sasco.users xu ON xu.id = r.cancelled_by`;
 
 /** Cột client được phép sắp xếp → biểu thức SQL. */
 const SORTABLE = {
@@ -168,6 +170,54 @@ export class ReceiptsService {
     });
   }
 
+  /**
+   * Hủy phiếu ĐÃ hoàn tất = đảo nhập kho, không sửa hay xóa lịch sử. Trong MỘT giao dịch: với từng dòng trừ lại tồn và ghi biến động
+   * `adjust` âm (gắn EPC để kiểm kê truy vết được), vô hiệu RFID đã sinh khi hoàn tất, rồi đổi phiếu sang `cancelled` kèm người / lý do.
+   * Từ chối (409) khi kho đang kiểm kê, hàng đã rời kho (RFID đã bán / chuyển / thất lạc) hoặc tồn hiện tại không đủ để trừ.
+   */
+  async reverse(actor: SessionUser, id: string, reason: string): Promise<ReceiptView> {
+    return this.db.transaction(async client => {
+      const receipt = await this.lockReceipt(client, actor, id, ReceiptStatus.Completed, "Chỉ hủy theo cách này được phiếu đã hoàn tất.");
+      const counting = await client.query(
+        "SELECT 1 FROM sasco.inventory_audits WHERE warehouse_id = $1 AND status <> ALL($2::text[]) LIMIT 1",
+        [receipt.warehouseId, [AuditStatus.Closed, AuditStatus.Cancelled]]);
+      if (counting.rowCount) throw new ConflictException("Kho đang có phiên kiểm kê chưa chốt. Hoàn tất hoặc hủy phiên kiểm kê trước khi hủy phiếu nhập.");
+
+      const lines = (await client.query(
+        `SELECT id, sku_id AS "skuId", quantity FROM sasco.receipt_lines WHERE receipt_id = $1 ORDER BY line_no`, [id])).rows as { id: string; skuId: string; quantity: number }[];
+      const tags = await this.rfid.voidForReceipt(client, actor, id, receipt.warehouseId, `Hủy phiếu nhập ${receipt.code}`);
+
+      for (const line of lines) {
+        const lineTags = tags.filter(t => t.receiptLineId === line.id);
+        // Phiếu cũ hoàn tất khi chưa sinh RFID (0 thẻ) vẫn đảo được: chỉ trừ tồn. Có thẻ nhưng lệch số lượng là dữ liệu bất thường, cần đối soát.
+        if (lineTags.length !== 0 && lineTags.length !== line.quantity) {
+          throw new ConflictException(`Dòng phiếu có ${lineTags.length.toLocaleString("vi-VN")} RFID nhưng nhập ${line.quantity.toLocaleString("vi-VN")}, không thể tự đảo. Cần đối soát RFID trước.`);
+        }
+        const movementId = newEntityId();
+        try {
+          await this.inventory.apply(client, {
+            warehouseId: receipt.warehouseId, skuId: line.skuId, quantityChange: -line.quantity, type: MovementType.Adjust,
+            refType: "receipt", refId: id, note: `Hủy phiếu nhập ${receipt.code}`, actorId: actor.id, movementId,
+          });
+        } catch (error) {
+          if (error instanceof ConflictException) throw new ConflictException("Tồn kho không đủ để trừ lại: hàng của phiếu đã được xuất hoặc bán.");
+          throw error;
+        }
+        if (lineTags.length > 0) {
+          await client.query(
+            `INSERT INTO sasco.inventory_movement_tag_links (movement_id, tag_id, area_id)
+             SELECT $1, u.id, u.area_id FROM unnest($2::uuid[], $3::uuid[]) AS u(id, area_id)`,
+            [movementId, lineTags.map(t => t.id), lineTags.map(t => t.areaId)]);
+        }
+      }
+      await client.query(
+        `UPDATE sasco.receipts SET status = $2, cancelled_at = now(), cancelled_by = $3, cancel_reason = $4, ${updateAudit(3)} WHERE id = $1`,
+        [id, ReceiptStatus.Cancelled, actor.id, reason],
+      );
+      return this.get(actor, id, client);
+    });
+  }
+
   /* ───────────── Import / Export Excel ───────────── */
 
   /** Kiểm tra file Excel và trả về các dòng hợp lệ + lỗi theo dòng. Chưa ghi gì vào database. */
@@ -203,12 +253,17 @@ export class ReceiptsService {
   }
 
   /** Khóa phiếu để sửa; phải thuộc kho được gán và đang Nháp, nếu không báo `notDraft`. */
-  private async lockDraft(client: PoolClient, actor: SessionUser, id: string, notDraft: string) {
+  private lockDraft(client: PoolClient, actor: SessionUser, id: string, notDraft: string) {
+    return this.lockReceipt(client, actor, id, ReceiptStatus.Draft, notDraft);
+  }
+
+  /** Khóa phiếu; phải thuộc kho được gán và đang ở trạng thái `expected`, nếu không báo `wrongStatus` (409). */
+  private async lockReceipt(client: PoolClient, actor: SessionUser, id: string, expected: ReceiptStatusValue, wrongStatus: string) {
     const found = await client.query(
       `SELECT code, status, warehouse_id AS "warehouseId" FROM sasco.receipts WHERE id = $1 AND ${notDeleted()} FOR UPDATE`, [id]);
     const row = found.rows[0] as { code: string; status: ReceiptStatusValue; warehouseId: string } | undefined;
     if (!row || !actor.warehouseIds.includes(row.warehouseId)) throw new NotFoundException("Không tìm thấy phiếu nhập.");
-    if (row.status !== ReceiptStatus.Draft) throw new ConflictException(notDraft);
+    if (row.status !== expected) throw new ConflictException(wrongStatus);
     return row;
   }
 

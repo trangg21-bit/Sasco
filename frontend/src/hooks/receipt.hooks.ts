@@ -63,6 +63,16 @@ export function useCancelReceipt(onSuccess?: () => void) {
   });
 }
 
+/** Hủy phiếu đã hoàn tất: trừ lại tồn kho và vô hiệu RFID. */
+export function useReverseReceipt(onSuccess?: () => void) {
+  const done = useAfterWrite(onSuccess);
+  return useApiMutation({
+    mutationFn: (v: { id: string; reason: string }) => receiptService.reverse(v.id, v.reason),
+    success: (reversed) => ({ title: "Đã hủy phiếu và trừ lại tồn kho", description: reversed.code }),
+    onSuccess: done,
+  });
+}
+
 export function useDeleteReceipt(onSuccess?: () => void) {
   const done = useAfterWrite(onSuccess);
   return useApiMutation({ mutationFn: (id: string) => receiptService.remove(id), success: "Đã xóa phiếu nhập", onSuccess: done });

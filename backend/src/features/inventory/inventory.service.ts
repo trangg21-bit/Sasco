@@ -20,6 +20,8 @@ export interface StockChange {
   refId: string;
   note?: string;
   actorId: string;
+  /** Mã biến động do bên gọi cấp trước (để gắn thêm dữ liệu, vd liên kết EPC); bỏ trống thì tự sinh. */
+  movementId?: string;
 }
 
 const BALANCE_SORTABLE = { warehouseName: "w.name", skuCode: "k.code", quantity: "b.quantity", lastMovementAt: "b.last_movement_at", updatedAt: "b.updated_at" };
@@ -38,14 +40,23 @@ export class InventoryService {
     if (!Number.isInteger(change.quantityChange) || change.quantityChange === 0) throw new Error("Số lượng biến động tồn không hợp lệ");
     let after: number;
     try {
-      const balance = await client.query(
-        `INSERT INTO sasco.inventory_balances (warehouse_id, sku_id, quantity, last_movement_at, created_by, updated_by)
-         VALUES ($1, $2, $3, now(), $4, $4)
-         ON CONFLICT (warehouse_id, sku_id) DO UPDATE
-           SET quantity = sasco.inventory_balances.quantity + EXCLUDED.quantity, last_movement_at = now(), updated_by = $4
-         RETURNING quantity`,
-        [change.warehouseId, change.skuId, change.quantityChange, change.actorId],
-      );
+      // Tăng: upsert. Giảm: phải UPDATE dòng có sẵn, vì CHECK (quantity >= 0) kiểm tra dòng INSERT đề xuất (số âm)
+      // trước khi ON CONFLICT gộp, nên upsert với số âm luôn bị từ chối dù tồn đủ.
+      const balance = change.quantityChange > 0
+        ? await client.query(
+          `INSERT INTO sasco.inventory_balances (warehouse_id, sku_id, quantity, last_movement_at, created_by, updated_by)
+           VALUES ($1, $2, $3, now(), $4, $4)
+           ON CONFLICT (warehouse_id, sku_id) DO UPDATE
+             SET quantity = sasco.inventory_balances.quantity + EXCLUDED.quantity, last_movement_at = now(), updated_by = $4
+           RETURNING quantity`,
+          [change.warehouseId, change.skuId, change.quantityChange, change.actorId],
+        )
+        : await client.query(
+          `UPDATE sasco.inventory_balances SET quantity = quantity + $3, last_movement_at = now(), updated_by = $4
+           WHERE warehouse_id = $1 AND sku_id = $2 RETURNING quantity`,
+          [change.warehouseId, change.skuId, change.quantityChange, change.actorId],
+        );
+      if (!balance.rowCount) throw new ConflictException("Tồn kho không đủ để thực hiện thao tác.");
       after = balance.rows[0].quantity;
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && error.code === "23514") throw new ConflictException("Tồn kho không đủ để thực hiện thao tác.");
@@ -55,7 +66,7 @@ export class InventoryService {
     await client.query(
       `INSERT INTO sasco.inventory_movements (id, warehouse_id, sku_id, type, quantity_change, quantity_after, ref_type, ref_id, note, ${audit.columns})
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10, ${audit.values})`,
-      [newEntityId(), change.warehouseId, change.skuId, change.type, change.quantityChange, after, change.refType, change.refId, change.actorId, change.note ?? null],
+      [change.movementId ?? newEntityId(), change.warehouseId, change.skuId, change.type, change.quantityChange, after, change.refType, change.refId, change.actorId, change.note ?? null],
     );
     return after;
   }

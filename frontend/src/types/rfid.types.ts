@@ -18,6 +18,9 @@ export interface RfidTag {
   status: RfidStatus;
   warehouseId: string | null;
   warehouseName: string | null;
+  areaId: string | null;
+  areaName: string | null;
+  areaCode: string | null;
   receiptLineId: string | null;
   labelTemplateId: string | null;
   labelTemplateName: string | null;

@@ -51,6 +51,7 @@ import {
   type AdminUser,
   type AdminWarehouse,
 } from "@/lib/admin-api";
+import { ProfileQueryKey } from "@/constants/profile.constants";
 import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";
 import { NameCell } from "./Avatar";
@@ -231,8 +232,12 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
     query: filter.applied.q,
   });
   const reload = async () => {
-    await client.invalidateQueries({ queryKey: [QueryKey.Admin] });
-    await auth.refresh();
+    // Làm mới cả thông tin cá nhân (kho/cửa hàng được gán, nhóm, ca…) để hộp thoại hồ sơ không phải tải lại trang.
+    await Promise.all([
+      client.invalidateQueries({ queryKey: [QueryKey.Admin] }),
+      client.invalidateQueries({ queryKey: [ProfileQueryKey.Profile] }),
+      auth.refresh(),
+    ]);
   };
   const toggleUser = async (user: AdminUser, active: boolean) => {
     setBusy(true);

@@ -16,17 +16,20 @@ const STATUS_LABEL: Record<RfidStatusValue, string> = {
 };
 
 const SELECT = `SELECT t.id, t.epc, t.sku_id AS "skuId", k.code AS "skuCode", k.name AS "skuName", pr.name AS "productName", pr.unit, t.status, t.warehouse_id AS "warehouseId", w.name AS "warehouseName",
+  itl.area_id AS "areaId", wa.name AS "areaName", wa.code AS "areaCode",
   t.receipt_line_id AS "receiptLineId", t.label_template_id AS "labelTemplateId", lt.name AS "labelTemplateName",
   t.stocked_at AS "stockedAt", t.void_reason AS "voidReason", ${auditColumns("t")}
   FROM sasco.rfid_tags t
   LEFT JOIN sasco.warehouses w ON w.id = t.warehouse_id
+  LEFT JOIN sasco.inventory_tag_locations itl ON itl.tag_id = t.id AND itl.warehouse_id = t.warehouse_id
+  LEFT JOIN sasco.warehouse_areas wa ON wa.id = itl.area_id
   LEFT JOIN sasco.skus k ON k.id = t.sku_id
   LEFT JOIN sasco.products pr ON pr.id = k.product_id
   LEFT JOIN sasco.label_templates lt ON lt.id = t.label_template_id`;
 
 /** Cột client được phép sắp xếp → biểu thức SQL. */
 const SORTABLE = {
-  epc: "t.epc", skuCode: "k.code", skuName: "k.name", status: "t.status", warehouseName: "w.name", labelTemplateName: "lt.name",
+  epc: "t.epc", skuCode: "k.code", skuName: "k.name", status: "t.status", warehouseName: "w.name", areaName: "wa.name", labelTemplateName: "lt.name",
   stockedAt: "t.stocked_at", createdAt: "t.created_at", updatedAt: "t.updated_at",
 };
 
@@ -111,6 +114,31 @@ export class RfidService {
   }
 
   /**
+   * Vô hiệu (void) toàn bộ RFID sinh ra từ một phiếu nhập khi phiếu đã hoàn tất bị hủy. Mọi thẻ phải còn "Trong kho" tại kho của phiếu;
+   * nếu có thẻ đã bán / thất lạc / ngưng dùng / chuyển kho thì báo 409 (hàng đã rời kho, không đảo được). Thẻ không bị xóa, chỉ chuyển sang `void`.
+   * Trả các thẻ đã vô hiệu kèm dòng phiếu và khu vực gần nhất để ghi liên kết biến động tồn.
+   */
+  async voidForReceipt(client: PoolClient, actor: SessionUser, receiptId: string, warehouseId: string, reason: string) {
+    const tags = (await client.query(
+      `SELECT t.id, t.status, t.warehouse_id AS "warehouseId", t.receipt_line_id AS "receiptLineId", l.area_id AS "areaId"
+       FROM sasco.rfid_tags t
+       JOIN sasco.receipt_lines rl ON rl.id = t.receipt_line_id
+       LEFT JOIN sasco.inventory_tag_locations l ON l.tag_id = t.id
+       WHERE rl.receipt_id = $1 ORDER BY t.id FOR UPDATE OF t`, [receiptId],
+    )).rows as { id: string; status: RfidStatusValue; warehouseId: string | null; receiptLineId: string; areaId: string | null }[];
+    const moved = tags.filter(t => t.status !== RfidStatus.InStock || t.warehouseId !== warehouseId).length;
+    if (moved > 0) {
+      throw new ConflictException(`${moved.toLocaleString("vi-VN")} thẻ RFID của phiếu đã bán, thất lạc, ngưng sử dụng hoặc chuyển kho nên không thể hủy phiếu đã hoàn tất.`);
+    }
+    if (tags.length > 0) {
+      await client.query(
+        `UPDATE sasco.rfid_tags SET status = $2, warehouse_id = NULL, void_reason = $3, ${updateAudit(4)} WHERE id = ANY($1::uuid[])`,
+        [tags.map(t => t.id), RfidStatus.Void, reason, actor.id]);
+    }
+    return tags;
+  }
+
+  /**
    * Chèn thẻ hàng loạt theo khối (chunk) để không vượt giới hạn tham số PostgreSQL khi số lượng lớn (ví dụ 10.000).
    * Lặp tối đa MAX_GENERATE_ROUNDS để bù mã trùng (xác suất cực nhỏ).
    */
@@ -127,7 +155,7 @@ export class RfidService {
         remaining -= chunkSize;
         const epcs = Array.from({ length: chunkSize }, newEpc);
         const ids = epcs.map(newEntityId);
-        const audit = insertAudit(7);
+        const audit = insertAudit(8);
         const inserted = await client.query(
           `INSERT INTO sasco.rfid_tags (id, epc, sku_id, status, warehouse_id, receipt_line_id, label_template_id, stocked_at, ${audit.columns})
            SELECT u.id, u.epc, $3, $4, $5, $6, $7, ${stockedAt}, ${audit.values} FROM unnest($1::uuid[], $2::varchar[]) AS u(id, epc)

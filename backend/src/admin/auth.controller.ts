@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Post, Put, Req, Res, UnauthorizedException, UseGuards } from "@nestjs/common";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { AuthService } from "./auth.service";
-import { identitySchema, loginSchema } from "./contracts";
+import { avatarSchema, changePasswordSchema, identitySchema, loginSchema } from "./contracts";
 import { AuthRoute, SecurityKey } from "./keys";
 import { OriginGuard, sessionToken } from "./security";
 
@@ -20,6 +20,30 @@ export class AuthController {
   async status(@Req() req: IncomingMessage, @Res({ passthrough: true }) response: ServerResponse) {
     response.setHeader("Cache-Control", "no-store");
     return { needsSetup: await this.auth.needsSetup(), user: await this.auth.session(sessionToken(req)) };
+  }
+
+  @Get(AuthRoute.Profile)
+  async profile(@Req() req: IncomingMessage, @Res({ passthrough: true }) response: ServerResponse) {
+    response.setHeader("Cache-Control", "no-store");
+    const user = await this.auth.session(sessionToken(req));
+    if (!user) throw new UnauthorizedException("Phiên đăng nhập đã hết hạn.");
+    return this.auth.profile(user.id);
+  }
+
+  @Put(AuthRoute.Avatar)
+  async avatar(@Req() req: IncomingMessage, @Body() body: unknown) {
+    const user = await this.auth.session(sessionToken(req));
+    if (!user) throw new UnauthorizedException("Phiên đăng nhập đã hết hạn.");
+    return this.auth.setAvatar(user.id, avatarSchema.parse(body).avatar);
+  }
+
+  @Put(AuthRoute.Password)
+  async password(@Req() req: IncomingMessage, @Body() body: unknown) {
+    const token = sessionToken(req);
+    const user = await this.auth.session(token);
+    if (!user) throw new UnauthorizedException("Phiên đăng nhập đã hết hạn.");
+    const input = changePasswordSchema.parse(body);
+    return this.auth.changePassword(user.id, token, input.currentPassword, input.newPassword);
   }
 
   @Post(AuthRoute.Setup)

@@ -154,6 +154,19 @@ beforeEach(() => {
             pageSize: 10,
           });
         if (path === `${AuditApi.Root}/a1`) return json(detail);
+        // Ảnh đại diện ở thanh trên / thanh bên lấy từ hồ sơ cá nhân
+        if (path === "/auth/profile")
+          return json({
+            name: "Tester",
+            email: "tester@test.invalid",
+            active: true,
+            lastLogin: null,
+            createdAt: "2026-11-01T00:00Z",
+            avatar: null,
+            shift: null,
+            groups: [],
+            warehouses: [],
+          });
       }
       const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
       calls.push({ path, body });
