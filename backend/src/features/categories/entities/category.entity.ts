@@ -36,6 +36,8 @@ export type CategoryView = Category & {
   productTypeId?: string;
   productTypeCode?: string;
   productTypeName?: string;
+  unitIds?: string[];
+  unitNames?: string;
   /** Số sản phẩm (và nhóm, với loại) đang dùng; > 0 thì không xóa được */
   usageCount: number;
 };
@@ -48,4 +50,5 @@ export interface CategoryOption {
   /** Chỉ có với nhóm hàng hóa */
   productTypeId?: string;
   productTypeName?: string;
+  unitIds?: string[];
 }

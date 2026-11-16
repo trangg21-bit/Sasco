@@ -11,7 +11,10 @@ function fieldsOf(kind: CategoryKind): ViewField[] {
   return [
     { key: key("code"), label: "Mã" },
     { key: key("name"), label: "Tên" },
-    ...(kind === CategoryKind.ProductGroups ? [{ key: key("productTypeName"), label: "Loại hàng hóa" }] : []),
+    ...(kind === CategoryKind.ProductGroups ? [
+      { key: key("productTypeName"), label: "Loại hàng hóa" },
+      { key: key("unitNames"), label: "Đơn vị tính áp dụng" },
+    ] : []),
     ...(kind === CategoryKind.Units ? [{ key: key("symbol"), label: "Ký hiệu" }] : []),
     ...(kind !== CategoryKind.Units ? [{ key: key("sortOrder"), label: "Thứ tự hiển thị", type: "number" as const }] : []),
     { key: key("active"), label: "Trạng thái", type: "toggle", toggleLabels: [activeLabel(true), activeLabel(false)] },

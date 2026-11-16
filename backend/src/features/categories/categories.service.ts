@@ -58,6 +58,11 @@ export class CategoriesService {
            VALUES ($1, $2, ${columns.map((_, i) => `$${i + 3}`).join(", ")}, ${audit.values})`,
           [id, input["code"], ...cfg.fields.map(f => input[f.field]), actor.id],
         );
+        if (kind === CategoryKind.ProductGroups && Array.isArray(input["unitIds"])) {
+          for (const unitId of input["unitIds"] as string[]) {
+            await client.query("INSERT INTO sasco.product_group_units (product_group_id, unit_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [id, unitId]);
+          }
+        }
       } catch (error) {
         throw this.duplicate(error, kind);
       }
@@ -76,6 +81,12 @@ export class CategoriesService {
         `UPDATE sasco.${cfg.table} SET ${assignments.join(", ")}, ${updateAudit(cfg.fields.length + 2)} WHERE id = $1`,
         [id, ...cfg.fields.map(f => input[f.field]), actor.id],
       );
+      if (kind === CategoryKind.ProductGroups && Array.isArray(input["unitIds"])) {
+        await client.query("DELETE FROM sasco.product_group_units WHERE product_group_id = $1", [id]);
+        for (const unitId of input["unitIds"] as string[]) {
+          await client.query("INSERT INTO sasco.product_group_units (product_group_id, unit_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [id, unitId]);
+        }
+      }
       return this.get(kind, id, client);
     });
   }
@@ -105,10 +116,20 @@ export class CategoriesService {
     const cfg = CATEGORY_CONFIG[kind];
     if (kind === CategoryKind.ProductGroups) {
       return (await this.db.pool.query(
-        `SELECT c.id, c.code, c.name, c.product_type_id AS "productTypeId", t.name AS "productTypeName"
+        `SELECT c.id, c.code, c.name, c.product_type_id AS "productTypeId", t.name AS "productTypeName",
+          COALESCE((SELECT array_agg(pgu.unit_id::text) FROM sasco.product_group_units pgu WHERE pgu.product_group_id = c.id), ARRAY[]::text[]) AS "unitIds"
          FROM sasco.product_groups c JOIN sasco.product_types t ON t.id = c.product_type_id
          WHERE c.active AND ${notDeleted("c")} AND t.active AND ${notDeleted("t")} AND ($1::uuid IS NULL OR c.product_type_id = $1)
          ORDER BY t.sort_order, t.name, c.sort_order, c.name LIMIT ${OPTIONS_LIMIT}`, [query.productTypeId ?? null])).rows;
+    }
+    if (kind === CategoryKind.Units && query.productGroupId) {
+      const mapped = (await this.db.pool.query(
+        `SELECT c.id, c.code, c.name
+         FROM sasco.units c
+         JOIN sasco.product_group_units pgu ON pgu.unit_id = c.id
+         WHERE pgu.product_group_id = $1 AND c.active AND ${notDeleted("c")}
+         ORDER BY ${cfg.defaultOrder} LIMIT ${OPTIONS_LIMIT}`, [query.productGroupId])).rows;
+      if (mapped.length > 0) return mapped;
     }
     return (await this.db.pool.query(
       `SELECT c.id, c.code, c.name FROM sasco.${cfg.table} c WHERE c.active AND ${notDeleted("c")} ORDER BY ${cfg.defaultOrder} LIMIT ${OPTIONS_LIMIT}`)).rows;

@@ -21,5 +21,8 @@ export const categoryService = {
   update: (kind: CategoryKind, id: string, input: CategoryInput) => api<Category>(categoryPath(kind, id), HttpMethod.Put, input),
   setActive: (kind: CategoryKind, id: string, active: boolean) => api<Category>(categoryPath(kind, id, CategoryAction.Active), HttpMethod.Patch, { active }),
   remove: (kind: CategoryKind, id: string) => api<{ deleted: boolean }>(categoryPath(kind, id), HttpMethod.Delete),
-  options: (kind: CategoryKind, productTypeId?: string) => api<CategoryOption[]>(`${categoryPath(kind, undefined, CategoryAction.Options)}${toQuery({ productTypeId })}`),
+  options: (kind: CategoryKind, params?: { productTypeId?: string; productGroupId?: string } | string) => {
+    const q = typeof params === "string" ? { productTypeId: params } : params;
+    return api<CategoryOption[]>(`${categoryPath(kind, undefined, CategoryAction.Options)}${toQuery(q ?? {})}`);
+  },
 };

@@ -14,7 +14,10 @@ function columnsOf(kind: CategoryKind): TableColumn<Category>[] {
   return [
     { key: key("code"), title: "Mã", primary: true, allowCopy: true },
     { key: key("name"), title: "Tên", maxLength: 40 },
-    ...(kind === CategoryKind.ProductGroups ? [{ key: key("productTypeName"), title: "Loại hàng hóa" }] : []),
+    ...(kind === CategoryKind.ProductGroups ? [
+      { key: key("productTypeName"), title: "Loại hàng hóa" },
+      { key: key("unitNames"), title: "Đơn vị tính áp dụng", sortable: false, maxLength: 30 },
+    ] : []),
     ...(kind === CategoryKind.Units ? [{ key: key("symbol"), title: "Ký hiệu", render: (c: Category) => c.symbol }] : []),
     { key: key("description"), title: "Mô tả", maxLength: 40, sortable: false },
     ...(kind !== CategoryKind.Units ? [{ key: key("sortOrder"), title: "Thứ tự", type: "number" as const }] : []),

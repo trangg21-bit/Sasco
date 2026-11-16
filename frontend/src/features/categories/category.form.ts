@@ -8,7 +8,7 @@ import { CategoryKind, type Category, type CategoryInput, type CategoryOption } 
 const hasSortOrder = (kind: CategoryKind) => kind !== CategoryKind.Units;
 
 /** Cấu hình form thêm mới (`category` là null) hoặc sửa, dùng với FormDialog. Mã chỉ nhập khi thêm mới. */
-export function categoryFormConfig(kind: CategoryKind, category: Category | null, typeOptions: CategoryOption[]): FormConfig {
+export function categoryFormConfig(kind: CategoryKind, category: Category | null, typeOptions: CategoryOption[], unitOptions: CategoryOption[] = []): FormConfig {
   const text = CATEGORY_TEXT[kind];
   const editing = category !== null;
   const fields: FormField[] = [
@@ -24,6 +24,13 @@ export function categoryFormConfig(kind: CategoryKind, category: Category | null
           ? [{ value: category.productTypeId, label: `${category.productTypeCode} · ${category.productTypeName}` }] : []),
       ],
       validation: { errorMessage: "Chọn loại hàng hóa" },
+    }, {
+      key: CategoryField.UnitIds, type: "multiselect" as const, label: "Đơn vị tính áp dụng",
+      placeholder: "Chọn các đơn vị tính áp dụng cho nhóm này (để trống nếu áp dụng tất cả)",
+      searchable: true,
+      options: unitOptions.map((o) => ({ value: o.id, label: `${o.code} · ${o.name}` })),
+      layout: { columns: 12 },
+      description: "Chỉ các đơn vị tính được chọn mới hiển thị trong dropdown Đơn vị tính khi tạo SKU / sản phẩm thuộc nhóm này.",
     }] : []),
     { key: CategoryField.Name, type: "text", label: "Tên", required: true, placeholder: `Nhập tên ${text.singular}`,
       validation: { maxLength: text.nameMaxLength, errorMessage: "Nhập tên" } },
@@ -43,6 +50,7 @@ export function categoryFormConfig(kind: CategoryKind, category: Category | null
       data: {
         [CategoryField.Code]: category.code,
         [CategoryField.ProductType]: category.productTypeId ?? "",
+        [CategoryField.UnitIds]: category.unitIds ?? [],
         [CategoryField.Name]: category.name,
         [CategoryField.Symbol]: category.symbol ?? "",
         [CategoryField.SortOrder]: category.sortOrder ?? 0,
@@ -63,7 +71,10 @@ export function toCategoryInput(kind: CategoryKind, v: FormValues, editing: bool
     description: String(v[CategoryField.Description]),
     active: v[CategoryField.Active] === true,
     ...(hasSortOrder(kind) ? { sortOrder: Number(v[CategoryField.SortOrder]) } : {}),
-    ...(kind === CategoryKind.ProductGroups ? { productTypeId: String(v[CategoryField.ProductType]) } : {}),
+    ...(kind === CategoryKind.ProductGroups ? {
+      productTypeId: String(v[CategoryField.ProductType]),
+      unitIds: (v[CategoryField.UnitIds] as string[] | undefined) ?? [],
+    } : {}),
     ...(kind === CategoryKind.Units ? { symbol: symbol === "" ? null : symbol } : {}),
   };
 }

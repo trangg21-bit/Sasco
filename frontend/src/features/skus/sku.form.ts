@@ -1,6 +1,7 @@
 import type { FormConfig, FormValues } from "@/components/common";
 import { GenerateSkuField, PRODUCT_CODE_PATTERN, UpdateSkuField } from "@/constants/sku.constants";
 import { attributesFormField, attributesOf } from "@/lib/attribute-form";
+import { getCompatibleUnitOptions } from "@/lib/group-unit-filter";
 import type { CategoryOption } from "@/types/category.types";
 import type { GenerateSkuInput, Sku, UpdateSkuInput } from "@/types/sku.types";
 
@@ -16,9 +17,19 @@ export function generateSkuFormConfig(o: { groups: CategoryOption[]; units: Cate
         validation: { pattern: PRODUCT_CODE_PATTERN, errorMessage: "Mã chỉ gồm chữ, số, gạch ngang hoặc gạch dưới (tối đa 30 ký tự)" } },
       { key: GenerateSkuField.ProductName, type: "text", label: "Tên sản phẩm", required: true, placeholder: "VD: Áo thun SASCO", validation: { maxLength: 150 } },
       { key: GenerateSkuField.ProductGroup, type: "select", label: "Nhóm hàng hóa", required: true, placeholder: "Chọn nhóm hàng hóa", searchable: true,
-        options: o.groups.map((g) => ({ value: g.id, label: `${g.productTypeName} › ${g.name}` })), validation: { errorMessage: "Chọn nhóm hàng hóa" } },
+        options: o.groups.map((g) => ({ value: g.id, label: `${g.productTypeName} › ${g.name}` })),
+        validation: { errorMessage: "Chọn nhóm hàng hóa" },
+        onChange: (v, ctx) => {
+          const compatible = getCompatibleUnitOptions(String(v), o.groups, o.units);
+          const currentUnit = ctx.values[GenerateSkuField.UnitId];
+          if (currentUnit && !compatible.some((u) => u.value === currentUnit)) {
+            ctx.setValue(GenerateSkuField.UnitId, "");
+          }
+        },
+      },
       { key: GenerateSkuField.UnitId, type: "select", label: "Đơn vị tính", required: true, placeholder: "Chọn đơn vị tính",
-        options: o.units.map((u) => ({ value: u.id, label: u.name })), validation: { errorMessage: "Chọn đơn vị tính" } },
+        options: (values) => getCompatibleUnitOptions(String(values[GenerateSkuField.ProductGroup] ?? ""), o.groups, o.units),
+        validation: { errorMessage: "Chọn đơn vị tính" } },
       { key: GenerateSkuField.Description, type: "textarea", label: "Mô tả", rows: 2, layout: { columns: 12 }, validation: { maxLength: 500 } },
       attributesFormField(GenerateSkuField.Attributes),
     ],

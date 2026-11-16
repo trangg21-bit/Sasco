@@ -22,6 +22,9 @@ export interface Category {
   productTypeId?: string | undefined;
   productTypeCode?: string | undefined;
   productTypeName?: string | undefined;
+  /** Nhóm hàng hóa: danh sách đơn vị tính được cấu hình cho nhóm */
+  unitIds?: string[] | undefined;
+  unitNames?: string | undefined;
   createdAt: string;
   updatedAt: string;
 }
@@ -34,6 +37,8 @@ export interface CategoryOption {
   /** Chỉ có với nhóm hàng hóa */
   productTypeId?: string | undefined;
   productTypeName?: string | undefined;
+  /** Danh sách ID đơn vị tính được cấu hình cho nhóm */
+  unitIds?: string[] | undefined;
 }
 
 /** Thân yêu cầu thêm mới / sửa; `code` chỉ gửi khi thêm mới. */
@@ -45,4 +50,5 @@ export interface CategoryInput {
   sortOrder?: number | undefined;
   symbol?: string | null | undefined;
   productTypeId?: string | undefined;
+  unitIds?: string[] | undefined;
 }

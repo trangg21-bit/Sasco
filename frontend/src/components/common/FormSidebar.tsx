@@ -38,7 +38,9 @@ export type FormField = {
   defaultValue?: unknown;
   layout?: FieldLayout;
   /** select / multiselect / radio */
-  options?: Option[];
+  options?: Option[] | ((values: FormValues) => Option[]);
+  /** Bắt sự kiện khi giá trị ô thay đổi */
+  onChange?: (value: unknown, ctx: { setValue: (key: string, v: unknown) => void; values: FormValues }) => void;
   /** select: tải theo từ khóa (lazy / tìm kiếm phía server) */
   loadOptions?: (search: string) => Promise<Option[]>;
   searchable?: boolean;
@@ -326,20 +328,26 @@ function FieldControl({ field, value, set, error, values, id, compact = false }:
           {field.validation?.maxLength && <p className="num mt-1 text-right text-xs text-muted-foreground">{((value as string) ?? "").length}/{field.validation.maxLength}</p>}
         </div>
       );
-    case "select":
-      return <ComboSelect id={id} value={value as OptionValue | null | undefined} onChange={(v) => set(v ?? "")} options={field.options} loadOptions={field.loadOptions} searchable={field.searchable} clearable={!field.required} disabled={disabled} invalid={invalid} size={size} placeholder={field.placeholder ?? "Chọn…"} />;
-    case "multiselect":
-      return <ComboSelect multiple id={id} value={(value as OptionValue[] | undefined) ?? []} onChange={set} options={field.options} searchable={field.searchable} clearable disabled={disabled} invalid={invalid} placeholder={field.placeholder ?? "Chọn…"} />;
-    case "radio":
+    case "select": {
+      const opts = typeof field.options === "function" ? field.options(values) : field.options;
+      return <ComboSelect id={id} value={value as OptionValue | null | undefined} onChange={(v) => set(v ?? "")} options={opts} loadOptions={field.loadOptions} searchable={field.searchable} clearable={!field.required} disabled={disabled} invalid={invalid} size={size} placeholder={field.placeholder ?? "Chọn…"} />;
+    }
+    case "multiselect": {
+      const opts = typeof field.options === "function" ? field.options(values) : field.options;
+      return <ComboSelect multiple id={id} value={(value as OptionValue[] | undefined) ?? []} onChange={set} options={opts} searchable={field.searchable} clearable disabled={disabled} invalid={invalid} placeholder={field.placeholder ?? "Chọn…"} />;
+    }
+    case "radio": {
+      const opts = typeof field.options === "function" ? field.options(values) : field.options;
       return (
-        <RadioGroup value={value == null ? "" : String(value)} disabled={disabled} onValueChange={(s) => set(field.options?.find((o) => String(o.value) === s)?.value ?? s)} className="flex flex-wrap gap-x-5 gap-y-2">
-          {(field.options ?? []).map((o) => (
+        <RadioGroup value={value == null ? "" : String(value)} disabled={disabled} onValueChange={(s) => set(opts?.find((o) => String(o.value) === s)?.value ?? s)} className="flex flex-wrap gap-x-5 gap-y-2">
+          {(opts ?? []).map((o) => (
             <label key={String(o.value)} className="flex cursor-pointer items-center gap-2 text-sm">
               <RadioGroupItem value={String(o.value)} disabled={o.disabled ?? false} />{o.label}
             </label>
           ))}
         </RadioGroup>
       );
+    }
     case "checkbox":
       return (
         <label className={cn(compact ? "flex cursor-pointer items-center gap-2 text-sm" : "form-control-box cursor-pointer", disabled && "cursor-not-allowed opacity-50", invalid && "border-destructive")}>
@@ -479,7 +487,17 @@ export function FieldGrid({ fields, values, errors, setValue, idPrefix, defaultC
           ) : f.type === "array" ? (
             <ArrayField field={f} value={(values[f.key] as FormValues[] | undefined) ?? []} setValue={(v) => setValue(f.key, v)} errors={errors} idPrefix={idPrefix} />
           ) : (
-            <FieldBlock field={f} value={values[f.key]} set={(v) => setValue(f.key, v)} error={errors[f.key]} values={values} idPrefix={idPrefix} />
+            <FieldBlock
+              field={f}
+              value={values[f.key]}
+              set={(v) => {
+                setValue(f.key, v);
+                f.onChange?.(v, { setValue, values: { ...values, [f.key]: v } });
+              }}
+              error={errors[f.key]}
+              values={values}
+              idPrefix={idPrefix}
+            />
           )}
         </div>
       ))}

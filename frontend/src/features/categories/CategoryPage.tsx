@@ -31,6 +31,7 @@ export function CategoryPage({ kind }: { kind: CategoryKind }) {
   const detail = useActiveRecord(rows);
   const needsTypes = kind === CategoryKind.ProductGroups;
   const typeOptions = useCategoryOptions(CategoryKind.ProductTypes, canRead && needsTypes).data;
+  const unitOptions = useCategoryOptions(CategoryKind.Units, canRead && needsTypes).data;
 
   const refresh = () => table.current?.reloadCurrentPage();
   const setActive = useSetCategoryActive(kind, refresh);
@@ -61,7 +62,7 @@ export function CategoryPage({ kind }: { kind: CategoryKind }) {
         onEdit={(c) => { setForm(c); detail.close(); }}
         onToggleActive={(c) => setActive.mutate({ id: c.id, active: !c.active })}
         onDelete={(c) => { setDeleting(c); detail.close(); }} />
-      <CategoryFormDialog kind={kind} mode={form} typeOptions={typeOptions ?? []} onClose={() => setForm(null)} onDone={refresh} />
+      <CategoryFormDialog kind={kind} mode={form} typeOptions={typeOptions ?? []} unitOptions={unitOptions ?? []} onClose={() => setForm(null)} onDone={refresh} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} destructive confirmLabel="Xóa"
         title={`Xóa ${text.singular} ${deleting?.code}?`}
         description={`${text.singular.charAt(0).toUpperCase()}${text.singular.slice(1)} đang được dùng không xóa được, chỉ có thể ngưng dùng.`}

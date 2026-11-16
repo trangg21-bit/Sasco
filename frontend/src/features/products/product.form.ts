@@ -2,6 +2,7 @@ import type { FormConfig, FormValues, Option } from "@/components/common";
 import { PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH, ProductField } from "@/constants/product.constants";
 import { PRODUCT_CODE_PATTERN } from "@/constants/sku.constants";
 import { attributeRows, attributesFormField, attributesOf } from "@/lib/attribute-form";
+import { getCompatibleUnitOptions } from "@/lib/group-unit-filter";
 import type { CategoryOption } from "@/types/category.types";
 import type { Product, ProductInput, UpdateProductInput } from "@/types/product.types";
 
@@ -22,11 +23,42 @@ const FORM_FULL_WIDTH = 12;
 interface Categories { groups: CategoryOption[]; units: CategoryOption[] }
 
 /** Lưới 2 cột đều nhau; tên chiếm cả hàng khi không có ô mã đứng cạnh (form sửa). */
-const commonFields = (o: { groups: Option[]; units: Option[]; nameColumns: number }): FormConfig["fields"] => [
+const commonFields = (o: {
+  groups: Option[];
+  categories: Categories;
+  nameColumns: number;
+  currentProduct?: Product;
+}): FormConfig["fields"] => [
   { key: ProductField.Name, type: "text", label: "Tên sản phẩm", required: true, placeholder: "VD: Áo thun SASCO", layout: { columns: o.nameColumns }, validation: { maxLength: PRODUCT_NAME_MAX_LENGTH } },
-  { key: ProductField.ProductGroup, type: "select", label: "Nhóm hàng hóa", required: true, placeholder: "Chọn nhóm hàng hóa", searchable: true,
-    options: o.groups, validation: { errorMessage: "Chọn nhóm hàng hóa" } },
-  { key: ProductField.UnitId, type: "select", label: "Đơn vị tính", required: true, placeholder: "Chọn đơn vị tính", options: o.units, validation: { errorMessage: "Chọn đơn vị tính" } },
+  {
+    key: ProductField.ProductGroup,
+    type: "select",
+    label: "Nhóm hàng hóa",
+    required: true,
+    placeholder: "Chọn nhóm hàng hóa",
+    searchable: true,
+    options: o.groups,
+    validation: { errorMessage: "Chọn nhóm hàng hóa" },
+    onChange: (v, ctx) => {
+      const compatible = getCompatibleUnitOptions(String(v), o.categories.groups, o.categories.units);
+      const currentUnit = ctx.values[ProductField.UnitId];
+      if (currentUnit && !compatible.some((u) => u.value === currentUnit)) {
+        ctx.setValue(ProductField.UnitId, "");
+      }
+    },
+  },
+  {
+    key: ProductField.UnitId,
+    type: "select",
+    label: "Đơn vị tính",
+    required: true,
+    placeholder: "Chọn đơn vị tính",
+    options: (values) => {
+      const list = getCompatibleUnitOptions(String(values[ProductField.ProductGroup] ?? ""), o.categories.groups, o.categories.units);
+      return o.currentProduct ? withCurrent(list, { id: o.currentProduct.unitId, label: o.currentProduct.unitName }) : list;
+    },
+    validation: { errorMessage: "Chọn đơn vị tính" },
+  },
   { key: ProductField.Description, type: "textarea", label: "Mô tả", rows: 2, layout: { columns: 12 }, validation: { maxLength: PRODUCT_DESCRIPTION_MAX_LENGTH } },
   attributesFormField(ProductField.Attributes),
 ];
@@ -41,7 +73,7 @@ export function createProductFormConfig(c: Categories): FormConfig {
     fields: [
       { key: ProductField.Code, type: "text", label: "Mã sản phẩm", required: true, placeholder: "VD: AO-THUN",
         validation: { pattern: PRODUCT_CODE_PATTERN, errorMessage: "Mã chỉ gồm chữ, số, gạch ngang hoặc gạch dưới (tối đa 30 ký tự)" } },
-      ...commonFields({ groups: groupOptions(c.groups), units: unitOptions(c.units), nameColumns: FORM_COLUMNS }),
+      ...commonFields({ groups: groupOptions(c.groups), categories: c, nameColumns: FORM_COLUMNS }),
       { key: ProductField.GenerateSkus, type: "checkbox", label: "Tạo SKU", checkboxText: "Tạo luôn các SKU từ đặc tính (mỗi tổ hợp giá trị một SKU)", layout: { columns: 12 } },
     ],
   };
@@ -50,7 +82,6 @@ export function createProductFormConfig(c: Categories): FormConfig {
 /** Cấu hình form sửa sản phẩm. Đặc tính đổi không làm thay đổi các SKU đã có. */
 export function editProductFormConfig(product: Product, c: Categories): FormConfig {
   const groups = withCurrent(groupOptions(c.groups), { id: product.productGroupId, label: product.productGroupName });
-  const units = withCurrent(unitOptions(c.units), { id: product.unitId, label: product.unitName });
   return {
     title: "Chỉnh sửa sản phẩm",
     description: `${product.code} · Đổi đặc tính không làm thay đổi các SKU đã có; dùng "Tạo SKU tự động" ở Quản lý SKU để bổ sung SKU mới.`,
@@ -64,7 +95,7 @@ export function editProductFormConfig(product: Product, c: Categories): FormConf
       [ProductField.Description]: product.description,
       [ProductField.Attributes]: attributeRows(product.attributes),
     },
-    fields: commonFields({ groups, units, nameColumns: FORM_FULL_WIDTH }),
+    fields: commonFields({ groups, categories: c, nameColumns: FORM_FULL_WIDTH, currentProduct: product }),
   };
 }
 

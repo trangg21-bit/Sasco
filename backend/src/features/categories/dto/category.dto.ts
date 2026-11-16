@@ -14,7 +14,7 @@ const name = (max: number) => z.string().trim().min(1, "Nhập tên").max(max, `
 /** Thân yêu cầu tạo mới theo từng danh mục. */
 export const createSchemas = {
   [CategoryKind.ProductTypes]: z.object({ code, name: name(150), description, sortOrder, active }).strict(),
-  [CategoryKind.ProductGroups]: z.object({ code, productTypeId: id, name: name(150), description, sortOrder, active }).strict(),
+  [CategoryKind.ProductGroups]: z.object({ code, productTypeId: id, unitIds: z.array(id).optional().default([]), name: name(150), description, sortOrder, active }).strict(),
   [CategoryKind.Units]: z.object({ code, name: name(50), symbol: z.string().trim().max(10, "Ký hiệu tối đa 10 ký tự").nullish().transform(v => v || null), description, active }).strict(),
 } as const;
 
@@ -38,8 +38,8 @@ export const categoryListQuery = z.object({
   ...pageQuery,
 });
 
-/** Ô chọn: danh mục đang dùng; nhóm có thể lọc theo loại. */
-export const categoryOptionsQuery = z.object({ productTypeId: optionalId });
+/** Ô chọn: danh mục đang dùng; nhóm có thể lọc theo loại; đơn vị tính có thể lọc theo nhóm. */
+export const categoryOptionsQuery = z.object({ productTypeId: optionalId, productGroupId: optionalId });
 
 export type CategoryInput = Record<string, unknown>;
 export type CategoryListQuery = z.infer<typeof categoryListQuery>;

@@ -4,10 +4,11 @@ import type { Category, CategoryKind, CategoryOption } from "@/types/category.ty
 import { categoryFormConfig, toCategoryInput } from "../category.form";
 
 /** Hộp thoại thêm mới (`mode` là `"create"`) hoặc sửa một mục danh mục; `null` = đóng. */
-export function CategoryFormDialog({ kind, mode, typeOptions, onClose, onDone }: {
+export function CategoryFormDialog({ kind, mode, typeOptions, unitOptions = [], onClose, onDone }: {
   kind: CategoryKind;
   mode: Category | "create" | null;
   typeOptions: CategoryOption[];
+  unitOptions?: CategoryOption[];
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -16,6 +17,6 @@ export function CategoryFormDialog({ kind, mode, typeOptions, onClose, onDone }:
   if (mode === null) return null;
   return (
     <FormDialog open onOpenChange={(o) => !o && onClose()} saving={save.isPending}
-      config={categoryFormConfig(kind, category, typeOptions)} onSubmit={(v) => save.mutate(toCategoryInput(kind, v, category !== null))} />
+      config={categoryFormConfig(kind, category, typeOptions, unitOptions)} onSubmit={(v) => save.mutate(toCategoryInput(kind, v, category !== null))} />
   );
 }
