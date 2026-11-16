@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PASSWORD_MIN_LENGTH } from "@/constants/profile.constants";
 import { useChangePassword } from "@/hooks/profile.hooks";
 import { cn } from "@/lib/utils";
 
@@ -97,10 +96,9 @@ export function ChangePasswordDialog({
     }
   }
 
-  const longEnough = next.length >= PASSWORD_MIN_LENGTH;
   const different = next.length > 0 && next !== current;
   const matches = confirm.length > 0 && confirm === next;
-  const valid = current.length > 0 && longEnough && different && matches;
+  const valid = current.length > 0 && different && matches;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -147,7 +145,6 @@ export function ChangePasswordDialog({
           />
 
           <ul className="space-y-1.5 rounded-xl bg-muted/50 p-3">
-            <Rule ok={longEnough}>{`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`}</Rule>
             <Rule ok={different}>Khác mật khẩu hiện tại</Rule>
             <Rule ok={matches}>Hai lần nhập mật khẩu mới khớp nhau</Rule>
           </ul>
