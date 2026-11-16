@@ -40,6 +40,29 @@ describe("CommonTable (client)", () => {
     expect(bodyCodes()).toEqual(["PN-003", "PN-001", "PN-002"]);
   });
 
+  it("tiêu đề cột luôn có text trước icon sort và có cấu trúc căn chỉnh thẳng hàng", () => {
+    const { container } = render(<CommonTable columns={columns} data={rows} />);
+    // Cột căn trái "Số phiếu"
+    const leftBtn = screen.getByRole("button", { name: /Số phiếu/ });
+    expect(leftBtn.firstElementChild?.tagName.toLowerCase()).toBe("span");
+    expect(leftBtn.firstElementChild?.textContent).toBe("Số phiếu");
+    expect(leftBtn.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(leftBtn.className).not.toContain("flex-row-reverse");
+
+    // Cột căn phải "Số lượng" (type: number)
+    const rightBtn = screen.getByRole("button", { name: /Số lượng/ });
+    expect(rightBtn.firstElementChild?.tagName.toLowerCase()).toBe("span");
+    expect(rightBtn.firstElementChild?.textContent).toBe("Số lượng");
+    expect(rightBtn.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(rightBtn.className).not.toContain("flex-row-reverse");
+
+    // Tất cả th trong thead đều có class align-middle
+    const ths = container.querySelectorAll("thead th");
+    ths.forEach((th) => {
+      expect(th.className).toContain("align-middle");
+    });
+  });
+
   it("phân trang phía client", () => {
     const many = Array.from({ length: 25 }, (_, i) => ({ id: String(i), code: `C${i}`, qty: i, status: "Nháp", date: "2026-11-01" }));
     render(<CommonTable columns={columns} data={many} pageSize={10} />);

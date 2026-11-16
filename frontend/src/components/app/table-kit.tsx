@@ -122,29 +122,102 @@ export function useAppliedFilters<T extends Record<string, string>>(
   return { draft, applied, set, setLive, apply, reset, dirty, hasApplied };
 }
 
-export function SortableHead<T>({ label, k, sort, onSort, align = "left", className, rowSpan, colSpan }: {
-  label: string; k: keyof T; sort: SortState<T>; onSort: (k: keyof T) => void; align?: "left" | "right"; className?: string; rowSpan?: number; colSpan?: number;
+export function SortableHead<T>({
+  label,
+  k,
+  sort,
+  onSort,
+  align = "left",
+  className,
+  rowSpan,
+  colSpan,
+}: {
+  label: string;
+  k: keyof T;
+  sort: SortState<T>;
+  onSort: (k: keyof T) => void;
+  align?: "left" | "right" | "center";
+  className?: string;
+  rowSpan?: number;
+  colSpan?: number;
 }) {
   const active = sort?.key === k;
   const Icon = !active ? ArrowUpDown : sort!.dir === "asc" ? ArrowUp : ArrowDown;
+  const isRight = align === "right" || className?.includes("text-right");
+  const isCenter = align === "center" || className?.includes("text-center");
+
   return (
-    <th rowSpan={rowSpan} colSpan={colSpan} className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" && "text-right", className)} aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" onClick={() => onSort(k)} className={cn("inline-flex items-center gap-1 rounded px-1 -mx-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", active && "text-foreground", align === "right" && "flex-row-reverse")}>
-        {label}
-        <Icon className={cn("size-3.5", !active && "opacity-40")} />
+    <th
+      rowSpan={rowSpan}
+      colSpan={colSpan}
+      className={cn(
+        "h-11 px-3 align-middle text-xs font-medium text-muted-foreground",
+        isRight ? "text-right" : isCenter ? "text-center" : "text-left",
+        className,
+      )}
+      aria-sort={active ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(k)}
+        className={cn(
+          "inline-flex h-5 items-center gap-1.5 rounded px-1 -mx-1 text-xs font-medium leading-none align-middle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          active && "text-foreground",
+        )}
+      >
+        <span className="leading-none">{label}</span>
+        <Icon className={cn("size-3.5 shrink-0", !active && "opacity-40")} />
       </button>
     </th>
   );
 }
 
-export function Th({ children, align = "left", className, rowSpan, colSpan, width }: { children?: ReactNode; align?: "left" | "right"; className?: string; rowSpan?: number; colSpan?: number; /** Độ rộng cột (CSS), vd "8rem" */ width?: string }) {
-  return <th rowSpan={rowSpan} colSpan={colSpan} style={width ? { width } : undefined} className={cn("h-11 px-3 text-xs font-medium text-muted-foreground", align === "right" ? "text-right" : "text-left", className)}>{children}</th>;
+export function Th({
+  children,
+  align = "left",
+  className,
+  rowSpan,
+  colSpan,
+  width,
+}: {
+  children?: ReactNode;
+  align?: "left" | "right" | "center";
+  className?: string;
+  rowSpan?: number;
+  colSpan?: number;
+  /** Độ rộng cột (CSS), vd "8rem" */
+  width?: string;
+}) {
+  const isRight = align === "right" || className?.includes("text-right");
+  const isCenter = align === "center" || className?.includes("text-center");
+
+  return (
+    <th
+      rowSpan={rowSpan}
+      colSpan={colSpan}
+      style={width ? { width } : undefined}
+      className={cn(
+        "h-11 px-3 align-middle text-xs font-medium text-muted-foreground",
+        isRight ? "text-right" : isCenter ? "text-center" : "text-left",
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          "inline-flex h-5 items-center px-1 -mx-1 text-xs font-medium leading-none align-middle",
+          isRight ? "justify-end" : isCenter ? "justify-center" : "justify-start",
+        )}
+      >
+        {children}
+      </span>
+    </th>
+  );
 }
 
 export function DataTable({ children, minWidth = 960, maxHeight, className }: { children: ReactNode; /** px, hoặc chuỗi CSS (vd `calc(...)`) */ minWidth?: number | string; /** Ghi đè kiểu của <table>, vd `[&_td]:px-2.5` để bảng gọn hơn */ className?: string; /** Chiều cao tối đa: bảng cuộn dọc và giữ cố định hàng tiêu đề */ maxHeight?: number | string }) {
   return (
     <div className={cn("w-full overflow-x-auto", maxHeight != null && "overflow-y-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-card")} style={maxHeight != null ? { maxHeight } : undefined}>
-      <table className={cn("w-full text-left text-sm [&_tbody_tr]:h-14 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/60 [&_td]:px-4 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-4 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold", className)} style={{ minWidth }}>
+      <table className={cn("w-full text-left text-sm [&_tbody_tr]:h-14 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/60 [&_td]:px-4 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-4 [&_thead_th]:align-middle [&_thead_tr]:h-11 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold", className)} style={{ minWidth }}>
         {children}
       </table>
     </div>

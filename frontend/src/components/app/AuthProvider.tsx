@@ -18,13 +18,15 @@ import {
   LoaderCircle,
   LockKeyhole,
   Mail,
+  Phone,
   ShieldCheck,
+  User,
   UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import logo from "@/assets/sasco-logo.png";
 import loginBg from "@/assets/login-bg.jpg";
-import loginHero from "@/assets/login-hero.jpg";
+import loginHero from "@/assets/login-hero.svg";
 // ?no-inline: giữ SVG thành tệp riêng, không để Vite nhúng thành data URI
 import loginPetal from "@/assets/login-petal.svg?no-inline";
 import {
@@ -38,6 +40,14 @@ import {
   type SessionUser,
 } from "@/lib/admin-api";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -136,6 +146,7 @@ function LoginScreen({
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [remember, setRemember] = useState(true);
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async (event: FormEvent) => {
@@ -168,11 +179,11 @@ function LoginScreen({
     >
       <section
         data-busy={busy}
-        className="login-panel relative w-full max-w-[1240px] overflow-hidden rounded-[32px] sm:rounded-[36px] border border-white/80 bg-white shadow-2xl shadow-blue-950/20"
+        className="login-panel relative w-full max-w-[1240px] overflow-hidden rounded-[32px] sm:rounded-[36px] bg-[#042856] shadow-2xl shadow-blue-950/20"
       >
         <div className="grid min-h-[620px] lg:min-h-[660px] grid-cols-1 lg:grid-cols-2">
           {/* Cột trái: Ảnh giới thiệu kho vận SASCO hoàn chỉnh theo thiết kế */}
-          <aside className="relative hidden select-none overflow-hidden bg-[#042856] lg:block">
+          <aside className="relative hidden select-none overflow-hidden rounded-l-[32px] sm:rounded-l-[36px] bg-[#042856] lg:block">
             <img
               src={loginHero}
               alt="Hệ thống quản lý kho & cửa hàng SASCO"
@@ -181,7 +192,7 @@ function LoginScreen({
           </aside>
 
           {/* Cột phải: Form đăng nhập / khởi tạo */}
-          <div className="relative flex flex-col justify-between overflow-hidden bg-white p-8 sm:p-10 lg:p-12 xl:p-14">
+          <div className="relative flex flex-col justify-between overflow-hidden rounded-r-[32px] sm:rounded-r-[36px] bg-white p-8 sm:p-10 lg:p-12 xl:p-14">
             {/* Biểu tượng SASCO (vector, một màu) làm họa tiết ở góc trên bên phải */}
             <img
               src={loginPetal}
@@ -235,10 +246,17 @@ function LoginScreen({
                       {needsSetup ? "Email" : "Tên đăng nhập"}
                     </Label>
                     <div className="relative">
-                      <Mail
-                        className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-slate-400"
-                        strokeWidth={1.7}
-                      />
+                      {needsSetup ? (
+                        <Mail
+                          className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-slate-400"
+                          strokeWidth={1.7}
+                        />
+                      ) : (
+                        <User
+                          className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-slate-400"
+                          strokeWidth={1.7}
+                        />
+                      )}
                       <Input
                         id={LoginField.Email}
                         className="h-12 rounded-xl border border-slate-200 pl-12 pr-4 text-sm shadow-none placeholder:text-slate-400 focus-visible:border-[#0B448C] focus-visible:ring-[#0B448C]/15"
@@ -301,7 +319,7 @@ function LoginScreen({
                       </label>
                       <button
                         type="button"
-                        onClick={() => toast.info("Vui lòng liên hệ quản trị viên để được đặt lại mật khẩu.")}
+                        onClick={() => setForgotPasswordOpen(true)}
                         className="font-medium text-[#0B448C] hover:underline"
                       >
                         Quên mật khẩu?
@@ -322,7 +340,7 @@ function LoginScreen({
                 )}
 
                 <Button
-                  className="login-submit relative h-12 w-full rounded-xl bg-gradient-to-r from-[#0C58A9] to-[#083E7D] text-base font-semibold text-white shadow-sm transition-all hover:from-[#0B4B90] hover:to-[#07346A] hover:shadow-md"
+                  className="login-submit relative flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0C58A9] to-[#083E7D] text-base font-semibold text-white shadow-sm transition-all hover:from-[#0B4B90] hover:to-[#07346A] hover:shadow-md"
                   disabled={busy}
                   type="submit"
                 >
@@ -330,9 +348,9 @@ function LoginScreen({
                     {busy ? "Đang xử lý…" : needsSetup ? "Tạo tài khoản quản trị" : "Đăng nhập"}
                   </span>
                   {busy ? (
-                    <LoaderCircle className="ml-2 size-4.5 animate-spin" />
+                    <LoaderCircle className="size-4.5 animate-spin" />
                   ) : (
-                    <ArrowRight className="ml-2 size-4.5" />
+                    <ArrowRight className="size-4.5" />
                   )}
                 </Button>
               </form>
@@ -345,14 +363,72 @@ function LoginScreen({
               </div>
               <div className="text-left leading-tight">
                 <p className="text-xs text-slate-500">Chưa có tài khoản hoặc quên mật khẩu?</p>
-                <p className="mt-1 text-sm font-semibold text-[#0B448C]">
-                  Liên hệ quản trị viên để được hỗ trợ.
+                <p className="mt-1 text-sm font-semibold text-slate-700">
+                  Liên hệ quản trị viên:{" "}
+                  <a href="tel:02838488777" className="font-bold text-[#0B448C] hover:underline">
+                    (028) 3848 8777
+                  </a>
                 </p>
               </div>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Popup thông báo khi bấm Quên mật khẩu */}
+      <Dialog open={forgotPasswordOpen} onOpenChange={setForgotPasswordOpen}>
+        <DialogContent className="max-w-md rounded-2xl p-6">
+          <DialogHeader className="space-y-2">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-sky-50 text-[#0B448C]">
+              <Headphones className="size-6" strokeWidth={2} />
+            </div>
+            <DialogTitle className="text-center text-lg font-bold text-slate-800">
+              Quên mật khẩu đăng nhập?
+            </DialogTitle>
+            <DialogDescription className="text-center text-sm text-slate-500">
+              Để bảo đảm an toàn dữ liệu kho vận SASCO, mật khẩu người dùng được quản trị viên cấp và quản lý tập trung.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="mt-2 space-y-3 rounded-xl border border-sky-100 bg-sky-50/60 p-4 text-sm">
+            <p className="font-medium text-slate-700">
+              Vui lòng liên hệ Quản trị viên hệ thống để được hỗ trợ cấp lại mật khẩu:
+            </p>
+            <div className="space-y-2.5 text-slate-600">
+              <div className="flex items-center gap-2.5">
+                <Phone className="size-4 shrink-0 text-[#0B448C]" />
+                <span>Số điện thoại hỗ trợ:</span>
+                <a
+                  href="tel:02838488777"
+                  className="font-bold text-[#0B448C] hover:underline"
+                >
+                  (028) 3848 8777
+                </a>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Mail className="size-4 shrink-0 text-[#0B448C]" />
+                <span>Email hỗ trợ:</span>
+                <a
+                  href="mailto:admin@sasco.com.vn"
+                  className="font-bold text-[#0B448C] hover:underline"
+                >
+                  admin@sasco.com.vn
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="mt-4 sm:justify-center">
+            <Button
+              type="button"
+              className="w-full rounded-xl bg-[#0B448C] text-white hover:bg-[#083E7D]"
+              onClick={() => setForgotPasswordOpen(false)}
+            >
+              Đã hiểu
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <p className="mt-4 text-center text-xs text-slate-500/80">
         SASCO – Hệ thống quản lý kho nội bộ

@@ -1,3 +1,7 @@
+# Office temporary files
+~$*
+*.tmp
+
 # Logs
 logs
 *.log

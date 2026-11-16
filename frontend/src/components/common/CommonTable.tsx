@@ -320,7 +320,7 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
           {selection === "multiple" && <Checkbox aria-label="Chọn tất cả" checked={allChecked ? true : someChecked ? "indeterminate" : false} onCheckedChange={toggleAll} disabled={selectableRows.length === 0} />}
         </Th>
       )}
-      {showIndex && <Th className={cn("w-16 text-center", stickyHead, "left-0")} {...(rowSpan ? { rowSpan } : {})}>STT</Th>}
+      {showIndex && <Th align="center" className={cn("w-16", stickyHead, "left-0")} {...(rowSpan ? { rowSpan } : {})}>STT</Th>}
     </>
   );
   const trailingHead = (rowSpan?: number) => hasActions && <Th className={cn("w-16", stickyHead, "right-0")} {...(rowSpan ? { rowSpan } : {})}><span className="sr-only">Thao tác</span></Th>;
@@ -336,7 +336,7 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
                 {leadingHead(2)}
                 {cols.map((c, idx) => {
                   const g = groupAt(idx);
-                  if (g) return <Th key={`g-${idx}`} colSpan={g.colspan} className="border-b border-border/70 text-center">{g.title}</Th>;
+                  if (g) return <Th key={`g-${idx}`} colSpan={g.colspan} align="center" className="border-b border-border/70">{g.title}</Th>;
                   return inGroup(idx) ? null : headCell(c, 2);
                 })}
                 {trailingHead(2)}

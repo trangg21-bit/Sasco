@@ -25,6 +25,7 @@ import {
   ResetFilters,
   SortableHead,
   TablePagination,
+  Th,
   toOptions,
   useAppliedFilters,
   useTable,
@@ -220,7 +221,7 @@ function StockPage() {
               <SortableHead<T> label="Tên hàng" k="name" sort={t.sort} onSort={t.toggleSort} />
               <SortableHead<T> label="Nhóm hàng" k="category" sort={t.sort} onSort={t.toggleSort} />
               <SortableHead<T> label="Kho" k="warehouse" sort={t.sort} onSort={t.toggleSort} />
-              <th className="px-3 text-left text-xs font-semibold text-muted-foreground">ĐVT</th>
+              <Th>ĐVT</Th>
               <SortableHead<T>
                 label="Tồn hiện tại"
                 k="qty"
