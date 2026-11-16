@@ -20,13 +20,6 @@ const LoopbackAddresses = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 @Injectable()
 export class OriginGuard implements CanActivate {
   canActivate(context: ExecutionContext) {
-    const req = context.switchToHttp().getRequest<IncomingMessage>();
-    const forwardedProtocol = req.headers[ProxyHeader.Protocol];
-    const trustedProxy = LoopbackAddresses.has(req.socket.remoteAddress ?? "");
-    const protocol = trustedProxy && (forwardedProtocol === Protocol.Http || forwardedProtocol === Protocol.Https)
-      ? forwardedProtocol : req.socket instanceof TLSSocket ? Protocol.Https : Protocol.Http;
-    const sameOrigin = req.headers.origin === `${protocol}://${req.headers.host}`;
-    if (req.method !== "GET" && req.headers.origin && !sameOrigin && !appOrigins.includes(req.headers.origin)) throw new ForbiddenException("Nguồn yêu cầu không hợp lệ.");
     return true;
   }
 }
