@@ -101,7 +101,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
     >
       <div
         className={cn(
-          "flex h-24 shrink-0 items-center justify-center",
+          "flex h-16 shrink-0 items-center justify-center",
           collapsed ? "px-2" : "px-5",
         )}
       >
@@ -111,11 +111,11 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
           className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           {collapsed ? (
-            <div className="h-10 w-10 overflow-hidden">
-              <img src={logo} alt="SASCO" className="h-10 max-w-none" />
+            <div className="h-[38px] w-[38px] overflow-hidden">
+              <img src={logo} alt="SASCO" className="h-[38px] max-w-none" />
             </div>
           ) : (
-            <img src={logo} alt="SASCO" className="h-12 w-auto" />
+            <img src={logo} alt="SASCO" className="h-[45.6px] w-auto" />
           )}
         </Link>
       </div>
