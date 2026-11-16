@@ -162,14 +162,14 @@ function LoginScreen({
   };
   return (
     <main
-      className="relative flex min-h-screen flex-col items-center justify-center bg-cover bg-center bg-no-repeat p-4 sm:p-6 lg:p-8"
+      className="relative flex min-h-screen flex-col items-center justify-center bg-cover bg-center bg-no-repeat p-4 sm:p-6 lg:p-8 xl:p-10"
       style={{ backgroundImage: `url(${loginBg})` }}
     >
       <section
         data-busy={busy}
-        className="login-panel relative w-full max-w-[1020px] overflow-hidden rounded-[28px] border border-white/70 bg-white shadow-2xl shadow-blue-950/15"
+        className="login-panel relative w-full max-w-[1240px] overflow-hidden rounded-[32px] sm:rounded-[36px] border border-white/80 bg-white shadow-2xl shadow-blue-950/20"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-2">
+        <div className="grid min-h-[620px] lg:min-h-[660px] grid-cols-1 lg:grid-cols-2">
           {/* Cột trái: Ảnh giới thiệu kho vận SASCO hoàn chỉnh theo thiết kế */}
           <aside className="relative hidden select-none overflow-hidden bg-[#042856] lg:block">
             <img
@@ -180,45 +180,45 @@ function LoginScreen({
           </aside>
 
           {/* Cột phải: Form đăng nhập / khởi tạo */}
-          <div className="relative flex flex-col justify-between overflow-hidden bg-white p-7 sm:p-9 lg:p-10">
-            {/* Logo cánh hoa SASCO làm mờ ở góc trên bên phải (Ảnh 1) */}
+          <div className="relative flex flex-col justify-between overflow-hidden bg-white p-8 sm:p-10 lg:p-12 xl:p-14">
+            {/* Logo cánh hoa SASCO làm mờ ở góc trên bên phải */}
             <img
               src={loginPetal}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute -right-8 -top-8 size-48 select-none opacity-45"
+              className="pointer-events-none absolute -right-10 -top-10 size-60 sm:size-72 select-none opacity-40"
             />
 
             <div className="relative z-10">
-              <img src={logo} alt="SASCO" className="mb-6 h-7 w-auto lg:hidden" />
+              <img src={logo} alt="SASCO" className="mb-6 h-8 w-auto lg:hidden" />
 
-              <div className="mb-6">
-                <div className="mb-3 inline-flex size-10 items-center justify-center rounded-xl border border-sky-100 bg-sky-50 text-[#0B448C]">
-                  <LockKeyhole className="size-5" strokeWidth={2} />
+              <div className="mb-7">
+                <div className="mb-3.5 inline-flex size-12 items-center justify-center rounded-2xl border border-sky-100 bg-sky-50 text-[#0B448C]">
+                  <LockKeyhole className="size-6" strokeWidth={2} />
                 </div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#0B448C]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B448C]">
                   {needsSetup ? "BẮT ĐẦU THIẾT LẬP" : "CHÀO MỪNG BẠN TRỞ LẠI"}
                 </p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-800">
+                <h2 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-800">
                   {needsSetup ? "Khởi tạo quản trị viên" : "Đăng nhập hệ thống kho"}
                 </h2>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1.5 text-sm text-slate-500">
                   {needsSetup
                     ? "Tạo tài khoản quản trị đầu tiên để thiết lập và quản lý hệ thống."
                     : "Sử dụng tài khoản được quản trị viên cấp."}
                 </p>
               </div>
 
-              <form onSubmit={submit} className="login-form space-y-4" aria-busy={busy}>
-                <fieldset disabled={busy} className="space-y-4">
+              <form onSubmit={submit} className="login-form space-y-5 sm:space-y-6" aria-busy={busy}>
+                <fieldset disabled={busy} className="space-y-4 sm:space-y-5">
                   {needsSetup && (
                     <div className="space-y-1.5">
-                      <Label htmlFor={LoginField.Name} className="text-xs font-semibold text-slate-700">
+                      <Label htmlFor={LoginField.Name} className="text-sm font-semibold text-slate-700">
                         Họ tên
                       </Label>
                       <Input
                         id={LoginField.Name}
-                        className="h-11 rounded-xl border border-slate-200 text-sm shadow-none focus-visible:border-[#0B448C] focus-visible:ring-[#0B448C]/15"
+                        className="h-12 rounded-xl border border-slate-200 text-sm shadow-none focus-visible:border-[#0B448C] focus-visible:ring-[#0B448C]/15"
                         autoComplete="name"
                         required
                         maxLength={150}
@@ -230,17 +230,17 @@ function LoginScreen({
                   )}
 
                   <div className="space-y-1.5">
-                    <Label htmlFor={LoginField.Email} className="text-xs font-semibold text-slate-700">
+                    <Label htmlFor={LoginField.Email} className="text-sm font-semibold text-slate-700">
                       {needsSetup ? "Email" : "Tên đăng nhập"}
                     </Label>
                     <div className="relative">
                       <Mail
-                        className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-slate-400"
                         strokeWidth={1.7}
                       />
                       <Input
                         id={LoginField.Email}
-                        className="h-11 rounded-xl border border-slate-200 pl-10 pr-3 text-sm shadow-none placeholder:text-slate-400 focus-visible:border-[#0B448C] focus-visible:ring-[#0B448C]/15"
+                        className="h-12 rounded-xl border border-slate-200 pl-12 pr-4 text-sm shadow-none placeholder:text-slate-400 focus-visible:border-[#0B448C] focus-visible:ring-[#0B448C]/15"
                         type={needsSetup ? "email" : "text"}
                         autoComplete="username"
                         autoCapitalize="none"
@@ -256,7 +256,7 @@ function LoginScreen({
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor={LoginField.Password} className="text-xs font-semibold text-slate-700">
+                    <Label htmlFor={LoginField.Password} className="text-sm font-semibold text-slate-700">
                       Mật khẩu
                     </Label>
                     <LoginPasswordInput
@@ -273,7 +273,7 @@ function LoginScreen({
 
                   {needsSetup && (
                     <div className="space-y-1.5">
-                      <Label htmlFor={LoginField.Confirm} className="text-xs font-semibold text-slate-700">
+                      <Label htmlFor={LoginField.Confirm} className="text-sm font-semibold text-slate-700">
                         Xác nhận mật khẩu
                       </Label>
                       <LoginPasswordInput
@@ -288,13 +288,13 @@ function LoginScreen({
                   )}
 
                   {!needsSetup && (
-                    <div className="flex items-center justify-between pt-0.5 text-xs">
+                    <div className="flex items-center justify-between pt-1 text-sm">
                       <label className="flex cursor-pointer select-none items-center gap-2 text-slate-600">
                         <input
                           type="checkbox"
                           checked={remember}
                           onChange={(e) => setRemember(e.target.checked)}
-                          className="size-4 rounded border-slate-300 text-[#0B448C] focus:ring-[#0B448C]/20"
+                          className="size-4.5 rounded border-slate-300 text-[#0B448C] focus:ring-[#0B448C]/20"
                         />
                         <span>Ghi nhớ đăng nhập</span>
                       </label>
@@ -321,7 +321,7 @@ function LoginScreen({
                 )}
 
                 <Button
-                  className="login-submit relative h-11 w-full rounded-xl bg-gradient-to-r from-[#0C58A9] to-[#083E7D] text-sm font-semibold text-white shadow-sm transition-all hover:from-[#0B4B90] hover:to-[#07346A] hover:shadow-md"
+                  className="login-submit relative h-12 w-full rounded-xl bg-gradient-to-r from-[#0C58A9] to-[#083E7D] text-base font-semibold text-white shadow-sm transition-all hover:from-[#0B4B90] hover:to-[#07346A] hover:shadow-md"
                   disabled={busy}
                   type="submit"
                 >
@@ -329,22 +329,22 @@ function LoginScreen({
                     {busy ? "Đang xử lý…" : needsSetup ? "Tạo tài khoản quản trị" : "Đăng nhập"}
                   </span>
                   {busy ? (
-                    <LoaderCircle className="ml-2 size-4 animate-spin" />
+                    <LoaderCircle className="ml-2 size-4.5 animate-spin" />
                   ) : (
-                    <ArrowRight className="ml-2 size-4" />
+                    <ArrowRight className="ml-2 size-4.5" />
                   )}
                 </Button>
               </form>
             </div>
 
             {/* Khối hỗ trợ kỹ thuật ở đáy form */}
-            <div className="relative z-10 mt-6 flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/90 p-3">
-              <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200/60 bg-white text-[#0B448C] shadow-xs">
-                <Headphones className="size-4" />
+            <div className="relative z-10 mt-8 flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/90 p-4">
+              <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200/60 bg-white text-[#0B448C] shadow-xs">
+                <Headphones className="size-5" />
               </div>
-              <div className="text-left text-xs leading-tight">
-                <p className="text-[11px] text-slate-500">Chưa có tài khoản hoặc quên mật khẩu?</p>
-                <p className="mt-0.5 font-medium text-[#0B448C]">
+              <div className="text-left leading-tight">
+                <p className="text-xs text-slate-500">Chưa có tài khoản hoặc quên mật khẩu?</p>
+                <p className="mt-1 text-sm font-semibold text-[#0B448C]">
                   Liên hệ quản trị viên để được hỗ trợ.
                 </p>
               </div>
@@ -381,13 +381,13 @@ function LoginPasswordInput({
   return (
     <div className="relative">
       <LockKeyhole
-        className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+        className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-slate-400"
         strokeWidth={1.7}
       />
       <Input
         id={id}
         type={visible ? "text" : "password"}
-        className="h-11 rounded-xl border border-slate-200 pl-10 pr-10 text-sm shadow-none placeholder:text-slate-400 focus-visible:border-[#0B448C] focus-visible:ring-[#0B448C]/15"
+        className="h-12 rounded-xl border border-slate-200 pl-12 pr-11 text-sm shadow-none placeholder:text-slate-400 focus-visible:border-[#0B448C] focus-visible:ring-[#0B448C]/15"
         autoComplete={autoComplete}
         required={minLength !== undefined}
         minLength={minLength}
@@ -400,13 +400,13 @@ function LoginPasswordInput({
       />
       <button
         type="button"
-        className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-xl text-slate-400 hover:text-slate-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-slate-400 hover:text-slate-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
         aria-pressed={visible}
         onClick={() => setVisible((previous) => !previous)}
         disabled={disabled}
       >
-        {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        {visible ? <EyeOff className="size-4.5" /> : <Eye className="size-4.5" />}
       </button>
     </div>
   );
