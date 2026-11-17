@@ -28,9 +28,9 @@ const sectionOf = (item: NavItem): NavSection | undefined => ("section" in item 
 /** Tiêu đề nhóm nghiệp vụ (menu thu gọn: chỉ một đường kẻ). */
 function SectionHeading({ section, collapsed }: { section: NavSection; collapsed: boolean }) {
   return collapsed ? (
-    <div className="mx-3 my-2 border-t border-border" />
+    <div className="mx-3 my-2 border-t border-white/15" />
   ) : (
-    <p className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{NAV_SECTION_LABEL[section]}</p>
+    <p className="px-3 pb-1 pt-4 text-[10.5px] font-bold uppercase tracking-wider text-sky-200/75">{NAV_SECTION_LABEL[section]}</p>
   );
 }
 
@@ -68,15 +68,15 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
             : {}
         }
         className={cn(
-          "group flex items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-          nested ? "h-9" : "h-10",
+          "group flex items-center gap-3 rounded-2xl border px-3 text-[13.5px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300",
+          nested ? "h-9 text-xs" : "h-10",
           active
-            ? "bg-primary text-primary-foreground font-semibold shadow-xs hover:bg-primary hover:text-primary-foreground"
-            : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+            ? "border-white/30 bg-white/20 text-white shadow-xs backdrop-blur-xs"
+            : "border-transparent text-white/85 hover:bg-white/10 hover:text-white",
           collapsed && "justify-center px-0",
         )}
       >
-        <item.icon className={cn("size-[18px] shrink-0", active ? "text-primary-foreground" : "text-muted-foreground group-hover:text-foreground")} />
+        <item.icon className={cn("size-[18px] shrink-0", active ? "text-white drop-shadow-xs" : "text-sky-200 group-hover:text-white transition-colors")} />
         {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
       </Link>
     );
@@ -95,27 +95,40 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
     <div className={cn("shrink-0 transition-[width] duration-200", collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH)}>
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-30 flex flex-col bg-sidebar border-r border-border shadow-xs transition-[width] duration-200",
+        "fixed inset-y-0 left-0 z-30 flex flex-col bg-gradient-to-b from-[#1C4E9E] via-[#143E82] to-[#0D306C] text-white border-r border-blue-400/20 shadow-xl transition-[width] duration-200",
         collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH,
       )}
     >
       <div
         className={cn(
-          "flex h-16 shrink-0 items-center justify-center",
-          collapsed ? "px-2" : "px-5",
+          "relative flex h-16 shrink-0 items-center justify-center border-b border-white/15",
+          collapsed ? "px-2" : "px-4",
         )}
       >
         <Link
           to={AppRoute.Overview}
           aria-label="Về trang Tổng quan"
-          className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="relative inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 transition-opacity hover:opacity-90 active:scale-95"
         >
           {collapsed ? (
-            <div className="h-[38px] w-[38px] overflow-hidden">
-              <img src={logo} alt="SASCO" className="h-[38px] max-w-none" />
+            <div className="flex size-10 items-center justify-center overflow-hidden p-1">
+              <img src={logo} alt="SASCO" className="h-7 w-auto max-w-none brightness-0 invert drop-shadow-xs" />
             </div>
           ) : (
-            <img src={logo} alt="SASCO" className="h-[45.6px] w-auto" />
+            <div className="relative flex items-center justify-center px-2 py-1">
+              <img src={logo} alt="SASCO" className="h-8 w-auto object-contain brightness-0 invert drop-shadow-xs" />
+              {/* Dải lụa vàng cong nhẹ dưới chữ SASCO theo đúng nhận diện thương hiệu */}
+              <svg className="pointer-events-none absolute -bottom-1 right-1 h-3 w-12" viewBox="0 0 48 12" fill="none">
+                <path d="M2 10 Q 24 10 46 2" stroke="url(#goldCurve)" strokeWidth="2.2" strokeLinecap="round" />
+                <defs>
+                  <linearGradient id="goldCurve" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#E5B869" stopOpacity="0.2" />
+                    <stop offset="50%" stopColor="#F5D07A" stopOpacity="0.9" />
+                    <stop offset="100%" stopColor="#DFAD51" stopOpacity="1" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
           )}
         </Link>
       </div>
@@ -137,16 +150,16 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
                     aria-expanded={open}
                     onClick={() => setOpenGroups((o) => ({ ...o, [entry.key]: !open }))}
                     className={cn(
-                      "group flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                      hasActive && !open && "text-foreground",
+                      "group flex h-10 w-full items-center gap-3 rounded-2xl border border-transparent px-3 text-[13.5px] font-semibold text-white/85 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300",
+                      hasActive && !open && "text-white font-semibold bg-white/10 border-white/15",
                     )}
                   >
-                    <group.icon className="size-[18px] shrink-0 text-muted-foreground group-hover:text-foreground" />
+                    <group.icon className="size-[18px] shrink-0 text-sky-200 group-hover:text-white transition-colors" />
                     <span className="flex-1 truncate text-left">{group.label}</span>
-                    <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} />
+                    <ChevronDown className={cn("size-4 shrink-0 transition-transform text-sky-200 group-hover:text-white", open && "rotate-180")} />
                   </button>
                   {open && (
-                    <ul className="mt-0.5 space-y-0.5 border-l border-border pl-2 ml-5">
+                    <ul className="mt-0.5 space-y-0.5 border-l border-white/20 pl-2.5 ml-4.5">
                       {entry.children.map((child) => <li key={child.to}>{renderLink(child, true)}</li>)}
                     </ul>
                   )}
@@ -163,35 +176,37 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
           })}
         </ul>
       </nav>
-      <div className="border-t border-sidebar-border p-2.5">
+      <div className="border-t border-white/15 p-2.5">
         {!collapsed ? (
-          <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-muted/20 p-2">
-            <UserAvatar className="size-8 shadow-xs" />
+          <div className="flex items-center gap-2.5 rounded-2xl border border-white/20 bg-white/10 p-2.5 backdrop-blur-md">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-tr from-[#0066CC] to-[#00A3FF] text-xs font-bold text-white shadow-xs">
+              {currentUser.name.charAt(0).toUpperCase()}
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-foreground">{currentUser.name}</p>
-              <p className="truncate text-[11px] text-muted-foreground">{currentUser.role}</p>
+              <p className="truncate text-xs font-bold text-white">{currentUser.name}</p>
+              <p className="truncate text-[11px] text-sky-100/75">{currentUser.role}</p>
             </div>
             <button
               type="button"
               onClick={onToggle}
               {...{ [TOUR_ATTRIBUTE]: TourTarget.SidebarToggle }}
               aria-label="Thu gọn thanh điều hướng"
-              className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              className="rounded-lg p-1 text-sky-200 hover:bg-white/15 hover:text-white transition-colors"
             >
               <ChevronsLeft className="size-4" />
             </button>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
-            <span title={`${currentUser.name} (${currentUser.role})`}>
-              <UserAvatar className="size-8 shadow-xs" />
+            <span title={`${currentUser.name} (${currentUser.role})`} className="grid size-8 shrink-0 place-items-center rounded-full bg-gradient-to-tr from-[#0066CC] to-[#00A3FF] text-xs font-bold text-white shadow-xs">
+              {currentUser.name.charAt(0).toUpperCase()}
             </span>
             <button
               type="button"
               onClick={onToggle}
               {...{ [TOUR_ATTRIBUTE]: TourTarget.SidebarToggle }}
               aria-label="Mở rộng thanh điều hướng"
-              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="rounded-md p-1.5 text-sky-200 hover:bg-white/15 hover:text-white transition-colors"
             >
               <ChevronsRight className="size-4" />
             </button>

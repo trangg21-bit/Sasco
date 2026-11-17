@@ -16,7 +16,8 @@ export enum RfidFilterKey {
 /** Khóa field của form tạo RFID. */
 export enum GenerateRfidField {
   Sku = "skuId",
-  Quantity = "quantity",
+  Epc = "epc",
+  Epcs = "epcs",
   LabelTemplate = "labelTemplateId",
 }
 
@@ -43,13 +44,13 @@ export const RFID_STATUS_MAP = Object.fromEntries(
 
 export const RFID_STATUS_OPTIONS = Object.values(RfidStatus).map((s) => ({ value: s, label: RFID_STATUS_LABEL[s] }));
 
-/** Chuyển trạng thái thủ công được phép (khớp backend `RFID_TRANSITIONS`). */
+/** Chuyển trạng thái RFID thủ công gồm 5 trạng thái: Mới tạo, Trong kho, Đã bán, Thất lạc, Ngưng sử dụng. */
 export const RFID_TRANSITIONS: Record<RfidStatus, readonly RfidStatus[]> = {
-  [RfidStatus.Created]: [RfidStatus.InStock, RfidStatus.Void],
-  [RfidStatus.InStock]: [RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
-  [RfidStatus.Lost]: [RfidStatus.InStock, RfidStatus.Void],
-  [RfidStatus.Sold]: [],
-  [RfidStatus.Void]: [],
+  [RfidStatus.Created]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.InStock]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.Lost]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.Sold]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.Void]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
 };
 
 export const MAX_GENERATE = 5000;

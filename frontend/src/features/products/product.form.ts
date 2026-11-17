@@ -74,7 +74,6 @@ export function createProductFormConfig(c: Categories): FormConfig {
       { key: ProductField.Code, type: "text", label: "Mã sản phẩm", required: true, placeholder: "VD: AO-THUN",
         validation: { pattern: PRODUCT_CODE_PATTERN, errorMessage: "Mã chỉ gồm chữ, số, gạch ngang hoặc gạch dưới (tối đa 30 ký tự)" } },
       ...commonFields({ groups: groupOptions(c.groups), categories: c, nameColumns: FORM_COLUMNS }),
-      { key: ProductField.GenerateSkus, type: "checkbox", label: "Tạo SKU", checkboxText: "Tạo luôn các SKU từ đặc tính (mỗi tổ hợp giá trị một SKU)", layout: { columns: 12 } },
     ],
   };
 }
@@ -84,7 +83,7 @@ export function editProductFormConfig(product: Product, c: Categories): FormConf
   const groups = withCurrent(groupOptions(c.groups), { id: product.productGroupId, label: product.productGroupName });
   return {
     title: "Chỉnh sửa sản phẩm",
-    description: `${product.code} · Đổi đặc tính không làm thay đổi các SKU đã có; dùng "Tạo SKU tự động" ở Quản lý SKU để bổ sung SKU mới.`,
+    description: `${product.code} · Đổi đặc tính không làm thay đổi các SKU đã có.`,
     isEdit: true,
     submitLabel: "Lưu thay đổi",
     defaultColumns: FORM_COLUMNS,
@@ -112,7 +111,7 @@ export function toUpdateProductInput(v: FormValues): UpdateProductInput {
   };
 }
 
-/** Giá trị form thêm → thân yêu cầu API tạo sản phẩm. */
+/** Giá trị form thêm → thân yêu cầu API tạo sản phẩm. Hệ thống luôn tự động tạo SKU tương ứng. */
 export function toProductInput(v: FormValues): ProductInput {
-  return { ...toUpdateProductInput(v), code: text(v, ProductField.Code), generateSkus: v[ProductField.GenerateSkus] === true };
+  return { ...toUpdateProductInput(v), code: text(v, ProductField.Code), generateSkus: true };
 }

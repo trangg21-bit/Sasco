@@ -151,7 +151,7 @@ export function SortableHead<T>({
       rowSpan={rowSpan}
       colSpan={colSpan}
       className={cn(
-        "h-11 px-3 align-middle text-xs font-medium text-muted-foreground",
+        "h-11 px-3 align-middle text-xs font-bold text-[#1E4A8C] uppercase tracking-wider select-none",
         isRight ? "text-right" : isCenter ? "text-center" : "text-left",
         className,
       )}
@@ -161,12 +161,19 @@ export function SortableHead<T>({
         type="button"
         onClick={() => onSort(k)}
         className={cn(
-          "inline-flex h-5 items-center gap-1.5 rounded px-1 -mx-1 text-xs font-medium leading-none align-middle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          active && "text-foreground",
+          "group/sort inline-flex h-5 items-center gap-1.5 text-xs font-bold text-[#1E4A8C] leading-none align-middle cursor-pointer transition-colors duration-150 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+          active && "text-blue-700 font-extrabold",
         )}
       >
         <span className="leading-none">{label}</span>
-        <Icon className={cn("size-3.5 shrink-0", !active && "opacity-40")} />
+        <Icon
+          className={cn(
+            "size-3.5 shrink-0 transition-colors duration-150",
+            !active
+              ? "text-[#1E4A8C]/50 opacity-70 group-hover/sort:text-blue-700 group-hover/sort:opacity-100"
+              : "text-blue-700",
+          )}
+        />
       </button>
     </th>
   );
@@ -197,14 +204,14 @@ export function Th({
       colSpan={colSpan}
       style={width ? { width } : undefined}
       className={cn(
-        "h-11 px-3 align-middle text-xs font-medium text-muted-foreground",
+        "h-11 px-3 align-middle text-xs font-bold text-[#1E4A8C] uppercase tracking-wider",
         isRight ? "text-right" : isCenter ? "text-center" : "text-left",
         className,
       )}
     >
       <span
         className={cn(
-          "inline-flex h-5 items-center px-1 -mx-1 text-xs font-medium leading-none align-middle",
+          "inline-flex h-5 items-center px-1 -mx-1 text-xs font-bold text-[#1E4A8C] leading-none align-middle",
           isRight ? "justify-end" : isCenter ? "justify-center" : "justify-start",
         )}
       >
@@ -216,8 +223,8 @@ export function Th({
 
 export function DataTable({ children, minWidth = 960, maxHeight, className }: { children: ReactNode; /** px, hoặc chuỗi CSS (vd `calc(...)`) */ minWidth?: number | string; /** Ghi đè kiểu của <table>, vd `[&_td]:px-2.5` để bảng gọn hơn */ className?: string; /** Chiều cao tối đa: bảng cuộn dọc và giữ cố định hàng tiêu đề */ maxHeight?: number | string }) {
   return (
-    <div className={cn("w-full overflow-x-auto", maxHeight != null && "overflow-y-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-card")} style={maxHeight != null ? { maxHeight } : undefined}>
-      <table className={cn("w-full text-left text-sm [&_tbody_tr]:h-14 [&_tbody_tr]:border-t [&_tbody_tr]:border-border/70 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-muted/60 [&_td]:px-4 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-4 [&_thead_th]:align-middle [&_thead_tr]:h-11 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold", className)} style={{ minWidth }}>
+    <div className={cn("w-full overflow-x-auto", maxHeight != null && "overflow-y-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-[#EEF4FD]")} style={maxHeight != null ? { maxHeight } : undefined}>
+      <table className={cn("w-full text-left text-[13px] [&_tbody_tr]:h-11.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-slate-200/60 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-blue-50/40 [&_tbody_tr:nth-child(even)]:bg-[#F8FAFD]/70 [&_td]:px-4 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-4 [&_thead_th]:align-middle [&_thead_tr]:h-10.5 [&_thead_tr]:bg-[#EEF4FD] [&_thead_tr]:border-b [&_thead_tr]:border-blue-200/70 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold", className)} style={{ minWidth }}>
         {children}
       </table>
     </div>
@@ -279,19 +286,19 @@ export function TablePagination({ page, pageCount, total, pageSize, setPage, set
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-2.5 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/50 px-5 py-3 text-sm text-slate-600">
       <span>
         Hiển thị{" "}
-        <span className="num font-medium text-foreground">
+        <span className="num font-semibold text-slate-900">
           {from}–{to}
         </span>{" "}
-        trên <span className="num font-medium text-foreground">{total}</span> dòng
+        trên <span className="num font-semibold text-slate-900">{total}</span> dòng
       </span>
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
           <span>Số dòng</span>
           <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
-            <SelectTrigger className="h-7 w-[68px] text-sm">
+            <SelectTrigger className="h-8 w-[72px] rounded-lg border border-slate-200 bg-white text-xs font-medium shadow-2xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -304,11 +311,11 @@ export function TablePagination({ page, pageCount, total, pageSize, setPage, set
           </Select>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" className="size-8" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Trang trước"><ChevronLeft className="size-4" /></Button>
+          <Button variant="outline" size="icon" className="size-8 rounded-lg border-slate-200 bg-white shadow-2xs" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Trang trước"><ChevronLeft className="size-4" /></Button>
           {pageWindow(page, pageCount).map((p, i) => p === "…"
             ? <span key={`gap-${i}`} className="grid size-8 place-items-center text-muted-foreground" aria-hidden>…</span>
-            : <Button key={p} variant={p === page ? "default" : "ghost"} size="icon" className="num size-8" onClick={() => setPage(p)}>{p}</Button>)}
-          <Button variant="outline" size="icon" className="size-8" disabled={page >= pageCount} onClick={() => setPage(page + 1)} aria-label="Trang sau"><ChevronRight className="size-4" /></Button>
+            : <Button key={p} variant={p === page ? "default" : "ghost"} size="icon" className={cn("num size-8 rounded-lg", p === page ? "font-semibold shadow-xs" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")} onClick={() => setPage(p)}>{p}</Button>)}
+          <Button variant="outline" size="icon" className="size-8 rounded-lg border-slate-200 bg-white shadow-2xs" disabled={page >= pageCount} onClick={() => setPage(page + 1)} aria-label="Trang sau"><ChevronRight className="size-4" /></Button>
         </div>
       </div>
     </div>
@@ -332,14 +339,14 @@ export function SearchInput({
   onEnter?: () => void;
 }) {
   return (
-    <div className={cn("relative w-64", className)}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+    <div className={cn("relative w-64 group/search", className)}>
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400 group-focus-within/search:text-primary transition-colors duration-200" />
       <Input
         {...(label ? { "aria-label": label } : {})}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-10 rounded-full border border-input/60 bg-muted/40 pl-9 pr-7 text-xs focus-visible:bg-card focus-visible:border-primary"
+        className="h-10 rounded-full border border-slate-200/90 bg-white pl-9.5 pr-8 text-xs font-medium text-slate-800 shadow-2xs placeholder:text-slate-400 hover:border-slate-300 hover:bg-slate-50/40 focus-visible:bg-white focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 transition-all duration-200"
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
@@ -352,9 +359,9 @@ export function SearchInput({
           type="button"
           onClick={() => onChange("")}
           aria-label="Xóa tìm kiếm"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:scale-90 transition-all duration-150"
         >
-          <X className="size-3" />
+          <X className="size-3.5" />
         </button>
       )}
     </div>
@@ -374,23 +381,24 @@ export function FilterSelect({
   allLabel: string;
   className?: string;
 }) {
+  const isFiltered = value !== "all";
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger
         className={cn(
-          "h-9 w-44 bg-card text-xs",
-          value !== "all" && "border-primary/40 text-primary",
+          "h-10 w-44 rounded-full border border-slate-200/90 bg-white text-xs font-medium text-slate-700 shadow-2xs hover:border-slate-300 hover:bg-slate-50/40 focus:ring-2 focus:ring-primary/20 transition-all duration-200 cursor-pointer",
+          isFiltered && "border-primary/60 bg-blue-50/30 text-primary font-semibold shadow-xs",
           className,
         )}
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="all" className="text-xs">
+      <SelectContent className="rounded-xl border border-slate-200 shadow-lg animate-in fade-in-0 zoom-in-95 duration-150">
+        <SelectItem value="all" className="text-xs rounded-lg hover:bg-blue-50 hover:text-primary transition-colors cursor-pointer">
           {allLabel}
         </SelectItem>
         {options.map((o) => (
-          <SelectItem key={o.value} value={o.value} className="text-xs">
+          <SelectItem key={o.value} value={o.value} className="text-xs rounded-lg hover:bg-blue-50 hover:text-primary transition-colors cursor-pointer">
             {o.label}
           </SelectItem>
         ))}
@@ -414,13 +422,16 @@ export function SearchButton({
     <Button
       type="button"
       onClick={onClick}
-      className={cn("relative h-10 shrink-0 text-xs rounded-xl shadow-xs px-4 font-medium", className)}
+      className={cn(
+        "relative h-10 shrink-0 text-[13px] rounded-full px-5 font-semibold bg-[#1657CB] hover:bg-[#1249AF] text-white shadow-sm shadow-blue-600/20 active:scale-95 transition-all duration-200 cursor-pointer",
+        className,
+      )}
     >
-      <Search className="size-3.5" />
+      <Search className="size-4 transition-transform duration-200" />
       Tìm kiếm
       {dirty && (
         <span
-          className="absolute -right-1 -top-1 size-2 rounded-full bg-warning ring-2 ring-card"
+          className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-amber-400 ring-2 ring-white animate-pulse"
           aria-hidden="true"
         />
       )}
@@ -447,11 +458,12 @@ export function ResetFilters({
       aria-label="Xóa lọc"
       title="Xóa lọc"
       className={cn(
-        "group size-10 shrink-0 rounded-xl text-muted-foreground hover:border-primary/40 hover:bg-primary-soft hover:text-primary active:scale-95 active:bg-primary/15 disabled:opacity-45 [&_svg]:transition-transform [&_svg]:duration-300 group-hover:[&_svg]:-rotate-180",
+        "group size-10 shrink-0 rounded-full border-slate-200/90 bg-white text-slate-500 shadow-2xs hover:border-blue-300 hover:bg-blue-50 hover:text-primary active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer",
+        "[&_svg]:transition-transform [&_svg]:duration-500 group-hover:[&_svg]:-rotate-180",
         className,
       )}
     >
-      <RotateCcw className="size-3.5" />
+      <RotateCcw className="size-4" />
     </Button>
   );
 }

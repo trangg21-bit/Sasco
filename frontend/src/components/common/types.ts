@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 export type OptionValue = string | number;
-export type Option = { value: OptionValue; label: string; disabled?: boolean | undefined };
+export type Option = { value: OptionValue; label: string; disabled?: boolean | undefined; hidden?: boolean | undefined };
 
 /** Bố cục lưới 12 cột dùng chung cho form / view sidebar. */
 export type FieldLayout = {

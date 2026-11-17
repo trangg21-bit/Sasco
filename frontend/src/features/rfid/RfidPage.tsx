@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowRightLeft, Eye, MapPin, Plus, ScanSearch, Tag, X } from "lucide-react";
+import { ArrowRightLeft, Eye, MapPin, Plus, Tag, X } from "lucide-react";
 import { SubHeader, type CommonTableHandle, type FilterValues, type RowAction, type ViewAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
@@ -13,7 +13,6 @@ import { ChangeStatusDialog } from "./components/ChangeStatusDialog";
 import { GenerateRfidDialog } from "./components/GenerateRfidDialog";
 import { RfidDetail } from "./components/RfidDetail";
 import { RfidFilter } from "./components/RfidFilter";
-import { RfidLookupDialog } from "./components/RfidLookupDialog";
 import { RfidTable } from "./components/RfidTable";
 import { RFID_TRANSITIONS } from "@/constants/rfid.constants";
 import { useMyAreas, useMyWarehouses } from "@/hooks/rfid.hooks";
@@ -33,7 +32,6 @@ export function RfidPage() {
   const [rows, setRows] = useState<RfidTag[]>([]);
   const [selected, setSelected] = useState<RfidTag[]>([]);
   const [generating, setGenerating] = useState(false);
-  const [lookingUp, setLookingUp] = useState(false);
   const [statusTag, setStatusTag] = useState<RfidTag | null>(null);
   const [assignTags, setAssignTags] = useState<RfidTag[] | null>(null);
   const [zoning, setZoning] = useState(false);
@@ -70,7 +68,6 @@ export function RfidPage() {
     <>
       <SubHeader title="Quản lý RFID" description="Tạo mã RFID cho SKU, theo dõi trạng thái và tra cứu sản phẩm qua RFID."
         actions={[
-          { label: "Tra cứu RFID", icon: <ScanSearch />, variant: "outline", onClick: () => setLookingUp(true) },
           ...(canWrite ? [
             { label: "Phân khu RFID", icon: <MapPin />, variant: "outline" as const, onClick: () => setZoning(true) },
             { label: "Tạo RFID", icon: <Plus />, onClick: () => setGenerating(true) },
@@ -95,7 +92,6 @@ export function RfidPage() {
       <ChangeStatusDialog tag={statusTag} onClose={() => setStatusTag(null)} warehouses={warehouses} onDone={refresh} />
       <AssignLabelDialog tags={assignTags} onClose={() => setAssignTags(null)} templates={templates} onDone={() => { table.current?.clearSelection(); refresh(); }} />
       <AssignLocationDialog open={zoning} tags={locationTags} onClose={() => { setZoning(false); setLocationTags(null); }} warehouses={warehouses} areas={areas} onDone={() => { table.current?.clearSelection(); refresh(); }} />
-      <RfidLookupDialog open={lookingUp} onOpenChange={setLookingUp} />
     </>
   );
 }

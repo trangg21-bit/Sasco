@@ -90,11 +90,11 @@ export function ComboSelect(props: ComboSelectProps) {
           <button
             type="button" id={id} disabled={disabled} role="combobox" aria-expanded={open} aria-invalid={invalid || undefined}
             className={cn(
-              props.size === "sm" ? "h-8" : "h-10",
-              "flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-xl border border-input bg-card px-3 py-2 text-left text-sm shadow-sm transition-colors cursor-pointer",
+              props.size === "sm" ? "h-8 text-xs" : "h-10 text-xs",
+              "flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-full border border-slate-200/90 bg-white px-3.5 py-2 text-left font-medium text-slate-700 shadow-2xs hover:border-slate-300 hover:bg-slate-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary transition-all duration-200 cursor-pointer",
               clearable && selected.length > 0 ? "pr-14" : "pr-8",
-              "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-              selected.length > 0 && "border-primary/40",
+              "disabled:cursor-not-allowed disabled:opacity-50",
+              selected.length > 0 && "border-primary/60 bg-blue-50/30 text-primary font-semibold shadow-xs",
               selected.length > 0 && props.highlight && "text-primary",
               invalid && "border-destructive focus-visible:ring-destructive",
             )}
@@ -129,7 +129,7 @@ export function ComboSelect(props: ComboSelectProps) {
               <CommandEmpty>Không có dữ liệu</CommandEmpty>
             )}
             <CommandGroup>
-              {!loading && list.map((o) => {
+              {!loading && list.filter((o) => !o.hidden).map((o) => {
                 const on = selected.includes(o.value);
                 return (
                   <CommandItem key={String(o.value)} value={`${o.label} ${o.value}`} {...(o.disabled ? { disabled: true } : {})} onSelect={() => toggle(o.value)}>

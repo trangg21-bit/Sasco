@@ -176,8 +176,8 @@ function Truncated({ text, max }: { text: string; max: number }) {
 /** Viền ô trong bảng: kẻ dọc + ngang giữa các ô, bỏ viền ở mép trái/phải/trên của bảng. */
 const BORDERED = "[&_th]:border [&_td]:border [&_th]:border-border [&_td]:border-border [&_tr>*:first-child]:border-l-0 [&_tr>*:last-child]:border-r-0 [&_thead_tr:first-child>*]:border-t-0";
 
-const stickyHead = "sticky z-[1] bg-card";
-const stickyCell = `${stickyHead} group-hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]`;
+const stickyHead = "sticky z-[1] bg-[#EEF4FD]";
+const stickyCell = "sticky z-[1] bg-card group-hover:bg-blue-50/50";
 
 /* ───────────── Component ───────────── */
 
@@ -189,7 +189,7 @@ const stickyCell = `${stickyHead} group-hover:bg-[color-mix(in_oklab,var(--muted
 export function CommonTable<T>(props: CommonTableProps<T>) {
   const {
     columns, rowKey = "id" as keyof T, data, fetcher, params, enablePaging = true, defaultSort, selection = "none", isSelectable,
-    onSelectionChange, onRowClick, rowClassName, actions, actionsAsMenu = true, headerGroups, showIndex = true, minWidth = 960, maxHeight, minHeight = "calc(100vh - 19rem)", bordered = false, footer,
+    onSelectionChange, onRowClick, rowClassName, actions, actionsAsMenu = true, headerGroups, showIndex = true, minWidth = 960, maxHeight, minHeight, bordered = false, footer,
     emptyText, emptyHint, onLoaded, ref,
   } = props;
 

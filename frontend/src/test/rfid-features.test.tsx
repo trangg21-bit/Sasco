@@ -61,7 +61,7 @@ describe("Quản lý RFID", () => {
     await waitFor(() => expect(calls.some((c) => new URL(c.url).searchParams.get("sorting") === "status asc")).toBe(true));
   });
 
-  it("tạo RFID: kiểm tra SKU/số lượng rồi gọi API generate", async () => {
+  it("tạo RFID: kiểm tra SKU/mã RFID rồi gọi API generate", async () => {
     wrap(<RfidPage />);
     await screen.findByText("AAAA1111BBBB2222CCCC3333");
     fireEvent.click(screen.getByRole("button", { name: /Tạo RFID/ }));
@@ -73,9 +73,9 @@ describe("Quản lý RFID", () => {
 
     fireEvent.click(within(dialog).getAllByRole("combobox")[0]!);
     fireEvent.click(await screen.findByText("AO-S-DO · Áo thun - S, Đỏ"));
-    fireEvent.change(within(dialog).getByLabelText(/Số lượng RFID/), { target: { value: "25" } });
+    fireEvent.change(within(dialog).getByLabelText(/Mã RFID/), { target: { value: "AAAA1111" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Tạo RFID" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ skuId: "11111111-1111-4111-8111-111111111111", quantity: 25 }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ skuId: "11111111-1111-4111-8111-111111111111", epc: "AAAA1111" }));
   });
 
   it("chỉ cho đổi trạng thái khi có chuyển hợp lệ và mở hộp thoại đổi trạng thái", async () => {
@@ -87,6 +87,11 @@ describe("Quản lý RFID", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: /Đổi trạng thái/ }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/DDDD · hiện tại: Trong kho/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("combobox", { name: /Trạng thái mới/ })).toHaveTextContent("Trong kho");
+    fireEvent.click(within(dialog).getByRole("combobox", { name: /Trạng thái mới/ }));
+    const listbox = await screen.findByRole("listbox");
+    expect(within(listbox).queryByText("Trong kho")).not.toBeInTheDocument();
+    expect(within(listbox).getByText("Mới tạo")).toBeInTheDocument();
   });
 });
 

@@ -19,32 +19,22 @@ export function slugify(text: string): string {
 }
 
 /**
- * Sinh toàn bộ SKU từ các đặc tính của sản phẩm (tích Descartes của các giá trị).
- * Mã SKU = mã sản phẩm + giá trị từng đặc tính, nối bằng "-" (vd. `AO-S-DO`); không có đặc tính thì một SKU duy nhất mang mã sản phẩm.
- * Tên SKU = tên sản phẩm + giá trị (vd. "Áo thun - S, Đỏ").
+ * Sinh SKU từ sản phẩm:
+ * - Mã SKU = mã sản phẩm (không nối thêm hậu tố)
+ * - Tên SKU = tên sản phẩm
+ * - Đặc tính = các cặp tên đặc tính và giá trị
  */
 export function buildVariants(product: { code: string; name: string; attributes: ProductAttribute[] }): SkuVariant[] {
-  if (product.attributes.length === 0) return [{ code: product.code, name: product.name, attributes: {} }];
+  const attributes: Record<string, string> = {};
+  for (const a of product.attributes ?? []) {
+    if (a.name && a.values && a.values.length > 0) {
+      attributes[a.name] = a.values.join(", ");
+    }
+  }
 
-  const slugs = product.attributes.map(a => {
-    const codes = a.values.map(slugify);
-    if (codes.some(c => c === "")) throw new BadRequestException(`Giá trị của đặc tính "${a.name}" phải có chữ hoặc số.`);
-    if (new Set(codes).size !== codes.length) throw new BadRequestException(`Đặc tính "${a.name}" có hai giá trị cho cùng một mã SKU.`);
-    return codes;
-  });
-
-  const total = product.attributes.reduce((n, a) => n * a.values.length, 1);
-  if (total > MAX_VARIANTS) throw new BadRequestException(`Tổ hợp tạo ra ${total} SKU, tối đa ${MAX_VARIANTS} SKU mỗi lần.`);
-
-  let variants: SkuVariant[] = [{ code: product.code, name: product.name, attributes: {} }];
-  product.attributes.forEach((attribute, i) => {
-    variants = variants.flatMap(v => attribute.values.map((value, j) => ({
-      code: `${v.code}-${slugs[i]![j]}`,
-      name: i === 0 ? `${v.name} - ${value}` : `${v.name}, ${value}`,
-      attributes: { ...v.attributes, [attribute.name]: value },
-    })));
-  });
-  const tooLong = variants.find(v => v.code.length > MAX_SKU_CODE);
-  if (tooLong) throw new BadRequestException(`Mã SKU "${tooLong.code}" dài quá ${MAX_SKU_CODE} ký tự. Rút ngắn mã sản phẩm hoặc giá trị đặc tính.`);
-  return variants;
+  return [{
+    code: product.code,
+    name: product.name,
+    attributes,
+  }];
 }

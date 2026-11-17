@@ -10,12 +10,16 @@ export const MAX_GENERATE = 5000;
 export const MAX_LOOKUP = 100;
 export const MAX_ASSIGN = 1000;
 
-/** Tự động tạo RFID cho một SKU. Không truyền `labelTemplateId` thì dùng mẫu tem mặc định (nếu có). */
+/** Tạo RFID cho một SKU (1 SKU chỉ 1 mã RFID). */
 export const generateRfidSchema = z.object({
   skuId: id,
-  quantity: z.number().int().min(1, "Số lượng tối thiểu là 1").max(MAX_GENERATE, `Mỗi lần tạo tối đa ${MAX_GENERATE} RFID`),
+  epc: epc.optional(),
+  epcs: z.array(epc).optional(),
+  quantity: z.number().int().optional(),
   labelTemplateId: id.optional(),
-}).strict();
+}).strict().refine(v => !!v.epc || (v.epcs && v.epcs.length > 0) || !!v.quantity, {
+  message: "Vui lòng nhập mã RFID",
+});
 
 export const rfidListQuery = z.object({
   q: optionalText(64),

@@ -14,8 +14,8 @@ export const skuLabel = (sku: { code: string; name: string }) => `${sku.code} ·
  * Hàm tìm SKU theo từ khóa cho `ComboSelect` / bộ lọc (`loadOptions`).
  * Mỗi tính năng truyền route của mình để backend kiểm tra đúng quyền.
  */
-export const skuOptionsLoader = (route: SkuOptionsRoute) => async (search: string): Promise<Option[]> =>
-  (await skuService.options(route, search)).map((s) => ({ value: s.id, label: skuLabel(s) }));
+export const skuOptionsLoader = (route: SkuOptionsRoute, extra?: Record<string, unknown>) => async (search: string): Promise<Option[]> =>
+  (await skuService.options(route, search, extra)).map((s) => ({ value: s.id, label: skuLabel(s) }));
 
 /** Danh mục đang dùng (nhóm hàng hóa, đơn vị tính) cho form tạo SKU. */
 export function useSkuCategoryOptions(kind: CategoryKind, enabled: boolean) {

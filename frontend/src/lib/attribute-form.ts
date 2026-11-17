@@ -35,8 +35,8 @@ export const attributesFormField = (key: string): FormField => ({
     variant: "table", maxItems: MAX_ATTRIBUTES, addLabel: "Thêm đặc tính",
     defaultItem: { [AttributeField.Name]: "", [AttributeField.Values]: "" },
     fields: [
-      { key: AttributeField.Name, type: "text", label: "Đặc tính", required: true, placeholder: "VD: Size", width: "10rem", validation: { maxLength: 50 } },
-      { key: AttributeField.Values, type: "text", label: `Các giá trị (cách nhau bằng "${ATTRIBUTE_VALUE_SEPARATOR}")`, required: true, placeholder: "VD: S, M, L" },
+      { key: AttributeField.Name, type: "text", label: "Đặc tính", required: true, placeholder: "Nhập đặc tính", width: "10rem", validation: { maxLength: 50 } },
+      { key: AttributeField.Values, type: "text", label: `Các giá trị (cách nhau bằng "${ATTRIBUTE_VALUE_SEPARATOR}")`, required: true, placeholder: "Nhập các giá trị", width: "100%" },
     ],
   },
 });

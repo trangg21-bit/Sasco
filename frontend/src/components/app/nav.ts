@@ -83,7 +83,7 @@ const unlistedPageTitles: Record<string, string> = {
 
 export const pageTitle = (path: string) =>
   path === AppRoute.Overview
-    ? "Tổng quan"
+    ? "Tổng quan kho"
     : (navItems.find((n) => n.to === path)?.label ??
       inventoryAuditNav.find((n) => n.to === path)?.label ??
       unlistedPageTitles[path] ??

@@ -31,16 +31,16 @@ export function KpiCard({
 }) {
   const body = (
     <>
-      <div className={cn("grid size-10 shrink-0 place-items-center rounded-lg", toneClass[tone])}>
-        <Icon className="size-5" />
+      <div className={cn("grid size-11 shrink-0 place-items-center rounded-xl", toneClass[tone])}>
+        <Icon className="size-5.5" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs text-muted-foreground">{label}</p>
-        <p className="num mt-0.5 truncate text-xl font-bold leading-tight text-foreground">
+        <p className="truncate text-[13.5px] font-medium text-slate-600">{label}</p>
+        <p className="num my-0.5 truncate text-[26px] font-bold leading-none tracking-tight text-slate-900">
           {value}
         </p>
         {(hint || change !== undefined) && (
-          <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
+          <p className="mt-1 flex items-center gap-1.5 truncate text-[12.5px] text-slate-500">
             {change !== undefined && (
               <span
                 className={cn(
@@ -49,9 +49,9 @@ export function KpiCard({
                 )}
               >
                 {change >= 0 ? (
-                  <TrendingUp className="size-3" />
+                  <TrendingUp className="size-3.5" />
                 ) : (
-                  <TrendingDown className="size-3" />
+                  <TrendingDown className="size-3.5" />
                 )}
                 {change >= 0 ? "+" : ""}
                 {change.toString().replace(".", ",")}%
@@ -63,7 +63,7 @@ export function KpiCard({
       </div>
     </>
   );
-  const cls = "flex items-center gap-3.5 rounded-2xl border border-border/70 bg-card p-3.5 sm:p-4 shadow-xs";
+  const cls = "flex items-center gap-3.5 rounded-2xl border border-border/80 bg-card p-4 sm:p-4.5 shadow-2xs hover:shadow-xs transition-shadow";
   return to ? (
     <Link
       to={to}

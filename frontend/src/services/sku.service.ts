@@ -24,5 +24,5 @@ export const skuService = {
   update: (id: string, input: UpdateSkuInput) => api<Sku>(`${SkuApi.Base}/${id}`, HttpMethod.Put, input),
   remove: (id: string) => api<{ deleted: boolean }>(`${SkuApi.Base}/${id}`, HttpMethod.Delete),
   /** SKU đang hoạt động theo từ khóa, qua route của tính năng đang cần (RFID, phiếu nhập…). */
-  options: (route: SkuOptionsRoute, q: string) => api<SkuOption[]>(`${route}${toQuery({ q })}`),
+  options: (route: SkuOptionsRoute, q: string, extra?: Record<string, unknown>) => api<SkuOption[]>(`${route}${toQuery({ q, ...extra })}`),
 };

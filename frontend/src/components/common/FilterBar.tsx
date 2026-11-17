@@ -303,8 +303,8 @@ export function FilterBar({ filters, controls, onSearch, onValuesChange, autoSea
   if (variant === "toolbar") {
     const messages = visible.map((f) => errors[f.key]).filter(Boolean);
     return (
-      <div className={className}>
-        <div className="flex flex-wrap items-center gap-2 px-5 py-4">
+      <div className={cn("border-b border-slate-200/70 bg-slate-50/40", className)}>
+        <div className="flex flex-wrap items-center gap-2 px-5 py-3.5">
           {visible.map(toolbarCell)}
           {hasAdvanced && (
             <label className="mx-1 flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">

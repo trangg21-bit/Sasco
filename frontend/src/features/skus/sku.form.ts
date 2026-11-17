@@ -48,7 +48,7 @@ export function toGenerateSkuInput(v: FormValues): GenerateSkuInput {
   };
 }
 
-/** Cấu hình form sửa SKU: tên, mã vạch, trạng thái. Mã SKU và đặc tính không đổi để RFID / tồn kho luôn trỏ đúng. */
+/** Cấu hình form sửa SKU: tên, mã vạch. Trạng thái được quản lý riêng qua hành động Ngưng dùng / Kích hoạt ở từng dòng. */
 export function editSkuFormConfig(sku: Sku): FormConfig {
   return {
     title: "Chỉnh sửa SKU",
@@ -60,13 +60,16 @@ export function editSkuFormConfig(sku: Sku): FormConfig {
     fields: [
       { key: UpdateSkuField.Name, type: "text", label: "Tên SKU", required: true, placeholder: "Nhập tên SKU", validation: { maxLength: 250 } },
       { key: UpdateSkuField.Barcode, type: "text", label: "Mã vạch", placeholder: "Bỏ trống nếu chưa có", validation: { maxLength: 50 } },
-      { key: UpdateSkuField.Active, type: "checkbox", label: "Trạng thái", checkboxText: "Đang sử dụng" },
     ],
   };
 }
 
 /** Giá trị form → thân yêu cầu API sửa SKU. */
 export function toUpdateSkuInput(v: FormValues): UpdateSkuInput {
-  const barcode = String(v[UpdateSkuField.Barcode]);
-  return { name: String(v[UpdateSkuField.Name]), barcode: barcode === "" ? null : barcode, active: v[UpdateSkuField.Active] === true };
+  const barcode = String(v[UpdateSkuField.Barcode] ?? "");
+  return {
+    name: String(v[UpdateSkuField.Name]),
+    barcode: barcode === "" ? null : barcode,
+    active: v[UpdateSkuField.Active] !== undefined ? v[UpdateSkuField.Active] === true : true,
+  };
 }

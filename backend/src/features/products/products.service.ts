@@ -187,12 +187,12 @@ export class ProductsService {
 
   /* ───────────── Nội bộ ───────────── */
 
-  /** Thêm một sản phẩm (mã phải chưa có) và, nếu được yêu cầu, sinh SKU từ đặc tính. Trả về id và số SKU đã tạo. */
+  /** Thêm một sản phẩm (mã phải chưa có) và tự động sinh SKU cho sản phẩm. Trả về id và số SKU đã tạo. */
   private async insertOne(client: PoolClient, actor: SessionUser, input: ProductInput): Promise<{ id: string; skusCreated: number }> {
     if (await findProductIdByCode(client, input.code)) throw new ConflictException(`Mã sản phẩm "${input.code}" đã tồn tại.`);
     const { productTypeId, unitName } = await resolveCategories(this.categories, client, input.productGroupId, input.unitId);
     const id = await insertProduct(client, actor, { code: input.code, name: input.name, productGroupId: input.productGroupId, productTypeId, unitId: input.unitId, unitName, description: input.description, attributes: input.attributes });
-    const skusCreated = input.generateSkus ? (await this.skus.insertVariants(client, actor, id, { code: input.code, name: input.name, attributes: input.attributes })).created : 0;
+    const skusCreated = (await this.skus.insertVariants(client, actor, id, { code: input.code, name: input.name, attributes: input.attributes })).created;
     return { id, skusCreated };
   }
 

@@ -110,7 +110,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Montserrat:wght@600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap",
       },
     ],
   }),
@@ -156,7 +156,7 @@ function RootComponent() {
               <div className="flex min-h-screen w-full bg-background">
                 <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
                 <div
-                  className="flex min-w-0 flex-1 flex-col bg-cover bg-[right_top] bg-fixed bg-no-repeat"
+                  className="relative flex min-w-0 flex-1 flex-col bg-cover bg-[right_top] bg-fixed bg-no-repeat overflow-hidden"
                   style={{ backgroundImage: `url("${appBg}")` }}
                 >
                   <AppHeader />

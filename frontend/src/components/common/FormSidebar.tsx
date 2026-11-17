@@ -284,7 +284,11 @@ function FileInput({ field, value, onChange, invalid, disabled }: { field: FormF
 }
 
 /** Ô nhập trong bảng: rộng tối thiểu `width`, giãn theo nội dung (`field-sizing: content`) tới `maxWidth`. */
-const fitStyle = (f: FormField): CSSProperties => ({ ...(f.width ? { minWidth: f.width } : {}), maxWidth: f.maxWidth ?? "24rem" });
+const isFullWidth = (f: FormField) => f.width === "100%" || f.width === "full";
+const fitStyle = (f: FormField): CSSProperties => {
+  if (isFullWidth(f)) return { width: "100%" };
+  return { ...(f.width ? { minWidth: f.width } : {}), maxWidth: f.maxWidth ?? "24rem" };
+};
 const FIT_CLASS = "field-sizing-content w-fit";
 /** Độ rộng cột trong bảng khi field không khai báo `width`. */
 const DEFAULT_COLUMN_WIDTH = "8rem";
@@ -298,12 +302,13 @@ function FieldControl({ field, value, set, error, values, id, compact = false }:
   const invalid = !!error;
   const h = compact ? "h-8" : "";
   const size = compact ? "sm" : "md";
+  const isFull = isFullWidth(field);
   switch (field.type) {
     case "text":
     case "email":
       return <Input id={id} type={field.type} value={(value as string) ?? ""} disabled={disabled} aria-invalid={invalid || undefined} placeholder={field.placeholder ?? ""} onChange={(e) => set(e.target.value)}
         {...(field.validation?.maxLength ? { maxLength: field.validation.maxLength } : {})} {...(compact ? { style: fitStyle(field) } : {})}
-        className={cn("bg-card", h, compact && FIT_CLASS, invalid && "border-destructive")} />;
+        className={cn("bg-card", h, compact && (isFull ? "w-full" : FIT_CLASS), invalid && "border-destructive")} />;
     case "password":
       return <PasswordInput id={id} value={(value as string) ?? ""} disabled={disabled} invalid={invalid} placeholder={field.placeholder} onChange={set} />;
     case "number":
@@ -317,7 +322,7 @@ function FieldControl({ field, value, set, error, values, id, compact = false }:
           if (max != null && integerDigits.length > String(Math.trunc(max)).length) return;
           set(e.target.value === "" ? null : Number(e.target.value));
         }}
-        className={cn("num bg-card", h, compact && [FIT_CLASS, "text-right"], invalid && "border-destructive")} />;
+        className={cn("num bg-card", h, compact && [isFull ? "w-full" : FIT_CLASS, "text-right"], invalid && "border-destructive")} />;
     case "money":
       return <MoneyInput id={id} value={value as number | null | undefined} onChange={set} disabled={disabled} invalid={invalid} placeholder={field.placeholder} max={field.validation?.max} compact={compact}
         {...(compact ? { fit: true, style: fitStyle(field) } : {})} />;
@@ -375,8 +380,9 @@ function FieldControl({ field, value, set, error, values, id, compact = false }:
 function FieldBlock({ field, value, set, error, values, idPrefix, bare = false }: { field: FormField; value: unknown; set: (v: unknown) => void; error?: string | undefined; values: FormValues; idPrefix: string; /** Dùng trong ô bảng: không nhãn, ô nhập thấp */ bare?: boolean }) {
   const id = `${idPrefix}-${field.key}`;
   const showLabel = !bare && field.label && field.type !== "checkbox";
+  const isFull = isFullWidth(field);
   return (
-    <div className={cn("min-w-0", !bare && "space-y-1.5", bare && field.align === "right" && "flex justify-end")} style={bare && field.width ? { minWidth: field.width } : undefined}>
+    <div className={cn("min-w-0", !bare && "space-y-1.5", bare && (isFull ? "w-full" : ""), bare && field.align === "right" && "flex justify-end")} style={bare && field.width && !isFull ? { minWidth: field.width } : undefined}>
       {showLabel && <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">{field.label}{field.required && <span className="ml-0.5 text-destructive">*</span>}</Label>}
       <FieldControl field={field} value={value} set={set} error={error} values={values} id={id} compact={bare} />
       {field.description && !bare && !error && <p className="text-xs text-muted-foreground">{field.description}</p>}
@@ -396,7 +402,7 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
     const rows = a.ignoreRow ? value.filter((it) => !a.ignoreRow?.(it)) : value;
     const firstTotal = cols.findIndex((c) => a.totals?.[c.key]);
     // Bảng không bao giờ hẹp hơn tổng độ rộng các cột (+ STT, nút xóa, khoảng đệm ô): chật thì cuộn ngang, không ép ô nhập nhỏ lại.
-    const tableMinWidth = `calc(${cols.map((c) => c.width ?? DEFAULT_COLUMN_WIDTH).join(" + ")} + ${STT_AND_ACTION_WIDTH} + ${(cols.length + 2) * CELL_PADDING_REM}rem)`;
+    const tableMinWidth = `calc(${cols.map((c) => (isFullWidth(c) ? DEFAULT_COLUMN_WIDTH : c.width ?? DEFAULT_COLUMN_WIDTH)).join(" + ")} + ${STT_AND_ACTION_WIDTH} + ${(cols.length + 2) * CELL_PADDING_REM}rem)`;
     return (
       <div>
         <div className="mb-2 flex items-center justify-between">
@@ -412,7 +418,7 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
             <thead>
               <tr className="border-b border-border/70">
                 <Th className="w-16 text-center">STT</Th>
-                {cols.map((c) => <Th key={c.key} align={c.align ?? "left"} {...(c.width ? { width: c.width } : {})}>{c.label}</Th>)}
+                {cols.map((c) => <Th key={c.key} align={c.align ?? "left"} {...(!isFullWidth(c) && c.width ? { width: c.width } : {})}>{c.label}</Th>)}
                 <Th className="w-14"><span className="sr-only">Thao tác</span></Th>
               </tr>
             </thead>
@@ -426,7 +432,7 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
                 <tr key={i} className="align-middle">
                   <td className="num w-16 text-center text-muted-foreground">{i + 1}</td>
                   {cols.map((c) => (
-                    <td key={c.key} className={cn(c.align === "right" && "text-right")}>
+                    <td key={c.key} className={cn(c.align === "right" && "text-right", isFullWidth(c) && "w-full")}>
                       {resolve(c.hidden, item) ? null : <FieldBlock bare field={c} value={item[c.key]} set={(v) => update(i, c.key, v)} error={errors[`${field.key}.${i}.${c.key}`]} values={item} idPrefix={`${idPrefix}-${field.key}-${i}`} />}
                     </td>
                   ))}

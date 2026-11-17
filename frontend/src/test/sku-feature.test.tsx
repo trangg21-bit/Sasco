@@ -42,32 +42,9 @@ describe("Quản lý SKU", () => {
     expect(screen.getByText("Đang dùng")).toBeInTheDocument();
   });
 
-  it("tạo SKU tự động: chặn khi thiếu thông tin, rồi gửi đặc tính đã tách giá trị", async () => {
+  it("không hiển thị nút Tạo SKU tự động ở màn hình Quản lý SKU", async () => {
     renderPage();
     await screen.findByText("AO-S-DO");
-    fireEvent.click(screen.getByRole("button", { name: /Tạo SKU tự động/ }));
-    const dialog = await screen.findByRole("dialog");
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Tạo SKU" }));
-    expect(calls.some((c) => c.method === "POST")).toBe(false);
-    expect(within(dialog).getAllByRole("alert").length).toBeGreaterThan(0);
-
-    fireEvent.change(within(dialog).getByLabelText(/Mã sản phẩm/), { target: { value: "AO-THUN" } });
-    fireEvent.change(within(dialog).getByLabelText(/Tên sản phẩm/), { target: { value: "Áo thun SASCO" } });
-    fireEvent.click(within(dialog).getAllByRole("combobox")[0]!);
-    fireEvent.click(await screen.findByText("Hàng miễn thuế › Rượu"));
-    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
-    fireEvent.click(within(dialog).getAllByRole("combobox")[1]!);
-    fireEvent.click(await screen.findByText("Chai"));
-    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
-    fireEvent.click(within(dialog).getByRole("button", { name: /Thêm đặc tính/ }));
-    fireEvent.change(within(dialog).getByPlaceholderText("VD: Size"), { target: { value: "Size" } });
-    fireEvent.change(within(dialog).getByPlaceholderText("VD: S, M, L"), { target: { value: "S, M , " } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Tạo SKU" }));
-
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")).toBeDefined());
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
-      productCode: "AO-THUN", productName: "Áo thun SASCO", productGroupId: "g1", unitId: "u1", description: "", attributes: [{ name: "Size", values: ["S", "M"] }],
-    });
+    expect(screen.queryByRole("button", { name: /Tạo SKU tự động/ })).not.toBeInTheDocument();
   });
 });

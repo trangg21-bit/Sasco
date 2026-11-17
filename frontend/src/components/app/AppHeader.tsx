@@ -79,7 +79,7 @@ export function AppHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-border bg-card px-6">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-border/80 bg-card/85 backdrop-blur-md px-6 shadow-2xs">
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
         <Link
           to={AppRoute.Overview}

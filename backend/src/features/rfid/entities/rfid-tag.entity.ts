@@ -3,13 +3,13 @@ import { AuditEntity } from "../../../common/entities";
 export const RfidStatus = { Created: "created", InStock: "in_stock", Sold: "sold", Lost: "lost", Void: "void" } as const;
 export type RfidStatusValue = typeof RfidStatus[keyof typeof RfidStatus];
 
-/** Các chuyển trạng thái được phép làm thủ công qua API (phiếu nhập / kiểm kê sẽ gọi cùng quy tắc này). */
+/** Các chuyển trạng thái được phép làm thủ công qua API: gồm 5 trạng thái (Mới tạo, Trong kho, Đã bán, Thất lạc, Ngưng sử dụng). */
 export const RFID_TRANSITIONS: Record<RfidStatusValue, readonly RfidStatusValue[]> = {
-  [RfidStatus.Created]: [RfidStatus.InStock, RfidStatus.Void],
-  [RfidStatus.InStock]: [RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
-  [RfidStatus.Lost]: [RfidStatus.InStock, RfidStatus.Void],
-  [RfidStatus.Sold]: [],
-  [RfidStatus.Void]: [],
+  [RfidStatus.Created]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.InStock]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.Lost]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.Sold]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.Void]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
 };
 
 /** Bảng `sasco.rfid_tags`. */

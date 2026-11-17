@@ -2,12 +2,13 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { randomBytes } from "node:crypto";
 import type { PoolClient } from "pg";
 import { SessionUser } from "../../admin/contracts";
-import { auditColumns, insertAudit, newEntityId, updateAudit } from "../../common/entities";
+import { auditColumns, insertAudit, newEntityId, notDeleted, updateAudit } from "../../common/entities";
 import { listAssignedWarehouses } from "../../common/warehouses";
 import { likeContains, offsetOf, orderBy, Page } from "../../common/pagination";
 import { DatabaseService } from "../../database.service";
 import { LabelTemplatesService } from "../label-templates/label-templates.service";
 import { SkusService } from "../skus/skus.service";
+import { SkuOption } from "../skus/entities/sku.entity";
 import { AssignLabelInput, ChangeStatusInput, GenerateRfidInput, RfidListQuery } from "./dto/rfid.dto";
 import { RFID_TRANSITIONS, RfidStatus, RfidStatusValue, RfidTagView } from "./entities/rfid-tag.entity";
 
@@ -64,8 +65,20 @@ export class RfidService {
     return { items: rows, total, page: query.page, pageSize: query.pageSize };
   }
 
-  /** SKU đang hoạt động khớp từ khóa, cho ô chọn SKU khi tạo / lọc RFID. */
-  skuOptions(q: string | undefined) { return this.skus.options(q); }
+  /** SKU đang hoạt động khớp từ khóa, cho ô chọn SKU khi tạo / lọc RFID. Có thể lọc chỉ lấy SKU chưa gán RFID (`unassigned`). */
+  async skuOptions(q: string | undefined, unassigned?: boolean): Promise<SkuOption[]> {
+    if (unassigned) {
+      return (await this.db.pool.query(
+        `SELECT s.id, s.code, s.name FROM sasco.skus s
+         WHERE s.active AND ${notDeleted("s")}
+           AND NOT EXISTS (SELECT 1 FROM sasco.rfid_tags t WHERE t.sku_id = s.id AND t.status != $2)
+           AND ($1::text IS NULL OR s.code ILIKE $1 OR s.name ILIKE $1)
+         ORDER BY s.code LIMIT 50`,
+        [q ? likeContains(q) : null, RfidStatus.Void],
+      )).rows;
+    }
+    return this.skus.options(q);
+  }
 
   myWarehouses(actor: SessionUser) { return listAssignedWarehouses(this.db.pool, actor); }
 
@@ -173,12 +186,46 @@ export class RfidService {
     };
   }
 
-  /** Tạo hàng loạt RFID `created` cho SKU. */
+  /** Tạo RFID `created` cho SKU (1 SKU chỉ 1 RFID duy nhất). */
   async generate(actor: SessionUser, input: GenerateRfidInput): Promise<{ skuId: string; quantity: number; labelTemplateId: string | null; items: { id: string; epc: string }[] }> {
     return this.db.transaction(async client => {
       await this.skus.assertUsable(client, [input.skuId]);
       const labelTemplateId = await this.labels.usableId(client, input.labelTemplateId);
-      const items = await this.insertTags(client, { skuId: input.skuId, quantity: input.quantity, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });
+
+      const targetEpc = (input.epc ?? input.epcs?.[0])?.trim().toUpperCase();
+      if (!targetEpc && !input.quantity) {
+        throw new BadRequestException("Vui lòng nhập mã RFID.");
+      }
+
+      // Kiểm tra 1 SKU chỉ 1 RFID duy nhất (bỏ qua trạng thái void)
+      const existingSkuTag = await client.query(
+        "SELECT epc FROM sasco.rfid_tags WHERE sku_id = $1 AND status != $2 LIMIT 1",
+        [input.skuId, RfidStatus.Void],
+      );
+      if (existingSkuTag.rowCount && existingSkuTag.rowCount > 0) {
+        throw new ConflictException(`SKU này đã có mã RFID (${existingSkuTag.rows[0].epc}) trong hệ thống. Mỗi SKU chỉ có 1 mã RFID.`);
+      }
+
+      let items: { id: string; epc: string }[];
+      if (targetEpc) {
+        const existingEpc = await client.query(
+          "SELECT epc FROM sasco.rfid_tags WHERE epc = $1",
+          [targetEpc],
+        );
+        if (existingEpc.rowCount && existingEpc.rowCount > 0) {
+          throw new ConflictException(`Mã RFID "${targetEpc}" đã tồn tại trong hệ thống.`);
+        }
+        items = await this.insertCustomTags(client, {
+          skuId: input.skuId,
+          epcs: [targetEpc],
+          status: RfidStatus.Created,
+          labelTemplateId,
+          actorId: actor.id,
+        });
+      } else {
+        items = await this.insertTags(client, { skuId: input.skuId, quantity: input.quantity ?? 1, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });
+      }
+
       return { skuId: input.skuId, quantity: items.length, labelTemplateId, items };
     });
   }
@@ -248,6 +295,28 @@ export class RfidService {
       }
     }
     if (items.length < opts.quantity) throw new ConflictException("Không sinh đủ mã RFID không trùng. Vui lòng thử lại.");
+    return items;
+  }
+
+  /** Chèn danh sách thẻ RFID cụ thể theo khối chunk. */
+  private async insertCustomTags(
+    client: PoolClient,
+    opts: { skuId: string; epcs: string[]; status: RfidStatusValue; warehouseId?: string; receiptLineId?: string; labelTemplateId: string | null; actorId: string },
+  ): Promise<{ id: string; epc: string }[]> {
+    const items: { id: string; epc: string }[] = [];
+    const stockedAt = opts.status === RfidStatus.InStock ? "now()" : "NULL";
+    for (let i = 0; i < opts.epcs.length; i += INSERT_CHUNK) {
+      const chunk = opts.epcs.slice(i, i + INSERT_CHUNK);
+      const ids = chunk.map(newEntityId);
+      const audit = insertAudit(8);
+      const inserted = await client.query(
+        `INSERT INTO sasco.rfid_tags (id, epc, sku_id, status, warehouse_id, receipt_line_id, label_template_id, stocked_at, ${audit.columns})
+         SELECT u.id, u.epc, $3, $4, $5, $6, $7, ${stockedAt}, ${audit.values} FROM unnest($1::uuid[], $2::varchar[]) AS u(id, epc)
+         ON CONFLICT (epc) DO NOTHING RETURNING id, epc`,
+        [ids, chunk, opts.skuId, opts.status, opts.warehouseId ?? null, opts.receiptLineId ?? null, opts.labelTemplateId, opts.actorId],
+      );
+      items.push(...inserted.rows);
+    }
     return items;
   }
 

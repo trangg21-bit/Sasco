@@ -32,10 +32,10 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`min-w-0 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-xs ${className}`}>
+    <section className={`min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-xs ${className}`}>
       {title && (
-        <header className="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-4">
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        <header className="flex items-center justify-between gap-3 border-b border-slate-200/70 bg-slate-50/50 px-5 py-4">
+          <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
           {action}
         </header>
       )}

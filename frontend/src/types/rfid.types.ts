@@ -32,7 +32,9 @@ export interface RfidTag {
 
 export interface GenerateRfidInput {
   skuId: string;
-  quantity: number;
+  epc?: string;
+  quantity?: number;
+  epcs?: string[];
   labelTemplateId?: string;
 }
 export interface GenerateRfidResult {

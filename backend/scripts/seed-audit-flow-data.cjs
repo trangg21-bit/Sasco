@@ -176,16 +176,26 @@ async function run() {
         const epc = `E28011${p.prefix}${String(i).padStart(4, '0')}`;
         let tag = (await c.query("SELECT id FROM sasco.rfid_tags WHERE epc = $1", [epc])).rows[0];
         let tagId = tag ? tag.id : randomUUID();
+        let initialStatus = 'in_stock';
+        let initialWh = warehouseId;
+        let voidReason = null;
+        if (i === 8) { initialStatus = 'sold'; initialWh = null; }
+        else if (i === 9) { initialStatus = 'created'; initialWh = null; }
+        else if (i === 10 && p.prefix === 'FER') { initialStatus = 'void'; initialWh = null; voidReason = 'Hỏng chip trong quá trình bảo quản'; }
+        else if (i === 10) { initialStatus = 'lost'; initialWh = null; }
+
         if (!tag) {
-          await c.query(`INSERT INTO sasco.rfid_tags(id, epc, sku_id, status, warehouse_id, created_by, updated_by)
-            VALUES ($1, $2, $3, 'in_stock', $4, $5, $5)`,
-            [tagId, epc, skuId, warehouseId, actorId]);
+          await c.query(`INSERT INTO sasco.rfid_tags(id, epc, sku_id, status, warehouse_id, void_reason, created_by, updated_by)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
+            [tagId, epc, skuId, initialStatus, initialWh, voidReason, actorId]);
         }
-        // Assign location
-        await c.query(`INSERT INTO sasco.inventory_tag_locations(tag_id, warehouse_id, area_id, last_seen_at, device_code, created_by, updated_by)
-          VALUES ($1, $2, $3, clock_timestamp(), 'AUDIT-INIT', $4, $4)
-          ON CONFLICT (tag_id) DO UPDATE SET warehouse_id = EXCLUDED.warehouse_id, area_id = EXCLUDED.area_id`,
-          [tagId, warehouseId, areaId, actorId]);
+        // Assign location (only for in_stock or previous locations)
+        if (initialWh) {
+          await c.query(`INSERT INTO sasco.inventory_tag_locations(tag_id, warehouse_id, area_id, last_seen_at, device_code, created_by, updated_by)
+            VALUES ($1, $2, $3, clock_timestamp(), 'AUDIT-INIT', $4, $4)
+            ON CONFLICT (tag_id) DO UPDATE SET warehouse_id = EXCLUDED.warehouse_id, area_id = EXCLUDED.area_id`,
+            [tagId, warehouseId, areaId, actorId]);
+        }
 
         tags.push({ tagId, epc });
       }

@@ -96,9 +96,8 @@ describe("Quản lý sản phẩm", () => {
     fireEvent.click(within(await screen.findByRole("listbox")).getByText("Cái"));
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
     fireEvent.click(within(dialog).getByRole("button", { name: /Thêm đặc tính/ }));
-    fireEvent.change(within(dialog).getByPlaceholderText("VD: Size"), { target: { value: "Size" } });
-    fireEvent.change(within(dialog).getByPlaceholderText("VD: S, M, L"), { target: { value: "S, M" } });
-    fireEvent.click(within(dialog).getByRole("checkbox"));
+    fireEvent.change(within(dialog).getByPlaceholderText("Nhập đặc tính"), { target: { value: "Size" } });
+    fireEvent.change(within(dialog).getByPlaceholderText("Nhập các giá trị"), { target: { value: "S, M" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Thêm sản phẩm" }));
 
     await waitFor(() => expect(last("POST")).toBeDefined());

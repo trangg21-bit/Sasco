@@ -88,8 +88,10 @@
 
 :root {
   --radius: 0.75rem; /* 12px: buttons, inputs. Cards use rounded-2xl = 16px */
-  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
-  --font-display: "Montserrat", "Be Vietnam Pro", sans-serif;
+  /* Quy chuẩn 1 font chung duy nhất cho toàn bộ hệ thống */
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   /* SASCO brand: logo blue #0D4C92, logo teal #00ACC8 */
   --brand: oklch(0.42 0.115 258); /* #1E4A8C */
   --brand-teal: oklch(0.685 0.121 214.8);
@@ -157,8 +159,26 @@
   svg.lucide {
     stroke-width: 1.75;
   }
-  body {
+  html,
+  body,
+  input,
+  button,
+  select,
+  textarea,
+  table,
+  th,
+  td,
+  span,
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-sans);
+  }
+  body {
     font-size: 14px;
     -webkit-font-smoothing: antialiased;
   }
@@ -212,6 +232,7 @@
 }
 
 @utility num {
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 

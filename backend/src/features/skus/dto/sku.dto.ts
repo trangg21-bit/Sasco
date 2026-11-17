@@ -28,7 +28,7 @@ export const generateSkuSchema = z.object({
 export const updateSkuSchema = z.object({
   name: text("tên SKU", 250),
   barcode: z.string().trim().max(50).nullish().transform(v => v || null),
-  active: z.boolean(),
+  active: z.boolean().optional(),
 }).strict();
 
 export const skuListQuery = z.object({
@@ -42,8 +42,11 @@ export const skuListQuery = z.object({
 /** Ô chọn danh mục khi tạo SKU: nhóm có thể lọc theo loại. */
 export const skuCategoryOptionsQuery = z.object({ productTypeId: optionalId });
 
-/** Tìm SKU cho ô chọn: từ khóa theo mã / tên. */
-export const skuOptionsQuery = z.object({ q: optionalText(60) });
+/** Tìm SKU cho ô chọn: từ khóa theo mã / tên, có thể lọc SKU chưa gán RFID. */
+export const skuOptionsQuery = z.object({
+  q: optionalText(60),
+  unassigned: z.enum(["true", "false"]).optional().transform(v => v === "true"),
+});
 
 export const skuIdSchema = id;
 export type GenerateSkuInput = z.infer<typeof generateSkuSchema>;

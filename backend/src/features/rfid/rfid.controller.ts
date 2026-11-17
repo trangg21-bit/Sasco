@@ -23,7 +23,10 @@ export class RfidController {
 
   /** SKU đang hoạt động theo từ khóa (mã / tên), cho ô chọn SKU. */
   @Get("skus") @RequirePermission(Permission.RfidRead)
-  skus(@Query() query: unknown) { return this.service.skuOptions(skuOptionsQuery.parse(query).q); }
+  skus(@Query() query: unknown) {
+    const parsed = skuOptionsQuery.parse(query);
+    return this.service.skuOptions(parsed.q, parsed.unassigned);
+  }
 
   /** Phải khai báo trước `:id` để "lookup" không bị hiểu là id. */
   @Get("lookup") @RequirePermission(Permission.RfidRead)

@@ -11,11 +11,12 @@ import { Product, ProductAttribute, SkuOption, SkuView } from "./entities/sku.en
 import { findProductIdByCode, insertProduct, resolveCategories, updateProduct } from "../products/product.repository";
 import { buildVariants } from "./sku-codegen";
 
-const SELECT = `SELECT s.id, s.product_id AS "productId", p.code AS "productCode", p.name AS "productName", p.unit, pt.name AS "productTypeName", pg.name AS "productGroupName",
+const SELECT = `SELECT s.id, s.product_id AS "productId", p.code AS "productCode", p.name AS "productName", u.name AS unit, pt.name AS "productTypeName", pg.name AS "productGroupName",
   s.code, s.name, s.attributes, s.barcode, s.active, ${auditColumns("s")}, ${softDeleteColumns("s")}
   FROM sasco.skus s JOIN sasco.products p ON p.id = s.product_id
   LEFT JOIN sasco.product_types pt ON pt.id = p.product_type_id
-  LEFT JOIN sasco.product_groups pg ON pg.id = p.product_group_id`;
+  LEFT JOIN sasco.product_groups pg ON pg.id = p.product_group_id
+  LEFT JOIN sasco.units u ON u.id = p.unit_id`;
 
 /** Cột client được phép sắp xếp → biểu thức SQL. */
 const SORTABLE = {
@@ -102,7 +103,7 @@ export class SkusService {
     return this.db.transaction(async client => {
       const found = await client.query(`SELECT id FROM sasco.skus WHERE id = $1 AND ${notDeleted()} FOR UPDATE`, [id]);
       if (!found.rowCount) throw new NotFoundException("Không tìm thấy SKU.");
-      await client.query(`UPDATE sasco.skus SET name = $2, barcode = $3, active = $4, ${updateAudit(5)} WHERE id = $1`, [id, input.name, input.barcode, input.active, actor.id]);
+      await client.query(`UPDATE sasco.skus SET name = $2, barcode = $3, active = COALESCE($4, active), ${updateAudit(5)} WHERE id = $1`, [id, input.name, input.barcode, input.active ?? null, actor.id]);
       return this.get(id, client);
     });
   }
