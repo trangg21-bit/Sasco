@@ -28,7 +28,7 @@ export function categoryFormConfig(kind: CategoryKind, category: Category | null
       key: CategoryField.UnitIds, type: "multiselect" as const, label: "Đơn vị tính áp dụng",
       placeholder: "Chọn các đơn vị tính áp dụng cho nhóm này (để trống nếu áp dụng tất cả)",
       searchable: true,
-      options: unitOptions.map((o) => ({ value: o.id, label: `${o.code} · ${o.name}` })),
+      options: unitOptions.map((o) => ({ value: o.id, label: o.name })),
       layout: { columns: 12 },
       description: "Chỉ các đơn vị tính được chọn mới hiển thị trong dropdown Đơn vị tính khi tạo SKU / sản phẩm thuộc nhóm này.",
     }] : []),

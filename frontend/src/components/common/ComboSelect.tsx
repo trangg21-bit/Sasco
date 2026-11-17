@@ -92,6 +92,7 @@ export function ComboSelect(props: ComboSelectProps) {
             className={cn(
               props.size === "sm" ? "h-8" : "h-10",
               "flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-xl border border-input bg-card px-3 py-2 text-left text-sm shadow-sm transition-colors cursor-pointer",
+              clearable && selected.length > 0 ? "pr-14" : "pr-8",
               "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
               selected.length > 0 && "border-primary/40",
               selected.length > 0 && props.highlight && "text-primary",
@@ -99,14 +100,24 @@ export function ComboSelect(props: ComboSelectProps) {
             )}
           >
             <span className={cn("truncate", text == null && "text-muted-foreground")}>{text ?? placeholder}</span>
-            <ChevronDown className={cn("size-4 shrink-0 opacity-50 transition-transform", open && "rotate-180", clearable && selected.length > 0 && "mr-5")} />
           </button>
         </PopoverTrigger>
-        {clearable && selected.length > 0 && !disabled && (
-          <button type="button" aria-label="Bỏ chọn" onClick={clear} className="absolute right-8 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground">
-            <X className="size-3.5" />
-          </button>
-        )}
+        <div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 text-muted-foreground">
+          {clearable && selected.length > 0 && !disabled && (
+            <button
+              type="button"
+              aria-label="Bỏ chọn"
+              onClick={(e) => {
+                e.stopPropagation();
+                clear();
+              }}
+              className="pointer-events-auto rounded p-0.5 hover:text-foreground cursor-pointer transition-colors"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+          <ChevronDown className={cn("size-4 shrink-0 opacity-50 transition-transform", open && "rotate-180")} />
+        </div>
       </div>
       <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-56 p-0">
         <Command shouldFilter={!loadOptions}>
