@@ -20,6 +20,34 @@ const columns: TableColumn<Sku>[] = [
   { key: key("attributes"), title: "Đặc tính", sortable: false, render: (s) => describeAttributes(s.attributes) },
   { key: key("unit"), title: "ĐVT", sortable: false },
   { key: key("barcode"), title: "Mã vạch", render: (s) => s.barcode },
+  {
+    key: key("costPrice"),
+    title: "Giá nhập (VND)",
+    render: (s) =>
+      s.costPrice != null ? (
+        <span className="font-semibold text-slate-700">
+          {new Intl.NumberFormat("vi-VN").format(s.costPrice)} ₫
+        </span>
+      ) : (
+        <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-500">
+          Chưa có giá
+        </span>
+      ),
+  },
+  {
+    key: key("price"),
+    title: "Giá bán (VND)",
+    render: (s) =>
+      s.price != null ? (
+        <span className="font-semibold text-emerald-700">
+          {new Intl.NumberFormat("vi-VN").format(s.price)} ₫
+        </span>
+      ) : (
+        <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+          Chưa có giá
+        </span>
+      ),
+  },
   { key: key("active"), title: "Trạng thái",
     render: (s) => <StatusBadge status={activeLabel(s.active)} tone={s.active ? "success" : "neutral"} /> },
 ];
@@ -32,7 +60,7 @@ export function SkuTable({ tableRef, params, actions }: { tableRef: Ref<CommonTa
       rowKey="id"
       columns={columns}
       params={params}
-      minWidth={1040}
+      minWidth={1160}
       actions={actions}
       fetcher={async (req) => {
         const page = await skuService.list({ ...params, ...pageOf(req), sorting: req.sorting });

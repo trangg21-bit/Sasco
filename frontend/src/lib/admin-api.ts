@@ -26,6 +26,7 @@ export const Permission = {
   AuditsClose: "audits.close",
   AuditsApprove: "audits.approve",
   AuditsIntegrate: "audits.integrate",
+  PosSell: "pos.sell",
 } as const;
 export const AdminResource = {
   Users: "users",
@@ -99,6 +100,9 @@ export const AppRoute = {
   RfidGate: "/rfid-gate",
   Cameras: "/cameras",
   LabelTemplates: "/label-templates",
+  Pos: "/pos",
+  PosOrders: "/pos-orders",
+  PosPayments: "/pos-payments",
 } as const;
 export interface AdminUser {
   id: string;
@@ -331,3 +335,87 @@ export const resourcePath = (
 ) => `${ApiRoute.Admin}/${resource}${id ? `/${id}` : ""}`;
 export const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Không thể kết nối máy chủ.";
+
+export const PosOrderStatus = { Draft: "draft", PendingPayment: "pending_payment", Paid: "paid", Cancelled: "cancelled" } as const;
+export type PosOrderStatus = typeof PosOrderStatus[keyof typeof PosOrderStatus];
+
+export const PosPaymentMethod = { Qr: "qr", Card: "card" } as const;
+export const PosPaymentStatus = { Pending: "pending", Success: "success", Failed: "failed", Cancelled: "cancelled" } as const;
+export const PosPassengerType = { Departure: "departure", Transit: "transit", Arrival: "arrival" } as const;
+export const PosPurchaseConditionRule = { DepartureTransitUnlimited: "departure_transit_unlimited" } as const;
+export const PosScanStatus = { Accepted: "accepted", Rejected: "rejected" } as const;
+export const RfidStatus = { Created: "created", InStock: "in_stock", Sold: "sold", Lost: "lost", Void: "void" } as const;
+export const PosRoute = { RemoveItem: "/pos/orders/:id/items/:tagId" } as const;
+
+export interface ScannedEpcResult {
+  epc: string;
+  status: typeof PosScanStatus[keyof typeof PosScanStatus];
+  reason?: string;
+  skuId?: string;
+  skuCode?: string;
+  skuName?: string;
+  unit?: string | null;
+  unitPrice?: number;
+  tagId?: string;
+  tagStatus?: typeof RfidStatus[keyof typeof RfidStatus];
+  warehouseId?: string | null;
+}
+
+export interface SalesOrderLineView {
+  id: string;
+  orderId: string;
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  unit: string | null;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  epcs: string[];
+  rfidTags: { epc: string; status: typeof RfidStatus[keyof typeof RfidStatus]; tagId: string }[];
+}
+
+export interface PaymentAttemptView {
+  id: string;
+  orderId: string;
+  method: string;
+  amount: number;
+  status: string;
+  referenceCode: string | null;
+  failureReason: string | null;
+  attemptedAt: string;
+}
+
+export interface SalesOrderView {
+  id: string;
+  code: string;
+  warehouseId: string;
+  warehouseName: string;
+  cashierId: string;
+  cashierName: string;
+  status: PosOrderStatus;
+  currency: string;
+  totalAmount: number;
+  paidAt: string | null;
+  passengerName: string | null;
+  passportNumber: string | null;
+  passportExpiry: string | null;
+  nationality: string | null;
+  dateOfBirth: string | null;
+  passengerType: string | null;
+  flightNumber: string | null;
+  flightDestination: string | null;
+  purchaseCondition: {
+    rule: typeof PosPurchaseConditionRule[keyof typeof PosPurchaseConditionRule];
+    unlimitedQuantity: boolean;
+    unlimitedValue: boolean;
+    blocked: boolean;
+    destination: string | null;
+  } | null;
+  sourceEventId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  lines: SalesOrderLineView[];
+  payments: PaymentAttemptView[];
+  isSimulated?: boolean;
+}

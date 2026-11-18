@@ -87,7 +87,7 @@ export class ProductsService {
     const db = client ?? this.db.pool;
     const found = await db.query(`${select()} WHERE p.id = $1 AND ${notDeleted("p")}`, [id]);
     if (!found.rowCount) throw new NotFoundException("Không tìm thấy sản phẩm.");
-    const skus = await db.query(`SELECT id, code, name, attributes, barcode, active FROM sasco.skus WHERE product_id = $1 AND ${notDeleted()} ORDER BY code`, [id]);
+    const skus = await db.query(`SELECT id, code, name, attributes, barcode, active, price, cost_price AS "costPrice" FROM sasco.skus WHERE product_id = $1 AND ${notDeleted()} ORDER BY code`, [id]);
     return { ...found.rows[0], skus: skus.rows as ProductSkuView[] };
   }
 
@@ -110,6 +110,27 @@ export class ProductsService {
       if (!current.rowCount) throw new NotFoundException("Không tìm thấy sản phẩm.");
       const { productTypeId, unitName } = await this.resolveChanged(client, current.rows[0], input);
       await updateProduct(client, actor, id, { name: input.name, productGroupId: input.productGroupId, productTypeId, unitId: input.unitId, unitName, description: input.description, attributes: input.attributes });
+
+      if (input.attributes && input.attributes.length > 0) {
+        const withCost = input.attributes.find(a => a.costPrice !== undefined && a.costPrice !== null);
+        const withPrice = input.attributes.find(a => a.price !== undefined && a.price !== null);
+        const sets: string[] = [];
+        const vals: unknown[] = [id];
+        if (withCost !== undefined) {
+          vals.push(withCost.costPrice);
+          sets.push(`cost_price = $${vals.length}`);
+        }
+        if (withPrice !== undefined) {
+          vals.push(withPrice.price);
+          sets.push(`price = $${vals.length}`);
+        }
+        if (sets.length > 0) {
+          vals.push(actor.id);
+          sets.push(updateAudit(vals.length));
+          await client.query(`UPDATE sasco.skus SET ${sets.join(", ")} WHERE product_id = $1 AND ${notDeleted()}`, vals);
+        }
+      }
+
       return this.get(id, client);
     });
   }

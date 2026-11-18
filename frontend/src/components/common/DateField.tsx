@@ -48,12 +48,12 @@ export function DateField({ value, onChange, placeholder = "dd/mm/yyyy", min, ma
               invalid && "border-destructive focus-visible:ring-destructive",
             )}
           >
-            <span className={cn("num truncate", !selected && "text-muted-foreground")}>{selected ? format(selected, "dd/MM/yyyy") : placeholder}</span>
-            <CalendarDays className={cn("size-4 shrink-0 opacity-50", clearable && selected && "mr-5")} />
+            <span className={cn("num truncate", clearable && selected && "pr-6", !selected && "text-muted-foreground")}>{selected ? format(selected, "dd/MM/yyyy") : placeholder}</span>
+            <CalendarDays className="size-4 shrink-0 opacity-50" />
           </button>
         </PopoverTrigger>
         {clearable && selected && !disabled && (
-          <button type="button" aria-label="Xóa ngày" onClick={() => onChange(null)} className="absolute right-8 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground">
+          <button type="button" aria-label="Xóa ngày" onClick={(e) => { e.stopPropagation(); onChange(null); }} className="absolute right-8 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-slate-100">
             <X className="size-3.5" />
           </button>
         )}

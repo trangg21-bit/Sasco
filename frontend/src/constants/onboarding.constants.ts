@@ -16,6 +16,7 @@ import { NavSection } from "@/components/app/nav-groups";
 export enum TourTarget {
   Overview = "overview",
   Catalog = "catalog",
+  Sales = "sales",
   Receiving = "receiving",
   Stocktake = "stocktake",
   Admin = "admin",
@@ -29,6 +30,7 @@ export const TOUR_ATTRIBUTE = "data-tour";
 /** Mỗi nhóm nghiệp vụ của menu trái ứng với một bước hướng dẫn. */
 export const SECTION_TOUR_TARGET: Record<NavSection, TourTarget> = {
   [NavSection.Catalog]: TourTarget.Catalog,
+  [NavSection.Sales]: TourTarget.Sales,
   [NavSection.Receiving]: TourTarget.Receiving,
   [NavSection.Stocktake]: TourTarget.Stocktake,
   [NavSection.Admin]: TourTarget.Admin,

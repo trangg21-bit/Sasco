@@ -21,6 +21,8 @@ export interface ProductSku {
   attributes: Record<string, string>;
   barcode: string | null;
   active: boolean;
+  price: number | null;
+  costPrice: number | null;
 }
 
 /** Khớp `ProductView` của backend. `skus` chỉ có ở chi tiết. */

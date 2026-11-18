@@ -43,6 +43,8 @@ export enum GenerateSkuField {
 export enum AttributeField {
   Name = "name",
   Values = "values",
+  CostPrice = "costPrice",
+  Price = "price",
 }
 
 export enum UpdateSkuField {

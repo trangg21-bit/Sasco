@@ -16,7 +16,8 @@ export class ApiErrorFilter implements ExceptionFilter {
       if (error.code === PostgresError.InvalidValue) { status = 400; message = "Mã định danh không hợp lệ."; }
       if (error.code === PostgresError.Check) { status = 409; message = "Dữ liệu chưa đáp ứng điều kiện nghiệp vụ. Kiểm tra trạng thái phiên, số lượng EPC và nguồn tồn."; }
     }
-    if (status === 500) console.error("API request failed", error instanceof Error ? error.name : "UnknownError");
+    // Keep internal details in server logs for diagnosis; never expose them in the API response.
+    if (status === 500) console.error("API request failed", error);
     const response = host.switchToHttp().getResponse<ServerResponse>();
     response.statusCode = status;
     response.setHeader("Content-Type", "application/json");

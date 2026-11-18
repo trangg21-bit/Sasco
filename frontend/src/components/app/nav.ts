@@ -21,6 +21,9 @@ import {
   LockKeyhole,
   ShieldAlert,
   Video,
+  ShoppingCart,
+  Receipt,
+  CreditCard,
 } from "lucide-react";
 import { AppRoute, Permission } from "@/lib/admin-api";
 import { NavGroupKey, NavSection } from "./nav-groups";
@@ -67,6 +70,10 @@ export const navItems = [
   { to: AppRoute.LabelTemplates, label: "Cấu hình tem", icon: Tag, section: NavSection.Receiving, permissions: [Permission.LabelsRead, Permission.LabelsWrite] },
   { to: AppRoute.Receipts, label: "Quản lý phiếu nhập", icon: ArrowDownToLine, section: NavSection.Receiving, permissions: [Permission.ReceiptsRead, Permission.ReceiptsWrite] },
   { to: AppRoute.InventoryMovements, label: "Cập nhật tồn kho", icon: PackageCheck, section: NavSection.Receiving, permissions: [Permission.InventoryRead] },
+
+  { to: AppRoute.Pos, label: "Bán hàng miễn thuế", icon: ShoppingCart, section: NavSection.Sales, permissions: [Permission.PosSell] },
+  { to: AppRoute.PosOrders, label: "Lịch sử đơn hàng", icon: Receipt, section: NavSection.Sales, permissions: [Permission.PosSell] },
+  { to: AppRoute.PosPayments, label: "Nhật ký thanh toán", icon: CreditCard, section: NavSection.Sales, permissions: [Permission.PosSell] },
 
   ...inventoryAuditNav,
 

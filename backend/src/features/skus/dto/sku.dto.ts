@@ -8,6 +8,8 @@ const text = (label: string, max: number) => z.string().trim().min(1, `Nhập ${
 const attributeSchema = z.object({
   name: text("tên đặc tính", 50),
   values: z.array(text("giá trị", 50)).min(1, "Mỗi đặc tính cần ít nhất một giá trị").max(20, "Mỗi đặc tính tối đa 20 giá trị"),
+  costPrice: z.number().int().nonnegative("Giá nhập phải là số nguyên không âm").nullish().transform(v => v ?? null),
+  price: z.number().int().positive("Giá bán phải là số nguyên dương").nullish().transform(v => v ?? null),
 }).strict().refine(a => new Set(a.values.map(v => v.toLowerCase())).size === a.values.length, "Giá trị của một đặc tính không được trùng nhau");
 
 /** Danh sách đặc tính của sản phẩm: tối đa 5, tên không trùng nhau (dùng ở cả tạo SKU và quản lý sản phẩm). */

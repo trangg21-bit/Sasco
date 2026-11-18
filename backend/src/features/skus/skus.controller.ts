@@ -3,6 +3,7 @@ import { Permission } from "../../admin/keys";
 import { AuthRequest, OriginGuard, RequirePermission, SessionGuard } from "../../admin/security";
 import { kindSchema } from "../categories/dto/category.dto";
 import { generateSkuSchema, skuCategoryOptionsQuery, skuIdSchema, skuListQuery, skuOptionsQuery, updateSkuSchema } from "./dto/sku.dto";
+import { z } from "zod";
 import { SkusService } from "./skus.service";
 
 @Controller("skus")
@@ -34,6 +35,15 @@ export class SkusController {
   @Put(":id") @RequirePermission(Permission.SkusWrite)
   update(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
     return this.service.update(req.user, skuIdSchema.parse(id), updateSkuSchema.parse(body));
+  }
+
+  @Put(":id/price") @RequirePermission(Permission.SkusWrite)
+  updatePrice(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
+    const schema = z.object({
+      price: z.number().int().positive("Giá bán phải là số nguyên dương").nullable().optional(),
+      costPrice: z.number().int().nonnegative("Giá nhập phải là số nguyên không âm").nullable().optional(),
+    });
+    return this.service.updatePrice(req.user, skuIdSchema.parse(id), schema.parse(body));
   }
 
   @Delete(":id") @RequirePermission(Permission.SkusWrite)

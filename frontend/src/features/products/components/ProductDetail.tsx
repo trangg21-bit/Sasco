@@ -8,9 +8,14 @@ import type { Product } from "@/types/product.types";
 
 const SKU_ACTIVE_LABELS: [string, string] = [ACTIVE_LABEL[ActiveFilter.Active], ACTIVE_LABEL[ActiveFilter.Inactive]];
 
+const formatVND = (v: number | null | undefined) =>
+  v != null ? `${new Intl.NumberFormat("vi-VN").format(v)} ₫` : "Chưa có giá";
+
 const attributeColumns: ViewField[] = [
   { key: "name", label: "Đặc tính" },
   { key: "valuesText", label: "Các giá trị" },
+  { key: "costPriceText", label: "Giá nhập" },
+  { key: "priceText", label: "Giá bán" },
 ];
 
 const skuColumns: ViewField[] = [
@@ -18,6 +23,8 @@ const skuColumns: ViewField[] = [
   { key: "name", label: "Tên SKU" },
   { key: "attributesText", label: "Đặc tính" },
   { key: "barcode", label: "Mã vạch" },
+  { key: "costPriceText", label: "Giá nhập" },
+  { key: "priceText", label: "Giá bán" },
   { key: "active", label: "Trạng thái", type: "toggle", toggleLabels: SKU_ACTIVE_LABELS },
 ];
 
@@ -44,10 +51,20 @@ export function ProductDetail({ product, onClose, actions }: {
   if (!product) return null;
 
   const current = detail.data ?? product;
-  const skus = (current.skus ?? []).map((s) => ({ ...s, attributesText: describe(s.attributes) }));
+  const skus = (current.skus ?? []).map((s) => ({
+    ...s,
+    attributesText: describe(s.attributes),
+    costPriceText: formatVND(s.costPrice),
+    priceText: formatVND(s.price),
+  }));
   const data = {
     ...current,
-    attributes: current.attributes.map((a) => ({ name: a.name, valuesText: a.values.join(`${ATTRIBUTE_VALUE_SEPARATOR} `) })),
+    attributes: current.attributes.map((a) => ({
+      name: a.name,
+      valuesText: a.values.join(`${ATTRIBUTE_VALUE_SEPARATOR} `),
+      costPriceText: formatVND(a.costPrice),
+      priceText: formatVND(a.price),
+    })),
     skus,
   };
   const tabs: ViewTab[] = [

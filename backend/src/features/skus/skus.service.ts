@@ -12,7 +12,7 @@ import { findProductIdByCode, insertProduct, resolveCategories, updateProduct } 
 import { buildVariants } from "./sku-codegen";
 
 const SELECT = `SELECT s.id, s.product_id AS "productId", p.code AS "productCode", p.name AS "productName", u.name AS unit, pt.name AS "productTypeName", pg.name AS "productGroupName",
-  s.code, s.name, s.attributes, s.barcode, s.active, ${auditColumns("s")}, ${softDeleteColumns("s")}
+  s.code, s.name, s.attributes, s.barcode, s.active, s.price, s.cost_price AS "costPrice", ${auditColumns("s")}, ${softDeleteColumns("s")}
   FROM sasco.skus s JOIN sasco.products p ON p.id = s.product_id
   LEFT JOIN sasco.product_types pt ON pt.id = p.product_type_id
   LEFT JOIN sasco.product_groups pg ON pg.id = p.product_group_id
@@ -20,7 +20,7 @@ const SELECT = `SELECT s.id, s.product_id AS "productId", p.code AS "productCode
 
 /** Cột client được phép sắp xếp → biểu thức SQL. */
 const SORTABLE = {
-  code: "s.code", name: "s.name", productName: "p.name", barcode: "s.barcode", active: "s.active", createdAt: "s.created_at", updatedAt: "s.updated_at",
+  code: "s.code", name: "s.name", productName: "p.name", barcode: "s.barcode", active: "s.active", price: "s.price", costPrice: "s.cost_price", createdAt: "s.created_at", updatedAt: "s.updated_at",
 };
 
 const OPTIONS_LIMIT = 20;
@@ -102,13 +102,22 @@ export class SkusService {
    */
   async insertVariants(client: Pick<PoolClient, "query">, actor: SessionUser, productId: string, product: { code: string; name: string; attributes: ProductAttribute[] }): Promise<{ created: number; skipped: number }> {
     const variants = buildVariants(product);
-    const audit = insertAudit(5);
+    const audit = insertAudit(8);
     const inserted = await client.query(
-      `INSERT INTO sasco.skus (id, product_id, code, name, attributes, ${audit.columns})
-       SELECT u.id, $1::uuid, u.code, u.name, u.attributes::jsonb, ${audit.values}
-       FROM unnest($2::uuid[], $3::varchar[], $4::varchar[], $6::text[]) AS u(id, code, name, attributes)
+      `INSERT INTO sasco.skus (id, product_id, code, name, attributes, cost_price, price, ${audit.columns})
+       SELECT u.id, $1::uuid, u.code, u.name, u.attributes::jsonb, u.cost_price::numeric, u.price::numeric, ${audit.values}
+       FROM unnest($2::uuid[], $3::varchar[], $4::varchar[], $5::text[], $6::numeric[], $7::numeric[]) AS u(id, code, name, attributes, cost_price, price)
        ON CONFLICT (lower(code)) WHERE deleted_at IS NULL DO NOTHING RETURNING id`,
-      [productId, variants.map(newEntityId), variants.map(v => v.code), variants.map(v => v.name), actor.id, variants.map(v => JSON.stringify(v.attributes))]);
+      [
+        productId,
+        variants.map(newEntityId),
+        variants.map(v => v.code),
+        variants.map(v => v.name),
+        variants.map(v => JSON.stringify(v.attributes)),
+        variants.map(v => v.costPrice ?? null),
+        variants.map(v => v.price ?? null),
+        actor.id,
+      ]);
     const created = inserted.rowCount ?? 0;
     return { created, skipped: variants.length - created };
   }
@@ -118,6 +127,43 @@ export class SkusService {
       const found = await client.query(`SELECT id FROM sasco.skus WHERE id = $1 AND ${notDeleted()} FOR UPDATE`, [id]);
       if (!found.rowCount) throw new NotFoundException("Không tìm thấy SKU.");
       await client.query(`UPDATE sasco.skus SET name = $2, barcode = $3, active = COALESCE($4, active), ${updateAudit(5)} WHERE id = $1`, [id, input.name, input.barcode, input.active ?? null, actor.id]);
+      return this.get(id, client);
+    });
+  }
+
+  async updatePrice(
+    actor: SessionUser,
+    id: string,
+    prices: { price?: number | null; costPrice?: number | null } | number | null,
+  ): Promise<SkuView> {
+    const p = typeof prices === "object" && prices !== null && ("price" in prices || "costPrice" in prices)
+      ? prices
+      : { price: prices as number | null };
+
+    if (p.price !== undefined && p.price !== null && (p.price <= 0 || !Number.isInteger(p.price)))
+      throw new BadRequestException("Giá bán phải là số nguyên dương (VND).");
+    if (p.costPrice !== undefined && p.costPrice !== null && (p.costPrice < 0 || !Number.isInteger(p.costPrice)))
+      throw new BadRequestException("Giá nhập phải là số nguyên không âm (VND).");
+
+    return this.db.transaction(async client => {
+      const found = await client.query(`SELECT id FROM sasco.skus WHERE id = $1 AND ${notDeleted()}`, [id]);
+      if (!found.rowCount) throw new NotFoundException("Không tìm thấy SKU.");
+
+      const sets: string[] = [];
+      const vals: unknown[] = [id];
+
+      if (p.price !== undefined) {
+        vals.push(p.price);
+        sets.push(`price = $${vals.length}`);
+      }
+      if (p.costPrice !== undefined) {
+        vals.push(p.costPrice);
+        sets.push(`cost_price = $${vals.length}`);
+      }
+      vals.push(actor.id);
+      sets.push(updateAudit(vals.length));
+
+      await client.query(`UPDATE sasco.skus SET ${sets.join(", ")} WHERE id = $1`, vals);
       return this.get(id, client);
     });
   }

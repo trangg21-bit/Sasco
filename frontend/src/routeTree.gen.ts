@@ -16,6 +16,9 @@ import { Route as InventoryAuditRouteImport } from './routes/inventory-audit'
 import { Route as InventoryMovementsRouteImport } from './routes/inventory-movements'
 import { Route as IssuesRouteImport } from './routes/issues'
 import { Route as LabelTemplatesRouteImport } from './routes/label-templates'
+import { Route as PosRouteImport } from './routes/pos'
+import { Route as PosOrdersRouteImport } from './routes/pos-orders'
+import { Route as PosPaymentsRouteImport } from './routes/pos-payments'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ReceiptsRouteImport } from './routes/receipts'
 import { Route as ReportsRouteImport } from './routes/reports'
@@ -73,6 +76,21 @@ const IssuesRoute = IssuesRouteImport.update({
 const LabelTemplatesRoute = LabelTemplatesRouteImport.update({
   id: '/label-templates',
   path: '/label-templates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PosRoute = PosRouteImport.update({
+  id: '/pos',
+  path: '/pos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PosOrdersRoute = PosOrdersRouteImport.update({
+  id: '/pos-orders',
+  path: '/pos-orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PosPaymentsRoute = PosPaymentsRouteImport.update({
+  id: '/pos-payments',
+  path: '/pos-payments',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProductsRoute = ProductsRouteImport.update({
@@ -200,6 +218,9 @@ export interface FileRoutesByFullPath {
   '/inventory-movements': typeof InventoryMovementsRoute
   '/issues': typeof IssuesRoute
   '/label-templates': typeof LabelTemplatesRoute
+  '/pos': typeof PosRoute
+  '/pos-orders': typeof PosOrdersRoute
+  '/pos-payments': typeof PosPaymentsRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
@@ -231,6 +252,9 @@ export interface FileRoutesByTo {
   '/inventory-movements': typeof InventoryMovementsRoute
   '/issues': typeof IssuesRoute
   '/label-templates': typeof LabelTemplatesRoute
+  '/pos': typeof PosRoute
+  '/pos-orders': typeof PosOrdersRoute
+  '/pos-payments': typeof PosPaymentsRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
@@ -264,6 +288,9 @@ export interface FileRoutesById {
   '/inventory-movements': typeof InventoryMovementsRoute
   '/issues': typeof IssuesRoute
   '/label-templates': typeof LabelTemplatesRoute
+  '/pos': typeof PosRoute
+  '/pos-orders': typeof PosOrdersRoute
+  '/pos-payments': typeof PosPaymentsRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
@@ -298,6 +325,9 @@ export interface FileRouteTypes {
     | '/inventory-movements'
     | '/issues'
     | '/label-templates'
+    | '/pos'
+    | '/pos-orders'
+    | '/pos-payments'
     | '/products'
     | '/receipts'
     | '/reports'
@@ -329,6 +359,9 @@ export interface FileRouteTypes {
     | '/inventory-movements'
     | '/issues'
     | '/label-templates'
+    | '/pos'
+    | '/pos-orders'
+    | '/pos-payments'
     | '/products'
     | '/receipts'
     | '/reports'
@@ -361,6 +394,9 @@ export interface FileRouteTypes {
     | '/inventory-movements'
     | '/issues'
     | '/label-templates'
+    | '/pos'
+    | '/pos-orders'
+    | '/pos-payments'
     | '/products'
     | '/receipts'
     | '/reports'
@@ -394,6 +430,9 @@ export interface RootRouteChildren {
   InventoryMovementsRoute: typeof InventoryMovementsRoute
   IssuesRoute: typeof IssuesRoute
   LabelTemplatesRoute: typeof LabelTemplatesRoute
+  PosRoute: typeof PosRoute
+  PosOrdersRoute: typeof PosOrdersRoute
+  PosPaymentsRoute: typeof PosPaymentsRoute
   ProductsRoute: typeof ProductsRoute
   ReceiptsRoute: typeof ReceiptsRoute
   ReportsRoute: typeof ReportsRoute
@@ -460,6 +499,27 @@ declare module '@tanstack/react-router' {
       path: '/label-templates'
       fullPath: '/label-templates'
       preLoaderRoute: typeof LabelTemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos': {
+      id: '/pos'
+      path: '/pos'
+      fullPath: '/pos'
+      preLoaderRoute: typeof PosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos-orders': {
+      id: '/pos-orders'
+      path: '/pos-orders'
+      fullPath: '/pos-orders'
+      preLoaderRoute: typeof PosOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos-payments': {
+      id: '/pos-payments'
+      path: '/pos-payments'
+      fullPath: '/pos-payments'
+      preLoaderRoute: typeof PosPaymentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/products': {
@@ -660,6 +720,9 @@ const rootRouteChildren: RootRouteChildren = {
   InventoryMovementsRoute: InventoryMovementsRoute,
   IssuesRoute: IssuesRoute,
   LabelTemplatesRoute: LabelTemplatesRoute,
+  PosRoute: PosRoute,
+  PosOrdersRoute: PosOrdersRoute,
+  PosPaymentsRoute: PosPaymentsRoute,
   ProductsRoute: ProductsRoute,
   ReceiptsRoute: ReceiptsRoute,
   ReportsRoute: ReportsRoute,

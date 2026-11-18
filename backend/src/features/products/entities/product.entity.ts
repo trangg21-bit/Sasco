@@ -39,6 +39,8 @@ export interface ProductSkuView {
   attributes: Record<string, string>;
   barcode: string | null;
   active: boolean;
+  price: number | null;
+  costPrice: number | null;
 }
 
 /** Số liệu tổng hợp cho các thẻ KPI, theo bộ lọc đang áp dụng (không tính bộ lọc trạng thái). */

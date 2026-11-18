@@ -1,7 +1,9 @@
-/** Một đặc tính của sản phẩm và các giá trị có thể chọn, vd `{ name: "Size", values: ["S", "M"] }`. */
+/** Một đặc tính của sản phẩm và các giá trị có thể chọn, vd `{ name: "Size", values: ["S", "M"], costPrice: 150000, price: 250000 }`. */
 export interface ProductAttribute {
   name: string;
   values: string[];
+  costPrice?: number | null;
+  price?: number | null;
 }
 
 /** Khớp `SkuView` của backend: một SKU kèm thông tin sản phẩm. */
@@ -20,6 +22,8 @@ export interface Sku {
   attributes: Record<string, string>;
   barcode: string | null;
   active: boolean;
+  price: number | null;
+  costPrice: number | null;
   createdAt: string;
   updatedAt: string;
 }

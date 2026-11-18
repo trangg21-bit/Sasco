@@ -17,6 +17,7 @@ export enum NavSection {
   Admin = "admin",
   Catalog = "catalog",
   Receiving = "receiving",
+  Sales = "sales",
   Stocktake = "stocktake",
 }
 
@@ -24,5 +25,6 @@ export const NAV_SECTION_LABEL: Record<NavSection, string> = {
   [NavSection.Admin]: "Quản trị & phiên giao ca",
   [NavSection.Catalog]: "Danh mục, sản phẩm & SKU",
   [NavSection.Receiving]: "RFID & nhập hàng",
+  [NavSection.Sales]: "Bán hàng miễn thuế",
   [NavSection.Stocktake]: "Kiểm kê & chốt ca",
 };

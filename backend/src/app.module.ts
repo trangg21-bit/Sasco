@@ -13,9 +13,10 @@ import { RfidGateModule } from "./features/rfid-gate/rfid-gate.module";
 import { CamerasModule } from "./features/cameras/cameras.module";
 import { SkusModule } from "./features/skus/skus.module";
 import { InventoryAuditModule } from "./features/inventory-audits/inventory-audit.module";
+import { PosModule } from "./features/pos/pos.module";
 
 @Module({
-  imports: [AdminModule, LabelTemplatesModule, RfidModule, RfidGateModule, CamerasModule, InventoryModule, ReceiptsModule, SkusModule, CategoriesModule, ProductsModule, InventoryAuditModule, DashboardModule],
+  imports: [AdminModule, LabelTemplatesModule, RfidModule, RfidGateModule, CamerasModule, InventoryModule, ReceiptsModule, SkusModule, CategoriesModule, ProductsModule, InventoryAuditModule, DashboardModule, PosModule],
   controllers: [AppController],
   providers: [AppService],
 })

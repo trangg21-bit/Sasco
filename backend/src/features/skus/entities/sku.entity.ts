@@ -1,7 +1,12 @@
 import { SoftDeleteEntity } from "../../../common/entities";
 
-/** Một đặc tính của sản phẩm và các giá trị có thể chọn, vd `{ name: "Size", values: ["S", "M"] }`. */
-export interface ProductAttribute { name: string; values: string[] }
+/** Một đặc tính của sản phẩm và các giá trị có thể chọn kèm giá nhập/giá bán, vd `{ name: "Size", values: ["S", "M"], costPrice: 150000, price: 250000 }`. */
+export interface ProductAttribute {
+  name: string;
+  values: string[];
+  costPrice?: number | null;
+  price?: number | null;
+}
 
 /** Bảng `sasco.products`. */
 export class Product extends SoftDeleteEntity {
@@ -22,6 +27,8 @@ export class Sku extends SoftDeleteEntity {
   attributes!: Record<string, string>;
   barcode!: string | null;
   active!: boolean;
+  price!: number | null;
+  costPrice!: number | null;
 }
 
 /** SKU kèm thông tin sản phẩm, dùng cho danh sách / chi tiết. */
