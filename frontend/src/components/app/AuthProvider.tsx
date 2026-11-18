@@ -430,9 +430,7 @@ function LoginScreen({
         </DialogContent>
       </Dialog>
 
-      <p className="mt-4 text-center text-xs text-slate-500/80">
-        SASCO – Hệ thống quản lý kho nội bộ
-      </p>
+
     </main>
   );
 }
