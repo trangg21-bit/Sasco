@@ -171,7 +171,7 @@ export function AppHeader() {
         <DropdownMenu>
           <DropdownMenuTrigger
             {...{ [TOUR_ATTRIBUTE]: TourTarget.UserMenu }}
-            className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex cursor-pointer items-center gap-2.5 rounded-full py-1 pl-1 pr-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <UserAvatar className="size-9" />
             <span className="text-left leading-tight">

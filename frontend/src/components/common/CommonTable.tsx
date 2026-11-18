@@ -155,7 +155,7 @@ function CopyButton({ text }: { text: string }) {
   return (
     <button type="button" aria-label="Sao chép" title="Sao chép"
       onClick={(e) => { e.stopPropagation(); void navigator.clipboard?.writeText(text).then(() => toast.success("Đã sao chép")); }}
-      className="ml-1.5 inline-grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
+      className="ml-1.5 inline-grid size-5 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
       <Copy className="size-3" />
     </button>
   );
@@ -411,12 +411,12 @@ function RowActionCell<T>({ actions, row, asMenu }: { actions: RowAction<T>[]; r
   if (actions.length === 1 || !asMenu) return <div className="flex justify-end gap-1">{actions.map(btn)}</div>;
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Thao tác">
+      <DropdownMenuTrigger className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Thao tác">
         <MoreHorizontal className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-40">
         {actions.map((a) => (
-          <DropdownMenuItem key={a.key ?? a.label} disabled={a.disabled?.(row) ?? false} onClick={() => a.onClick(row)} className={cn(a.variant === "destructive" && "text-destructive focus:text-destructive")}>
+          <DropdownMenuItem key={a.key ?? a.label} disabled={a.disabled?.(row) ?? false} onClick={() => a.onClick(row)} className={cn("cursor-pointer", a.variant === "destructive" && "text-destructive focus:text-destructive")}>
             {a.icon}{a.label}
           </DropdownMenuItem>
         ))}

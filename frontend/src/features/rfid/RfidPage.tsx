@@ -92,26 +92,7 @@ export function RfidPage() {
   ];
 
   const detailActions: ViewAction[] = canWrite && t ? [
-    {
-      key: "print",
-      label: "In tem",
-      icon: <Printer />,
-      variant: "outline",
-      onClick: () => {
-        setPrintSku({
-          id: t.skuId,
-          code: t.skuCode,
-          name: t.productName || t.skuName,
-          templateId: t.labelTemplateId,
-        });
-        detail.close();
-        setGenerating(true);
-      },
-    },
     { key: "edit", label: "Chỉnh sửa", icon: <Pencil />, variant: "outline", onClick: () => { setEditingTag(t); detail.close(); } },
-    { key: "label", label: "Gán mẫu tem", icon: <Tag />, variant: "outline", hide: () => !canAssignLabel(t), onClick: () => { setAssignTags([t]); detail.close(); } },
-    { key: "location", label: "Phân khu", icon: <MapPin />, variant: "outline", hide: () => t.status !== RfidStatus.InStock, onClick: () => { setLocationTags([t]); detail.close(); } },
-    { key: "status", label: "Đổi trạng thái", icon: <ArrowRightLeft />, hide: () => !canChangeStatus(t), onClick: () => { setStatusTag(t); detail.close(); } },
     { key: "delete", label: "Xóa thẻ", icon: <Trash2 />, onClick: () => { setDeletingTag(t); detail.close(); } },
   ] : [];
 
