@@ -177,7 +177,7 @@ function Truncated({ text, max }: { text: string; max: number }) {
 const BORDERED = "[&_th]:border [&_td]:border [&_th]:border-border [&_td]:border-border [&_tr>*:first-child]:border-l-0 [&_tr>*:last-child]:border-r-0 [&_thead_tr:first-child>*]:border-t-0";
 
 const stickyHead = "sticky z-[1] bg-[#EEF4FD]";
-const stickyCell = "sticky z-[1] bg-card group-hover:bg-blue-50/50";
+const stickyCell = "sticky z-[1] bg-inherit";
 
 /* ───────────── Component ───────────── */
 

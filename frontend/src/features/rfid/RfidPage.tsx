@@ -14,7 +14,6 @@ import { GenerateRfidDialog } from "./components/GenerateRfidDialog";
 import { RfidDetail } from "./components/RfidDetail";
 import { RfidFilter } from "./components/RfidFilter";
 import { RfidTable } from "./components/RfidTable";
-import { RfidLookupDialog } from "./components/RfidLookupDialog";
 import { RFID_TRANSITIONS } from "@/constants/rfid.constants";
 import { useMyAreas, useMyWarehouses } from "@/hooks/rfid.hooks";
 import { RfidStatus, type RfidTag } from "@/types/rfid.types";
@@ -33,7 +32,6 @@ export function RfidPage() {
   const [rows, setRows] = useState<RfidTag[]>([]);
   const [selected, setSelected] = useState<RfidTag[]>([]);
   const [generating, setGenerating] = useState(false);
-  const [lookupOpen, setLookupOpen] = useState(false);
   const [statusTag, setStatusTag] = useState<RfidTag | null>(null);
   const [assignTags, setAssignTags] = useState<RfidTag[] | null>(null);
   const [zoning, setZoning] = useState(false);
@@ -70,7 +68,6 @@ export function RfidPage() {
     <>
       <SubHeader title="Quản lý RFID" description="Tạo mã RFID cho SKU, theo dõi trạng thái và tra cứu sản phẩm qua RFID."
         actions={[
-          { label: "Đọc / tra cứu RFID", icon: <Tag />, variant: "outline" as const, onClick: () => setLookupOpen(true) },
           ...(canWrite ? [
             { label: "Phân khu RFID", icon: <MapPin />, variant: "outline" as const, onClick: () => setZoning(true) },
             { label: "Tạo RFID", icon: <Plus />, onClick: () => setGenerating(true) },
@@ -91,7 +88,6 @@ export function RfidPage() {
       </Panel>
 
       <RfidDetail tag={t} onClose={detail.close} actions={detailActions} />
-      <RfidLookupDialog open={lookupOpen} onOpenChange={setLookupOpen} />
       <GenerateRfidDialog open={generating} onOpenChange={setGenerating} templates={templates} onDone={refresh} />
       <ChangeStatusDialog tag={statusTag} onClose={() => setStatusTag(null)} warehouses={warehouses} onDone={refresh} />
       <AssignLabelDialog tags={assignTags} onClose={() => setAssignTags(null)} templates={templates} onDone={() => { table.current?.clearSelection(); refresh(); }} />
