@@ -4,7 +4,7 @@ import { useChangeRfidStatus } from "@/hooks/rfid.hooks";
 import { RfidStatus, type RfidTag } from "@/types/rfid.types";
 import type { AssignedWarehouse } from "@/types/warehouse.types";
 
-/** Đổi trạng thái RFID. Giá trị mặc định là trạng thái hiện tại, danh sách chọn không hiện trạng thái hiện tại. */
+/** Đổi trạng thái RFID. Cho phép chuyển sang bất kỳ trạng thái nào trong danh mục. */
 export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
   tag: RfidTag | null;
   onClose: () => void;
@@ -13,11 +13,6 @@ export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
 }) {
   const change = useChangeRfidStatus(() => { onClose(); onDone(); });
   if (!tag) return null;
-
-  const statusOptions = RFID_STATUS_OPTIONS.map((o) => ({
-    ...o,
-    hidden: o.value === tag.status,
-  }));
 
   return (
     <FormDialog
@@ -48,10 +43,9 @@ export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
             label: "Trạng thái mới",
             required: true,
             placeholder: "Chọn trạng thái",
-            options: statusOptions,
+            options: RFID_STATUS_OPTIONS,
             validation: {
               errorMessage: "Chọn trạng thái mới",
-              custom: (v) => (v === tag.status ? "Vui lòng chọn trạng thái mới khác trạng thái hiện tại" : null),
             },
           },
           {

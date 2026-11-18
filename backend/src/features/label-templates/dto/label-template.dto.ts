@@ -15,7 +15,9 @@ const layoutSchema = z.object({ elements: z.array(elementSchema).min(1, "Tem c�
   .refine(v => new Set(v.elements.map(e => e.type)).size === v.elements.length, "Mỗi loại thành phần chỉ xuất hiện một lần")
   .refine(v => v.elements.some(e => e.type === LabelElementType.Epc && e.visible), "Tem phải hiển thị mã RFID (EPC)");
 
-const code = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{0,29}$/, "Mã chỉ gồm A–Z, 0–9, gạch ngang hoặc gạch dưới");
+const code = z.string().trim()
+  .transform(s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toUpperCase())
+  .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9_-]{0,29}$/, "Mã chỉ gồm A–Z, 0–9, gạch ngang hoặc gạch dưới"));
 
 /** Thân yêu cầu thêm mới / cập nhật (PUT thay toàn bộ) mẫu tem. */
 export const labelTemplateSchema = z.object({

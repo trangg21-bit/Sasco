@@ -94,7 +94,7 @@ describe("Quản lý RFID", () => {
     expect(within(dialog).getByRole("combobox", { name: /Trạng thái mới/ })).toHaveTextContent("Trong kho");
     fireEvent.click(within(dialog).getByRole("combobox", { name: /Trạng thái mới/ }));
     const listbox = await screen.findByRole("listbox");
-    expect(within(listbox).queryByText("Trong kho")).not.toBeInTheDocument();
+    expect(within(listbox).getByText("Trong kho")).toBeInTheDocument();
     expect(within(listbox).getByText("Mới tạo")).toBeInTheDocument();
   });
 });

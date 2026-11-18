@@ -25,7 +25,7 @@ export function labelTemplateFormConfig(template?: LabelTemplate | null): FormCo
     submitLabel: template ? "Lưu thay đổi" : "Thêm mẫu tem",
     ...(template ? { data: { ...template, elements: template.layout.elements } } : {}),
     fields: [
-      { key: "code", type: "text", label: "Mã mẫu", required: true, placeholder: "VD: TEM-50X30", layout: { columns: 6 },
+      { key: "code", type: "text", label: "Mã mẫu", required: true, uppercase: true, placeholder: "VD: TEM-50X30", layout: { columns: 6 },
         validation: { pattern: "^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$", errorMessage: "Mã chỉ gồm chữ, số, gạch ngang hoặc gạch dưới (tối đa 30 ký tự)" } },
       { key: "name", type: "text", label: "Tên mẫu", required: true, placeholder: "VD: Tem 50 × 30 mm", layout: { columns: 6 }, validation: { maxLength: 150 } },
       { key: "widthMm", type: "number", label: "Rộng (mm)", required: true, placeholder: "VD: 50", defaultValue: 50, layout: { columns: 6 }, validation: { min: 10, max: 300 } },
@@ -60,7 +60,7 @@ export function toLabelTemplateInput(v: FormValues): LabelTemplateInput {
     visible: e["visible"] === true,
   }));
   return {
-    code: String(v["code"]),
+    code: String(v["code"] ?? "").trim().toUpperCase(),
     name: String(v["name"]),
     description: String(v["description"] ?? ""),
     widthMm: num(v["widthMm"]),

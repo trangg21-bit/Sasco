@@ -71,7 +71,7 @@ export function createProductFormConfig(c: Categories): FormConfig {
     submitLabel: "Thêm sản phẩm",
     defaultColumns: FORM_COLUMNS,
     fields: [
-      { key: ProductField.Code, type: "text", label: "Mã sản phẩm", required: true, placeholder: "VD: AO-THUN",
+      { key: ProductField.Code, type: "text", label: "Mã sản phẩm", required: true, uppercase: true, placeholder: "VD: AO-THUN",
         validation: { pattern: PRODUCT_CODE_PATTERN, errorMessage: "Mã chỉ gồm chữ, số, gạch ngang hoặc gạch dưới (tối đa 30 ký tự)" } },
       ...commonFields({ groups: groupOptions(c.groups), categories: c, nameColumns: FORM_COLUMNS }),
     ],

@@ -12,7 +12,7 @@ export function categoryFormConfig(kind: CategoryKind, category: Category | null
   const text = CATEGORY_TEXT[kind];
   const editing = category !== null;
   const fields: FormField[] = [
-    { key: CategoryField.Code, type: "text", label: "Mã", required: true, disabled: editing, placeholder: "VD: HANG-MIEN-THUE",
+    { key: CategoryField.Code, type: "text", label: "Mã", required: true, disabled: editing, uppercase: true, placeholder: "VD: HANG-MIEN-THUE",
       ...(editing ? { description: "Mã không đổi sau khi tạo." } : {}),
       validation: { pattern: CODE_PATTERN, maxLength: CODE_MAX_LENGTH, errorMessage: "Mã chỉ gồm chữ, số, gạch ngang hoặc gạch dưới (tối đa 30 ký tự)" } },
     ...(kind === CategoryKind.ProductGroups ? [{

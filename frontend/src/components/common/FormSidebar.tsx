@@ -36,6 +36,8 @@ export type FormField = {
   /** Dòng mô tả nhỏ dưới ô nhập */
   description?: string;
   defaultValue?: unknown;
+  /** Tự động chuyển thành chữ in hoa và chuẩn hóa bỏ dấu tiếng Việt (thích hợp cho các trường mã) */
+  uppercase?: boolean;
   layout?: FieldLayout;
   /** select / multiselect / radio */
   options?: Option[] | ((values: FormValues) => Option[]);
@@ -305,10 +307,40 @@ function FieldControl({ field, value, set, error, values, id, compact = false }:
   const isFull = isFullWidth(field);
   switch (field.type) {
     case "text":
-    case "email":
-      return <Input id={id} type={field.type} value={(value as string) ?? ""} disabled={disabled} aria-invalid={invalid || undefined} placeholder={field.placeholder ?? ""} onChange={(e) => set(e.target.value)}
-        {...(field.validation?.maxLength ? { maxLength: field.validation.maxLength } : {})} {...(compact ? { style: fitStyle(field) } : {})}
-        className={cn("bg-card", h, compact && (isFull ? "w-full" : FIT_CLASS), invalid && "border-destructive")} />;
+    case "email": {
+      const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        let val = e.target.value;
+        if (field.uppercase) {
+          val = val
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/đ/g, "d")
+            .replace(/Đ/g, "D")
+            .toUpperCase();
+        }
+        set(val);
+      };
+      return (
+        <Input
+          id={id}
+          type={field.type}
+          value={(value as string) ?? ""}
+          disabled={disabled}
+          aria-invalid={invalid || undefined}
+          placeholder={field.placeholder ?? ""}
+          onChange={handleTextChange}
+          {...(field.validation?.maxLength ? { maxLength: field.validation.maxLength } : {})}
+          {...(compact ? { style: fitStyle(field) } : {})}
+          className={cn(
+            "bg-card",
+            field.uppercase && "font-mono uppercase",
+            h,
+            compact && (isFull ? "w-full" : FIT_CLASS),
+            invalid && "border-destructive",
+          )}
+        />
+      );
+    }
     case "password":
       return <PasswordInput id={id} value={(value as string) ?? ""} disabled={disabled} invalid={invalid} placeholder={field.placeholder} onChange={set} />;
     case "number":
