@@ -7,8 +7,10 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from "@nestjs/common";
+import type { Response } from "express";
 import { Permission } from "../../admin/keys";
 import {
   AuthRequest,
@@ -18,6 +20,7 @@ import {
 } from "../../admin/security";
 import {
   gateAlertListQuery,
+  gateSnapshotQuery,
   resolveGateAlertSchema,
   verifyGateEpcSchema,
 } from "./dto/rfid-gate.dto";
@@ -27,6 +30,16 @@ import { RfidGateService } from "./rfid-gate.service";
 @UseGuards(OriginGuard, SessionGuard)
 export class RfidGateController {
   constructor(private readonly service: RfidGateService) {}
+
+  /** Ảnh chụp camera giám sát tại thời điểm quét thẻ RFID */
+  @Get("snapshot")
+  async getSnapshot(@Query() query: unknown, @Res() res: Response) {
+    const parsed = gateSnapshotQuery.parse(query);
+    const svg = await this.service.generateSnapshotSvg(parsed);
+    res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.send(svg);
+  }
 
   /** Đối chiếu EPC thời gian thực qua cổng giám sát */
   @Post("verify")

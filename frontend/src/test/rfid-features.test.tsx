@@ -10,7 +10,7 @@ vi.mock("@/features/rfid-gate/gate-monitoring-context", () => ({ useGateMonitori
 vi.mock("@/components/app/AuthProvider", () => ({ useAuth: () => ({ can: () => true, user: null }) }));
 
 const tag = (over: Record<string, unknown> = {}) => ({
-  id: "t1", epc: "AAAA1111BBBB2222CCCC3333", skuId: "11111111-1111-4111-8111-111111111111", status: "created",
+  id: "t1", epc: "AAAA1111BBBB2222CCCC3333", skuId: "11111111-1111-4111-8111-111111111111", skuCode: "AO-S-DO", skuName: "Áo thun", status: "created",
   warehouseId: null, warehouseName: null, receiptLineId: null, labelTemplateId: null, labelTemplateName: null,
   stockedAt: null, voidReason: null, createdAt: "2026-11-01T03:00:00.000Z", updatedAt: "2026-11-01T03:00:00.000Z", ...over,
 });
@@ -32,6 +32,7 @@ function mockApi() {
     if(path==="/rfid/print-jobs" && method==="GET")return json([]);
     if(path==="/rfid/print-jobs" && method==="POST")return json({id:"job1",skuId:"x",skuCode:"AO-S-DO",productName:"Áo thun",barcode:"001234",retailPrice:125000,template,items:[{id:"i1",epc:"AABBCCDD",status:"created",verifiedAt:null}]});
     if (path === "/rfid/generate") return json({ skuId: "x", quantity: 25, labelTemplateId: null, items: [{ id: "n1", epc: "NEWEPC" }] });
+    if (path.startsWith("/rfid/") && method === "DELETE") return json({ success: true, id: path.slice(6) });
     if (path === "/label-templates") return json({ items: [template], total: 1, page: 1, pageSize: 20 });
     return json({ message: `unmocked ${method} ${path}` }, 404);
   }));
@@ -65,21 +66,32 @@ describe("Quản lý RFID", () => {
     await waitFor(() => expect(calls.some((c) => new URL(c.url).searchParams.get("sorting") === "status asc")).toBe(true));
   });
 
-  it("tạo đợt tem theo SKU, số lượng, giá bán và EPC có sẵn", async () => {
-    wrap(<RfidPage/>);await screen.findByText("AAAA1111BBBB2222CCCC3333");
-    fireEvent.click(screen.getByRole("button",{name:/In tem RFID/}));
-    let dialog=await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button",{name:"Tạo đợt tem"}));
-    dialog=await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button",{name:"Tạo đợt tem"}));
-    expect(calls.some(c=>c.method==="POST")).toBe(false);
-    fireEvent.click(within(dialog).getAllByRole("combobox")[0]!);
-    fireEvent.click(await screen.findByText("AO-S-DO · Áo thun - S, Đỏ"));
-    fireEvent.change(within(dialog).getByLabelText(/Giá bán trên tem/),{target:{value:"125000"}});
-    fireEvent.change(within(dialog).getByLabelText(/EPC có sẵn/),{target:{value:"AABBCCDD"}});
-    fireEvent.click(within(dialog).getByRole("button",{name:"Tạo đợt tem"}));
-    await waitFor(()=>expect(calls.find(c=>c.method==="POST")?.body).toEqual({skuId:"11111111-1111-4111-8111-111111111111",quantity:1,retailPrice:125000,labelTemplateId:"l1",epcs:["AABBCCDD"]}));
-    expect(await screen.findByText(/EPC đã xác minh/)).toHaveTextContent("0 EPC đã xác minh");
+  it("bấm nút Tạo mới trên thanh tiêu đề mở hộp thoại đăng ký thẻ RFID", async () => {
+    wrap(<RfidPage />);
+    await screen.findByText("AAAA1111BBBB2222CCCC3333");
+    fireEvent.click(screen.getByRole("button", { name: /Tạo mới/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Tạo RFID" })).toBeInTheDocument();
+    expect(within(dialog).getByText(/Gán EPC có sẵn cho một đơn vị hàng/)).toBeInTheDocument();
+  });
+
+  it("in tem theo từng sản phẩm trực tiếp từ dòng RFID chỉ cần số lượng và mẫu tem", async () => {
+    wrap(<RfidPage />);
+    await screen.findByText("AAAA1111BBBB2222CCCC3333");
+    const actions = screen.getAllByRole("button", { name: "Thao tác" })[0]!;
+    actions.focus();
+    fireEvent.keyDown(actions, { key: "Enter" });
+    const printItem = await screen.findByRole("menuitem", { name: "In tem" });
+    fireEvent.click(printItem);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/In tem RFID · Áo thun/)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/Giá bán trên tem/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "In tem" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      skuId: "11111111-1111-4111-8111-111111111111",
+      quantity: 1,
+      labelTemplateId: "l1",
+    }));
   });
 
   it("chỉ cho đổi trạng thái khi có chuyển hợp lệ và mở hộp thoại đổi trạng thái", async () => {
@@ -96,6 +108,37 @@ describe("Quản lý RFID", () => {
     const listbox = await screen.findByRole("listbox");
     expect(within(listbox).getByText("Trong kho")).toBeInTheDocument();
     expect(within(listbox).getByText("Mới tạo")).toBeInTheDocument();
+  });
+
+  it("mở hộp thoại Sửa thẻ RFID khi bấm thao tác Sửa trên dòng", async () => {
+    wrap(<RfidPage />);
+    await screen.findByText("DDDD");
+    const trigger = screen.getAllByRole("button", { name: "Thao tác" })[0]!;
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const editItem = await screen.findByRole("menuitem", { name: /^Sửa$/ });
+    fireEvent.click(editItem);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Sửa thẻ RFID/)).toBeInTheDocument();
+    expect(within(dialog).getByDisplayValue("AAAA1111BBBB2222CCCC3333")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Áo thun/)).toBeInTheDocument();
+    expect(within(dialog).queryByText("11111111-1111-4111-8111-111111111111")).not.toBeInTheDocument();
+  });
+
+  it("mở hộp thoại xác nhận xóa khi bấm thao tác Xóa trên dòng", async () => {
+    wrap(<RfidPage />);
+    await screen.findByText("DDDD");
+    const trigger = screen.getAllByRole("button", { name: "Thao tác" })[0]!;
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const deleteItem = await screen.findByRole("menuitem", { name: /^Xóa$/ });
+    fireEvent.click(deleteItem);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(/Xóa thẻ RFID AAAA1111BBBB2222CCCC3333\?/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xóa thẻ" }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === "DELETE" && c.url.includes("/rfid/t1"))).toBe(true);
+    });
   });
 });
 

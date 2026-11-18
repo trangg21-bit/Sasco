@@ -21,6 +21,23 @@ export interface GateReadItem {
   alertId?: string;
   rawFrame?: string;
   message: string;
+  snapshotUrl?: string;
+  cameraName?: string;
+  cameraId?: string;
+}
+
+export interface GateSnapshotItem {
+  epc: string;
+  snapshotUrl?: string | null;
+  cameraName?: string | null;
+  gateName?: string | null;
+  warehouseName?: string | null;
+  time?: string | Date | null;
+  status?: string | null;
+  statusLabel?: string | null;
+  skuCode?: string | null;
+  skuName?: string | null;
+  productName?: string | null;
 }
 
 export const GATE_STATUS_LABEL: Record<RfidGateStatus, string> = {

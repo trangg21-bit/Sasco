@@ -52,6 +52,15 @@ export interface ChangeStatusInput {
 
 export type AssignLabelInput = { labelTemplateId: string | null } & ({ rfidIds: string[] } | { skuId: string });
 
+export interface UpdateRfidInput {
+  epc?: string;
+  skuId?: string;
+  labelTemplateId?: string | null;
+  status?: RfidStatus;
+  warehouseId?: string | null;
+  voidReason?: string | null;
+}
+
 export interface LookupResult {
   items: RfidTag[];
   notFound: string[];

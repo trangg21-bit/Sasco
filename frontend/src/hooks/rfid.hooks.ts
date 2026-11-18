@@ -3,7 +3,7 @@ import { LABEL_TEMPLATE_QUERY_KEY } from "@/constants/label-template.constants";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { RFID_QUERY_KEY, RFID_STATUS_LABEL } from "@/constants/rfid.constants";
 import { rfidService } from "@/services/rfid.service";
-import type { ChangeStatusInput } from "@/types/rfid.types";
+import type { ChangeStatusInput, UpdateRfidInput } from "@/types/rfid.types";
 
 /** Kho đang hoạt động mà người dùng được gán (cho ô chọn kho). */
 export function useMyWarehouses(enabled = true) {
@@ -42,6 +42,33 @@ export function useAssignLabelTemplate(onSuccess?: () => void) {
   return useApiMutation({
     mutationFn: rfidService.assignLabelTemplate,
     success: (r) => `Đã cập nhật mẫu tem cho ${r.updated.toLocaleString("vi-VN")} RFID`,
+    onSuccess: done,
+  });
+}
+
+export function useUpdateRfid(onSuccess?: () => void) {
+  const done = useAfterWrite(onSuccess);
+  return useApiMutation({
+    mutationFn: ({ id, ...input }: { id: string } & UpdateRfidInput) => rfidService.update(id, input),
+    success: (tag) => ({ title: "Đã cập nhật thông tin RFID", description: tag.epc }),
+    onSuccess: done,
+  });
+}
+
+export function useDeleteRfid(onSuccess?: () => void) {
+  const done = useAfterWrite(onSuccess);
+  return useApiMutation({
+    mutationFn: (id: string) => rfidService.delete(id),
+    success: () => "Đã xóa thẻ RFID thành công",
+    onSuccess: done,
+  });
+}
+
+export function useDeleteBatchRfid(onSuccess?: () => void) {
+  const done = useAfterWrite(onSuccess);
+  return useApiMutation({
+    mutationFn: (ids: string[]) => rfidService.deleteBatch(ids),
+    success: (r) => `Đã xóa ${r.deleted.toLocaleString("vi-VN")} thẻ RFID thành công`,
     onSuccess: done,
   });
 }

@@ -61,8 +61,23 @@ export const scanTagSchema = z.object({
   warehouseId: id.optional().or(z.literal("").transform(() => undefined)),
 });
 
+export const updateRfidSchema = z.object({
+  epc: epc.optional(),
+  skuId: id.optional(),
+  labelTemplateId: id.nullable().optional(),
+  status: status.optional(),
+  warehouseId: id.nullable().optional(),
+  voidReason: z.string().trim().max(500).nullable().optional(),
+}).strict();
+
+export const deleteBatchRfidSchema = z.object({
+  ids: z.array(id).min(1, "Chọn ít nhất 1 thẻ RFID để xóa").max(MAX_ASSIGN),
+}).strict();
+
 export type ScanTagInput = z.infer<typeof scanTagSchema>;
 export type GenerateRfidInput = z.infer<typeof generateRfidSchema>;
 export type RfidListQuery = z.infer<typeof rfidListQuery>;
 export type ChangeStatusInput = z.infer<typeof changeStatusSchema>;
 export type AssignLabelInput = z.infer<typeof assignLabelSchema>;
+export type UpdateRfidInput = z.infer<typeof updateRfidSchema>;
+export type DeleteBatchRfidInput = z.infer<typeof deleteBatchRfidSchema>;

@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { CheckCircle2, RotateCw, Video } from "lucide-react";
+import { Camera, CheckCircle2, RotateCw, Video } from "lucide-react";
 import { Panel } from "@/components/app/PageHeader";
 import {
   CommonTable,
@@ -25,14 +25,43 @@ export function GateAlertHistoryTable({
   warehouseId,
   onResolve,
   onViewVideo,
+  onOpenSnapshot,
 }: {
   warehouseId?: string;
   onResolve: (alert: RfidGateAlertView) => void;
   onViewVideo?: (alert: RfidGateAlertView) => void;
+  onOpenSnapshot?: (alert: RfidGateAlertView) => void;
 }) {
   const tableRef = useRef<CommonTableHandle<RfidGateAlertView>>(null);
 
   const columns: TableColumn<RfidGateAlertView>[] = [
+    {
+      key: key("snapshotUrl"),
+      title: "Ảnh camera",
+      render: (r) => {
+        const url =
+          r.snapshotUrl ||
+          `/api/rfid-gate/snapshot?epc=${encodeURIComponent(r.epc)}&warehouseId=${encodeURIComponent(r.warehouseId)}&gateName=${encodeURIComponent(r.gateName)}&status=${encodeURIComponent(r.status)}&time=${encodeURIComponent(r.lastReadAt)}`;
+        return (
+          <button
+            type="button"
+            onClick={() => onOpenSnapshot?.(r)}
+            className="group relative inline-flex items-center justify-center w-14 h-9 rounded-md overflow-hidden border border-slate-200 bg-slate-950 shadow-2xs transition-transform hover:scale-105 hover:ring-2 hover:ring-sky-500 cursor-pointer"
+            title="Bấm để xem chi tiết ảnh chụp camera"
+          >
+            <img
+              src={url}
+              alt="CCTV"
+              className="w-full h-full object-cover"
+              loading="lazy"
+            />
+            <div className="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
+              <Camera className="size-3.5 text-sky-300" />
+            </div>
+          </button>
+        );
+      },
+    },
     { key: key("epc"), title: "Mã EPC", allowCopy: true, primary: true },
     {
       key: key("productName"),
@@ -82,6 +111,12 @@ export function GateAlertHistoryTable({
   ];
 
   const actions: RowAction<RfidGateAlertView>[] = [
+    {
+      label: "Xem ảnh camera",
+      icon: <Camera />,
+      onClick: (r) => onOpenSnapshot?.(r),
+      hide: () => !onOpenSnapshot,
+    },
     {
       label: "Xem video cảnh báo",
       icon: <Video />,

@@ -38,7 +38,7 @@ export function RowActions({
     >
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={`Thao tác phiếu ${code}`}
         >
           <MoreHorizontal className="size-4" />

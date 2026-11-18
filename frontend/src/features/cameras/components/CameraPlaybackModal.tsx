@@ -49,7 +49,10 @@ export function CameraPlaybackModal({ alert, open, onClose }: {
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"><Video className="size-5" /></span>
             <div className="min-w-0 space-y-1">
               <DialogTitle className="text-base font-bold text-primary">Camera trực tiếp tại cổng</DialogTitle>
-              <DialogDescription className="flex items-center gap-1.5 text-xs font-medium text-foreground/75"><DoorClosed className="size-3.5 shrink-0" />{alert?.gateName}</DialogDescription>
+              <DialogDescription className="flex items-center gap-1.5 text-xs font-medium text-foreground/75">
+                <DoorClosed className="size-3.5 shrink-0" />
+                {alert?.gateName} (chưa có video xem lại thời điểm cảnh báo)
+              </DialogDescription>
             </div>
           </div>
         </DialogHeader>
