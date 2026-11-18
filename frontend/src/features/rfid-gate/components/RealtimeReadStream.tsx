@@ -1,4 +1,4 @@
-import { Copy, Radio, Trash2 } from "lucide-react";
+import { Camera, Copy, Radio, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -9,10 +9,12 @@ export function RealtimeReadStream({
   items,
   onClear,
   readerConnected,
+  onOpenSnapshot,
 }: {
   items: GateReadItem[];
   onClear: () => void;
   readerConnected: boolean;
+  onOpenSnapshot?: (item: GateReadItem) => void;
 }) {
   function handleCopy(text: string) {
     void navigator.clipboard.writeText(text);
@@ -51,6 +53,7 @@ export function RealtimeReadStream({
           <thead className="border-b border-slate-200/80 bg-slate-50/80 text-[11.5px] font-bold uppercase tracking-wider text-slate-600">
             <tr>
               <th className="w-14 px-4 py-3 text-center">STT</th>
+              <th className="w-24 px-3 py-3 text-center">Ảnh camera</th>
               <th className="w-28 px-4 py-3">Thời điểm</th>
               <th className="px-4 py-3">Mã EPC (RFID)</th>
               <th className="px-4 py-3">Sản phẩm / SKU</th>
@@ -61,7 +64,7 @@ export function RealtimeReadStream({
           <tbody className="divide-y divide-slate-100">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-14 text-center">
+                <td colSpan={7} className="py-14 text-center">
                   <div className="flex flex-col items-center justify-center gap-2.5">
                     <div className="grid size-12 place-items-center rounded-2xl bg-blue-50 text-primary">
                       <Radio className="size-6 animate-pulse" />
@@ -89,6 +92,27 @@ export function RealtimeReadStream({
                 >
                   <td className="px-4 py-3 text-center font-mono text-xs text-slate-500">
                     {idx + 1}
+                  </td>
+                  <td className="px-3 py-2 text-center whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => onOpenSnapshot?.(item)}
+                      className="group relative inline-flex items-center justify-center w-14 h-9 rounded-md overflow-hidden border border-slate-200 bg-slate-950 shadow-2xs transition-transform hover:scale-105 hover:ring-2 hover:ring-sky-500 cursor-pointer"
+                      title="Bấm để xem chi tiết ảnh chụp camera"
+                    >
+                      <img
+                        src={
+                          item.snapshotUrl ||
+                          `/api/rfid-gate/snapshot?epc=${encodeURIComponent(item.epc)}&status=${encodeURIComponent(item.status)}&time=${encodeURIComponent(item.lastSeenAt.toISOString())}`
+                        }
+                        alt="CCTV"
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                      />
+                      <div className="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
+                        <Camera className="size-3.5 text-sky-300" />
+                      </div>
+                    </button>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-xs font-mono text-slate-600">
                     {item.lastSeenAt.toLocaleTimeString("vi-VN")}

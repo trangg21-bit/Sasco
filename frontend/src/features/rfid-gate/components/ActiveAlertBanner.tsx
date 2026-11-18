@@ -1,13 +1,14 @@
-import { BellOff, CheckCircle2, DoorClosed, Clock3, Video, Volume2, VolumeX } from "lucide-react";
+import { BellOff, Camera, CheckCircle2, DoorClosed, Clock3, Video, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { RfidGateResolutionStatus, type RfidGateAlertView } from "@/lib/admin-api";
 
-export function ActiveAlertBanner({ alerts, onAcknowledge, onResolve, onViewVideo, onToggleSound, soundMuted }: {
+export function ActiveAlertBanner({ alerts, onAcknowledge, onResolve, onViewVideo, onOpenSnapshot, onToggleSound, soundMuted }: {
   alerts: RfidGateAlertView[];
   onAcknowledge: (alert: RfidGateAlertView) => void;
   onResolve: (alert: RfidGateAlertView) => void;
   onViewVideo?: (alert: RfidGateAlertView) => void;
+  onOpenSnapshot?: (alert: RfidGateAlertView) => void;
   onToggleSound: () => void;
   soundMuted: boolean;
 }) {
@@ -52,6 +53,7 @@ export function ActiveAlertBanner({ alerts, onAcknowledge, onResolve, onViewVide
               </dl>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/20 px-4 py-3 sm:px-5">
+              {onOpenSnapshot && <Button type="button" size="sm" variant="outline" onClick={() => onOpenSnapshot(alert)} className="gap-1.5 rounded-lg"><Camera className="size-4 text-sky-500" />Xem ảnh</Button>}
               {onViewVideo && <Button type="button" size="sm" variant="outline" onClick={() => onViewVideo(alert)} className="gap-1.5 rounded-lg"><Video className="size-4" />Xem video</Button>}
               {alert.resolutionStatus === RfidGateResolutionStatus.Open && <Button type="button" size="sm" variant="outline" onClick={() => onAcknowledge(alert)} className="gap-1.5 rounded-lg"><BellOff className="size-4" />Tiếp nhận</Button>}
               <Button type="button" size="sm" variant="destructive" onClick={() => onResolve(alert)} className="gap-1.5 rounded-lg"><CheckCircle2 className="size-4" />Xử lý cảnh báo</Button>

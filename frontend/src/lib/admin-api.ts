@@ -300,6 +300,9 @@ export interface VerifyGateEpcResult {
     warehouseName: string | null;
   } | null;
   alert: RfidGateAlertView | null;
+  snapshotUrl?: string | null;
+  cameraName?: string | null;
+  cameraId?: string | null;
 }
 export class ApiError extends Error {
   constructor(
@@ -321,11 +324,22 @@ export async function api<T>(route: string, method?: string, data?: unknown): Pr
       : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
   });
   const text = await response.text();
-  const body = text ? JSON.parse(text) : {};
+  let body: Record<string, unknown> = {};
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = { message: text };
+    }
+  }
   if (!response.ok) {
     if (response.status === 401 && route !== ApiRoute.Login)
       window.dispatchEvent(new Event(AppEvent.SessionExpired));
-    throw new ApiError(body.message, response.status);
+    const msg =
+      typeof body.message === "string" && body.message.trim()
+        ? body.message.trim()
+        : response.statusText || `Lỗi máy chủ (${response.status})`;
+    throw new ApiError(msg, response.status);
   }
   return body as T;
 }
@@ -333,8 +347,12 @@ export const resourcePath = (
   resource: AdminResource | (typeof AdminSubResource)[keyof typeof AdminSubResource] | string,
   id?: string,
 ) => `${ApiRoute.Admin}/${resource}${id ? `/${id}` : ""}`;
-export const getErrorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "Không thể kết nối máy chủ.";
+export const getErrorMessage = (error: unknown) => {
+  if (error instanceof Error && error.message && error.message.trim()) {
+    return error.message.trim();
+  }
+  return "Không thể kết nối máy chủ backend.";
+};
 
 export const PosOrderStatus = { Draft: "draft", PendingPayment: "pending_payment", Paid: "paid", Cancelled: "cancelled" } as const;
 export type PosOrderStatus = typeof PosOrderStatus[keyof typeof PosOrderStatus];

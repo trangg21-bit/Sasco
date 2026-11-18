@@ -11,9 +11,10 @@ import type { CarinaReport } from "@/lib/carina-reader";
 import { gateAlarm } from "@/lib/gate-alarm";
 import { CameraPlaybackModal } from "@/features/cameras/components/CameraPlaybackModal";
 import { ActiveAlertBanner } from "./components/ActiveAlertBanner";
+import { GateSnapshotModal } from "./components/GateSnapshotModal";
 import { ResolveAlertDialog } from "./components/ResolveAlertDialog";
 import { useGateSerialReader } from "./hooks/useGateSerialReader";
-import { GATE_STATUS_LABEL, GATE_STATUS_TONE, type GateReadItem } from "./types";
+import { GATE_STATUS_LABEL, GATE_STATUS_TONE, type GateReadItem, type GateSnapshotItem } from "./types";
 import { GateStorageKey, gatePreferenceKey, readGatePreference, saveGatePreference } from "./gate-preferences";
 
 import { GateMonitoringContext } from "./gate-monitoring-context";
@@ -68,6 +69,9 @@ function useGateMonitorState() {
 
   // Xem lại video thời điểm cảnh báo
   const [playbackAlert, setPlaybackAlert] = useState<RfidGateAlertView | null>(null);
+
+  // Xem chi tiết ảnh snapshot thời điểm quét
+  const [snapshotItem, setSnapshotItem] = useState<GateSnapshotItem | GateReadItem | RfidGateAlertView | null>(null);
 
   // Âm thanh cảnh báo
   const [soundMuted, setSoundMuted] = useState(false);
@@ -149,6 +153,9 @@ function useGateMonitorState() {
           ...(res.tag?.productName != null ? { productName: res.tag.productName } : {}),
           ...(res.tag?.unit != null ? { unit: res.tag.unit } : {}),
           ...(res.alert ? { alertId: res.alert.id } : {}),
+          ...(res.snapshotUrl != null ? { snapshotUrl: res.snapshotUrl } : {}),
+          ...(res.cameraName != null ? { cameraName: res.cameraName } : {}),
+          ...(res.cameraId != null ? { cameraId: res.cameraId } : {}),
           rawFrame: report.raw,
           message: res.message,
         };
@@ -260,7 +267,7 @@ function useGateMonitorState() {
     toast.info(muted ? "Đã tắt âm thanh cảnh báo." : "Đã bật âm thanh cảnh báo.");
   }
 
-  return { captureEpcs, capturingEpcs, canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, lastReceivedAt, frameCount, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
+  return { captureEpcs, capturingEpcs, canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, snapshotItem, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, lastReceivedAt, frameCount, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
 }
 
 export type GateMonitoringValue = ReturnType<typeof useGateMonitorState>;
@@ -300,13 +307,14 @@ export function GateMonitoringProvider({ children }: { children: ReactNode }) {
             </div>
           </DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto p-4 sm:p-5">
-            <ActiveAlertBanner alerts={monitor.activeAlerts} onAcknowledge={monitor.handleAcknowledgeAlert} onResolve={monitor.setResolvingAlert} onViewVideo={monitor.setPlaybackAlert} onToggleSound={monitor.handleToggleSound} soundMuted={monitor.soundMuted} />
+            <ActiveAlertBanner alerts={monitor.activeAlerts} onAcknowledge={monitor.handleAcknowledgeAlert} onResolve={monitor.setResolvingAlert} onViewVideo={monitor.setPlaybackAlert} onOpenSnapshot={monitor.setSnapshotItem} onToggleSound={monitor.handleToggleSound} soundMuted={monitor.soundMuted} />
           </div>
           <p className="border-t px-6 py-3 text-xs text-muted-foreground">Đóng cửa sổ không ngừng giám sát và không đánh dấu cảnh báo đã xử lý.</p>
         </DialogContent>
       </Dialog>
       <ResolveAlertDialog alert={monitor.resolvingAlert} open={!!monitor.resolvingAlert} onOpenChange={(open) => { if (!open) monitor.setResolvingAlert(null); }} onResolved={monitor.handleAlertResolved} />
       <CameraPlaybackModal alert={monitor.playbackAlert} open={!!monitor.playbackAlert} onClose={() => monitor.setPlaybackAlert(null)} />
+      <GateSnapshotModal item={monitor.snapshotItem} open={!!monitor.snapshotItem} onClose={() => monitor.setSnapshotItem(null)} onViewVideo={monitor.setPlaybackAlert} />
     </GateMonitoringContext.Provider>
   );
 }

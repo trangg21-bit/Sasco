@@ -52,7 +52,7 @@ export interface LabelPrintSummary {
 export interface LabelPrintInput {
   skuId: string;
   quantity: number;
-  retailPrice: number;
+  retailPrice?: number;
   labelTemplateId: string;
   epcs?: string[];
 }

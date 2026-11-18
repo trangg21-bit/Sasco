@@ -49,6 +49,16 @@ export const resolveGateAlertSchema = z.object({
   resolutionNote: z.string().trim().max(1000).optional(),
 }).strict();
 
+export const gateSnapshotQuery = z.object({
+  epc: z.string().trim().optional(),
+  warehouseId: id.optional().or(z.literal("").transform(() => undefined)),
+  gateName: z.string().trim().optional(),
+  time: z.string().trim().optional(),
+  status: z.string().trim().optional(),
+  cameraId: id.optional().or(z.literal("").transform(() => undefined)),
+});
+
 export type VerifyGateEpcInput = z.infer<typeof verifyGateEpcSchema>;
 export type GateAlertListQuery = z.infer<typeof gateAlertListQuery>;
 export type ResolveGateAlertInput = z.infer<typeof resolveGateAlertSchema>;
+export type GateSnapshotQuery = z.infer<typeof gateSnapshotQuery>;

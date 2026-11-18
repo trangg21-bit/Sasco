@@ -8,7 +8,7 @@ import { RealtimeReadStream } from "./components/RealtimeReadStream";
 import { useGateMonitoring } from "./gate-monitoring-context";
 
 export function RfidGatePage() {
-  const { canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, setResolvingAlert, setPlaybackAlert, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, lastReceivedAt, frameCount, connect, disconnect, handleToggleSound } = useGateMonitoring();
+  const { canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, setResolvingAlert, setPlaybackAlert, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, lastReceivedAt, frameCount, connect, disconnect, handleToggleSound } = useGateMonitoring();
   const [activeTab, setActiveTab] = useState<"realtime" | "history">("realtime");
 
   if (!canRead) {
@@ -316,6 +316,7 @@ export function RfidGatePage() {
             items={readItems}
             onClear={() => setReadItems([])}
             readerConnected={connected}
+            onOpenSnapshot={setSnapshotItem}
           />
 
           <GateDiagnostics
@@ -331,6 +332,7 @@ export function RfidGatePage() {
           warehouseId={selectedWarehouseId}
           onResolve={(al) => setResolvingAlert(al)}
           onViewVideo={(al) => setPlaybackAlert(al)}
+          onOpenSnapshot={(al) => setSnapshotItem(al)}
         />
       )}
 

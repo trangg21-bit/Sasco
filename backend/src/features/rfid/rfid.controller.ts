@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import { Permission } from "../../admin/keys";
 import { AuthRequest, OriginGuard, RequirePermission, SessionGuard } from "../../admin/security";
-import { assignLabelSchema, changeStatusSchema, generateRfidSchema, lookupQuery, rfidIdSchema, rfidListQuery, scanTagSchema } from "./dto/rfid.dto";
+import { assignLabelSchema, changeStatusSchema, deleteBatchRfidSchema, generateRfidSchema, lookupQuery, rfidIdSchema, rfidListQuery, scanTagSchema, updateRfidSchema } from "./dto/rfid.dto";
 import { skuOptionsQuery } from "../skus/dto/sku.dto";
 import { RfidService } from "./rfid.service";
 
@@ -50,8 +50,23 @@ export class RfidController {
     return this.service.scan(req.user, scanTagSchema.parse(body));
   }
 
+  @Post("batch-delete") @RequirePermission(Permission.RfidWrite)
+  deleteBatch(@Req() req: AuthRequest, @Body() body: unknown) {
+    return this.service.deleteBatch(req.user, deleteBatchRfidSchema.parse(body).ids);
+  }
+
   @Get(":id") @RequirePermission(Permission.RfidRead)
   get(@Req() req: AuthRequest, @Param("id") id: string) { return this.service.get(req.user, rfidIdSchema.parse(id)); }
+
+  @Put(":id") @RequirePermission(Permission.RfidWrite)
+  update(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.service.update(req.user, rfidIdSchema.parse(id), updateRfidSchema.parse(body));
+  }
+
+  @Delete(":id") @RequirePermission(Permission.RfidWrite)
+  delete(@Req() req: AuthRequest, @Param("id") id: string) {
+    return this.service.delete(req.user, rfidIdSchema.parse(id));
+  }
 
   @Post("generate") @RequirePermission(Permission.RfidWrite)
   generate(@Req() req: AuthRequest, @Body() body: unknown) { return this.service.generate(req.user, generateRfidSchema.parse(body)); }

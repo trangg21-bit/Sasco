@@ -25,16 +25,25 @@ import { PrintLabelFace } from "./PrintLabelFace";
 
 const loadSkus = skuOptionsLoader(SkuOptionsRoute.Rfid);
 
+export interface PrintSkuTarget {
+  id: string;
+  code: string;
+  name: string;
+  templateId?: string | null;
+}
+
 export function PrintLabelsDialog({
   open,
   onOpenChange,
   templates,
   onDone,
+  targetSku,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   templates: LabelTemplate[];
   onDone: () => void;
+  targetSku?: PrintSkuTarget | null;
 }) {
   if (!open) return null;
   return (
@@ -42,6 +51,7 @@ export function PrintLabelsDialog({
       onClose={() => onOpenChange(false)}
       templates={templates}
       onDone={onDone}
+      targetSku={targetSku}
     />
   );
 }
@@ -50,12 +60,14 @@ function PrintLabelsWorkspace({
   onClose,
   templates,
   onDone,
+  targetSku,
 }: {
   onClose: () => void;
   templates: LabelTemplate[];
   onDone: () => void;
+  targetSku?: PrintSkuTarget | null;
 }) {
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(Boolean(targetSku));
   const [job, setJob] = useState<LabelPrintJob | null>(null);
   const [loading, setLoading] = useState(false);
   const jobs = useQuery({ queryKey: [LabelPrintKey.Jobs], queryFn: labelPrintService.list });
@@ -79,90 +91,92 @@ function PrintLabelsWorkspace({
       setLoading(false);
     }
   };
-  if (creating)
+  if (creating) {
+    const fields = targetSku
+      ? [
+          {
+            key: Field.Quantity,
+            type: "number" as const,
+            label: "Số lượng tem",
+            required: true,
+            defaultValue: 1,
+            validation: { min: 1, max: 500 },
+          },
+          {
+            key: Field.Template,
+            type: "select" as const,
+            label: "Mẫu tem",
+            required: true,
+            defaultValue: targetSku.templateId || templates.find((t) => t.isDefault)?.id,
+            options: templates.map((t) => ({
+              value: t.id,
+              label: `${t.name} · ${t.widthMm} × ${t.heightMm} mm`,
+            })),
+            layout: { columns: 12 },
+          },
+        ]
+      : [
+          {
+            key: Field.Sku,
+            type: "select" as const,
+            label: "Sản phẩm / SKU",
+            required: true,
+            loadOptions: loadSkus,
+            layout: { columns: 12 },
+          },
+          {
+            key: Field.Quantity,
+            type: "number" as const,
+            label: "Số lượng tem",
+            required: true,
+            defaultValue: 1,
+            validation: { min: 1, max: 500 },
+          },
+          {
+            key: Field.Template,
+            type: "select" as const,
+            label: "Mẫu tem",
+            required: true,
+            defaultValue: templates.find((t) => t.isDefault)?.id,
+            options: templates.map((t) => ({
+              value: t.id,
+              label: `${t.name} · ${t.widthMm} × ${t.heightMm} mm`,
+            })),
+            layout: { columns: 12 },
+          },
+        ];
+
     return (
       <FormDialog
         open
-        onOpenChange={(v) => !v && setCreating(false)}
+        onOpenChange={(v) => {
+          if (!v) {
+            setCreating(false);
+            if (targetSku) onClose();
+          }
+        }}
         saving={create.isPending}
         config={{
-          title: "Chuẩn bị in tem RFID",
-          description:
-            "Mỗi món hàng có một EPC riêng. In nội dung qua driver máy in USB; chức năng ghi EPC lên chip chưa tích hợp.",
-          submitLabel: "Tạo đợt tem",
+          title: targetSku
+            ? `In tem RFID · ${targetSku.name || targetSku.code}`
+            : "Chuẩn bị in tem RFID",
+          description: targetSku
+            ? `Mã SKU: ${targetSku.code}. Giá bán trên tem tự động lấy theo cấu hình giá của SKU.`
+            : "Chọn sản phẩm, số lượng và mẫu tem. Giá bán trên tem tự động lấy theo cấu hình giá của SKU.",
+          submitLabel: "In tem",
           defaultColumns: 6,
-          fields: [
-            {
-              key: Field.Sku,
-              type: "select",
-              label: "SKU",
-              required: true,
-              loadOptions: loadSkus,
-              layout: { columns: 12 },
-            },
-            {
-              key: Field.Quantity,
-              type: "number",
-              label: "Số tem",
-              required: true,
-              defaultValue: 1,
-              validation: { min: 1, max: 500 },
-            },
-            {
-              key: Field.Price,
-              type: "number",
-              label: "Giá bán trên tem (VND)",
-              required: true,
-              validation: { min: 0, max: 999999999999 },
-            },
-            {
-              key: Field.Template,
-              type: "select",
-              label: "Mẫu tem",
-              required: true,
-              defaultValue: templates.find((t) => t.isDefault)?.id,
-              options: templates.map((t) => ({
-                value: t.id,
-                label: `${t.name} · ${t.widthMm} × ${t.heightMm} mm`,
-              })),
-              layout: { columns: 12 },
-            },
-            {
-              key: Field.Epcs,
-              type: "textarea",
-              label: "EPC có sẵn trên tem (tùy chọn, mỗi mã một dòng)",
-              placeholder:
-                "Để trống để cấp EPC dự kiến. Khi chưa có máy ghi chip, nhập EPC đọc được từ tem thật.",
-              layout: { columns: 12 },
-              validation: {
-                custom: (v) => {
-                  const lines = String(v ?? "")
-                    .split(/\s+/)
-                    .filter(Boolean);
-                  return lines.some((e) => !/^(?:[0-9a-f]{4}){1,16}$/i.test(e))
-                    ? "EPC phải là hex, theo từng nhóm 4 ký tự."
-                    : null;
-                },
-              },
-            },
-          ],
+          fields,
         }}
         onSubmit={(v) => {
-          const epcs = String(v[Field.Epcs] ?? "")
-            .trim()
-            .split(/\s+/)
-            .filter(Boolean)
-            .map((e) => e.toUpperCase());
           create.mutate({
-            skuId: String(v[Field.Sku]),
+            skuId: targetSku ? targetSku.id : String(v[Field.Sku]),
             quantity: Number(v[Field.Quantity]),
-            retailPrice: Number(v[Field.Price]),
             labelTemplateId: String(v[Field.Template]),
-            ...(epcs.length ? { epcs } : {}),
           });
         }}
       />
     );
+  }
   if (job)
     return (
       <PrintJobDetail

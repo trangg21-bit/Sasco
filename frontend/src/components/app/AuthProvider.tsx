@@ -19,6 +19,8 @@ import {
   LockKeyhole,
   Mail,
   Phone,
+  RotateCw,
+  ServerOff,
   ShieldCheck,
   User,
   UsersRound,
@@ -91,7 +93,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     retry: false,
     refetchInterval: 60_000,
   });
+  const [retrying, setRetrying] = useState(false);
   const user = status.data?.user ?? null;
+
+  const handleRetry = async () => {
+    setRetrying(true);
+    try {
+      client.resetQueries({ queryKey: [QueryKey.Auth] });
+      await status.refetch();
+    } catch {
+      // ignore
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   useEffect(() => {
     const expire = () => {
       client.removeQueries({ queryKey: [QueryKey.Admin] });
@@ -119,10 +135,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           Đang kiểm tra phiên đăng nhập…
         </div>
       ) : status.isError ? (
-        <div className="grid min-h-screen place-items-center">
-          <div className="space-y-4 text-center">
-            <p role="alert">Không thể kết nối backend: {getErrorMessage(status.error)}</p>
-            <Button onClick={() => void status.refetch()}>Thử lại</Button>
+        <div className="grid min-h-screen place-items-center p-4 bg-slate-50/50">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-card text-center space-y-4">
+            <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-destructive/10 text-destructive">
+              <ServerOff className="size-6" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-slate-900">
+                Không thể kết nối máy chủ backend
+              </h2>
+              <p role="alert" className="text-xs text-muted-foreground break-words">
+                {getErrorMessage(status.error)}
+              </p>
+            </div>
+            <div className="flex items-center justify-center pt-2">
+              <Button
+                onClick={handleRetry}
+                disabled={retrying || status.isFetching}
+                className="w-full sm:w-auto gap-2"
+              >
+                {retrying || status.isFetching ? (
+                  <>
+                    <LoaderCircle className="size-4 animate-spin" />
+                    Đang thử lại…
+                  </>
+                ) : (
+                  <>
+                    <RotateCw className="size-4" />
+                    Thử lại
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         </div>
       ) : user ? (

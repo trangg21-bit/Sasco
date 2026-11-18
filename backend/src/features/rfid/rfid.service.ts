@@ -9,7 +9,7 @@ import { DatabaseService } from "../../database.service";
 import { LabelTemplatesService } from "../label-templates/label-templates.service";
 import { SkusService } from "../skus/skus.service";
 import { SkuOption } from "../skus/entities/sku.entity";
-import { AssignLabelInput, ChangeStatusInput, GenerateRfidInput, RfidListQuery } from "./dto/rfid.dto";
+import { AssignLabelInput, ChangeStatusInput, GenerateRfidInput, RfidListQuery, UpdateRfidInput } from "./dto/rfid.dto";
 import { RFID_TRANSITIONS, RfidStatus, RfidStatusValue, RfidTagView } from "./entities/rfid-tag.entity";
 
 const STATUS_LABEL: Record<RfidStatusValue, string> = {
@@ -351,6 +351,110 @@ export class RfidService {
         [templateId, actor.id, RfidStatus.Void, input.rfidIds ?? input.skuId, actor.warehouseIds],
       );
       return { updated: result.rowCount ?? 0 };
+    });
+  }
+
+  async update(actor: SessionUser, id: string, input: UpdateRfidInput): Promise<RfidTagView> {
+    return this.db.transaction(async client => {
+      const current = await client.query(
+        `SELECT id, epc, sku_id AS "skuId", status, warehouse_id AS "warehouseId", label_template_id AS "labelTemplateId", void_reason AS "voidReason"
+         FROM sasco.rfid_tags WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!current.rowCount) throw new NotFoundException("Không tìm thấy RFID.");
+      const row = current.rows[0];
+
+      let targetEpc = row.epc;
+      if (input.epc !== undefined && input.epc !== null) {
+        const cleanEpc = input.epc.trim().toUpperCase();
+        if (cleanEpc !== row.epc) {
+          const dup = await client.query("SELECT id FROM sasco.rfid_tags WHERE epc = $1 AND id <> $2", [cleanEpc, id]);
+          if (dup.rowCount) throw new ConflictException(`Mã RFID "${cleanEpc}" đã tồn tại trong hệ thống.`);
+          targetEpc = cleanEpc;
+        }
+      }
+
+      let targetSkuId = row.skuId;
+      if (input.skuId !== undefined && input.skuId !== null) {
+        await this.skus.assertUsable(client, [input.skuId]);
+        targetSkuId = input.skuId;
+      }
+
+      let targetLabelTemplateId = row.labelTemplateId;
+      if (input.labelTemplateId !== undefined) {
+        targetLabelTemplateId = input.labelTemplateId === null ? null : await this.labels.usableId(client, input.labelTemplateId);
+      }
+
+      let targetStatus = row.status;
+      let targetWarehouseId = row.warehouseId;
+      let targetVoidReason = row.voidReason;
+
+      if (input.status !== undefined && input.status !== null) {
+        targetStatus = input.status;
+        if (input.status === RfidStatus.InStock) {
+          if (input.warehouseId !== undefined && input.warehouseId !== null) {
+            targetWarehouseId = input.warehouseId;
+          }
+          targetVoidReason = null;
+        } else if (input.status === RfidStatus.Void) {
+          targetWarehouseId = null;
+          if (input.voidReason !== undefined) {
+            targetVoidReason = input.voidReason;
+          }
+        } else {
+          targetWarehouseId = null;
+          targetVoidReason = null;
+        }
+      }
+
+      await client.query(
+        `UPDATE sasco.rfid_tags
+         SET epc = $2, sku_id = $3, label_template_id = $4, status = $5, warehouse_id = $6, void_reason = $7, ${updateAudit(8)}
+         WHERE id = $1`,
+        [id, targetEpc, targetSkuId, targetLabelTemplateId, targetStatus, targetWarehouseId, targetVoidReason, actor.id],
+      );
+
+      return this.get(actor, id, client);
+    });
+  }
+
+  async delete(actor: SessionUser, id: string): Promise<{ success: boolean; id: string }> {
+    return this.db.transaction(async client => {
+      const current = await client.query("SELECT id FROM sasco.rfid_tags WHERE id = $1 FOR UPDATE", [id]);
+      if (!current.rowCount) throw new NotFoundException("Không tìm thấy RFID.");
+
+      await client.query("DELETE FROM sasco.inventory_tag_locations WHERE tag_id = $1", [id]);
+      await client.query("DELETE FROM sasco.rfid_gate_alerts WHERE tag_id = $1", [id]);
+      await client.query("DELETE FROM sasco.sales_order_line_tags WHERE tag_id = $1", [id]);
+      await client.query("DELETE FROM sasco.label_print_items WHERE tag_id = $1", [id]);
+      await client.query("DELETE FROM sasco.receipt_tag_reads WHERE tag_id = $1", [id]);
+      await client.query("DELETE FROM sasco.inventory_movement_tag_links WHERE tag_id = $1", [id]);
+      await client.query("DELETE FROM sasco.inventory_audit_scan_reads WHERE tag_id = $1", [id]);
+      await client.query("DELETE FROM sasco.inventory_audit_discrepancies WHERE tag_id = $1", [id]);
+      await client.query("DELETE FROM sasco.inventory_audit_movement_tags WHERE tag_id = $1", [id]);
+      await client.query("DELETE FROM sasco.inventory_audit_tags WHERE tag_id = $1", [id]);
+      await client.query("DELETE FROM sasco.rfid_tags WHERE id = $1", [id]);
+
+      return { success: true, id };
+    });
+  }
+
+  async deleteBatch(actor: SessionUser, ids: string[]): Promise<{ deleted: number }> {
+    if (!ids.length) return { deleted: 0 };
+    return this.db.transaction(async client => {
+      await client.query("DELETE FROM sasco.inventory_tag_locations WHERE tag_id = ANY($1::uuid[])", [ids]);
+      await client.query("DELETE FROM sasco.rfid_gate_alerts WHERE tag_id = ANY($1::uuid[])", [ids]);
+      await client.query("DELETE FROM sasco.sales_order_line_tags WHERE tag_id = ANY($1::uuid[])", [ids]);
+      await client.query("DELETE FROM sasco.label_print_items WHERE tag_id = ANY($1::uuid[])", [ids]);
+      await client.query("DELETE FROM sasco.receipt_tag_reads WHERE tag_id = ANY($1::uuid[])", [ids]);
+      await client.query("DELETE FROM sasco.inventory_movement_tag_links WHERE tag_id = ANY($1::uuid[])", [ids]);
+      await client.query("DELETE FROM sasco.inventory_audit_scan_reads WHERE tag_id = ANY($1::uuid[])", [ids]);
+      await client.query("DELETE FROM sasco.inventory_audit_discrepancies WHERE tag_id = ANY($1::uuid[])", [ids]);
+      await client.query("DELETE FROM sasco.inventory_audit_movement_tags WHERE tag_id = ANY($1::uuid[])", [ids]);
+      await client.query("DELETE FROM sasco.inventory_audit_tags WHERE tag_id = ANY($1::uuid[])", [ids]);
+      const res = await client.query("DELETE FROM sasco.rfid_tags WHERE id = ANY($1::uuid[])", [ids]);
+
+      return { deleted: res.rowCount ?? 0 };
     });
   }
 }

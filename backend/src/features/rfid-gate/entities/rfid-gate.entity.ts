@@ -51,4 +51,7 @@ export interface VerifyGateEpcResult {
     warehouseName: string | null;
   } | null;
   alert: RfidGateAlertView | null;
+  snapshotUrl?: string | null;
+  cameraName?: string | null;
+  cameraId?: string | null;
 }

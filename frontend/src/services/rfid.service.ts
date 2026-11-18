@@ -1,6 +1,6 @@
 import { api, HttpMethod } from "@/lib/admin-api";
 import { toQuery, type Page } from "@/lib/paged";
-import type { AssignLabelInput, ChangeStatusInput, GenerateRfidInput, GenerateRfidResult, LookupResult, RfidTag } from "@/types/rfid.types";
+import type { AssignLabelInput, ChangeStatusInput, GenerateRfidInput, GenerateRfidResult, LookupResult, RfidTag, UpdateRfidInput } from "@/types/rfid.types";
 import type { AssignedWarehouse } from "@/types/warehouse.types";
 
 const base = "/rfid";
@@ -22,6 +22,9 @@ export const rfidService = {
   list: (params: RfidListParams) => api<Page<RfidTag>>(`${base}${toQuery({ ...params })}`),
   lookup: (epcs: string[]) => api<LookupResult>(`${base}/lookup${toQuery({ epc: epcs.join(",") })}`),
   generate: (input: GenerateRfidInput) => api<GenerateRfidResult>(`${base}/generate`, HttpMethod.Post, input),
+  update: (id: string, input: UpdateRfidInput) => api<RfidTag>(`${base}/${id}`, HttpMethod.Put, input),
+  delete: (id: string) => api<{ success: boolean; id: string }>(`${base}/${id}`, HttpMethod.Delete),
+  deleteBatch: (ids: string[]) => api<{ deleted: number }>(`${base}/batch-delete`, HttpMethod.Post, { ids }),
   changeStatus: (id: string, input: ChangeStatusInput) => api<RfidTag>(`${base}/${id}/status`, HttpMethod.Patch, input),
   assignLabelTemplate: (input: AssignLabelInput) => api<{ updated: number }>(`${base}/label-template`, HttpMethod.Put, input),
   /** Kho đang hoạt động mà người dùng được gán. */

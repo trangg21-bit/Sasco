@@ -33,17 +33,31 @@ export class LabelPrintService {
 
   async create(actor: SessionUser, input: z.infer<typeof printJobSchema>) {
     return this.db.transaction(async client => {
-      const sku = (await client.query(`SELECT s.code, s.name, s.barcode FROM sasco.skus s JOIN sasco.products p ON p.id=s.product_id
+      const sku = (await client.query(`SELECT s.code, s.name, s.barcode, s.price FROM sasco.skus s JOIN sasco.products p ON p.id=s.product_id
         WHERE s.id=$1 AND s.active AND p.active AND ${notDeleted("s")} AND ${notDeleted("p")}`, [input.skuId])).rows[0];
       if (!sku) throw new BadRequestException("SKU không tồn tại hoặc đã ngừng hoạt động.");
-      if (!sku.barcode) throw new BadRequestException("Cần khai báo barcode cho SKU trước khi in tem.");
-      if (!/^[\x20-\x7E]+$/.test(sku.barcode)) throw new BadRequestException("Barcode in bằng CODE128 cần ký tự ASCII. Vui lòng kiểm tra mã vạch của SKU.");
       await this.labels.usableId(client, input.labelTemplateId);
       const template = (await client.query(`SELECT id, name, width_mm::float8 AS "widthMm", height_mm::float8 AS "heightMm", layout
         FROM sasco.label_templates WHERE id=$1`, [input.labelTemplateId])).rows[0];
+
+      const elements = (template?.layout?.elements ?? []) as Array<{ type: string; visible?: boolean }>;
+      const hasBarcode = elements.some(e => e.type === "barcode" && e.visible !== false);
+      if (hasBarcode) {
+        if (!sku.barcode) throw new BadRequestException("Cần khai báo mã vạch (barcode) cho SKU trước khi in mẫu tem có mã vạch.");
+        if (!/^[\x20-\x7E]+$/.test(sku.barcode)) throw new BadRequestException("Barcode in bằng CODE128 cần ký tự ASCII. Vui lòng kiểm tra mã vạch của SKU.");
+      } else if (sku.barcode && !/^[\x20-\x7E]+$/.test(sku.barcode)) {
+        throw new BadRequestException("Barcode in bằng CODE128 cần ký tự ASCII. Vui lòng kiểm tra mã vạch của SKU.");
+      }
+
       const id = newEntityId();
+      let retailPrice = 0;
+      if (input.retailPrice != null) {
+        retailPrice = input.retailPrice;
+      } else if (sku.price != null) {
+        retailPrice = Number(sku.price);
+      }
       await client.query(`INSERT INTO sasco.label_print_jobs(id,created_by,template,sku_id,sku_code,product_name,barcode,retail_price)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [id,actor.id,template,input.skuId,sku.code,sku.name,sku.barcode,input.retailPrice]);
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [id,actor.id,template,input.skuId,sku.code,sku.name,sku.barcode ?? null,retailPrice]);
       for (let i=0; i<input.quantity; i++) await this.addItem(client, actor, id, input.skuId, input.labelTemplateId, input.epcs?.[i]);
       return this.get(actor,id,client);
     });
