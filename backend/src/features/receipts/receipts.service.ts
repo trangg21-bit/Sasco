@@ -230,6 +230,9 @@ export class ReceiptsService {
   /** SKU đang hoạt động theo từ khóa (mã / tên), cho ô chọn SKU trong form phiếu. */
   skuOptions(q: string | undefined) { return this.skus.options(q); }
 
+  /** Tra cứu SKU theo barcode cho máy quét mã vạch phiếu nhập (bảo toàn số 0 đầu). */
+  skuByBarcode(barcode: string) { return this.skus.findByBarcode(barcode); }
+
   importTemplate() { return buildImportTemplate(); }
 
   async export(actor: SessionUser, query: ReceiptExportQuery): Promise<Buffer> {

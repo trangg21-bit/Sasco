@@ -31,6 +31,14 @@ const statusTone: Record<string, Tone> = {
   [AdminStatus.Locked]: "neutral",
   [AdminStatus.SystemGroup]: "brand",
   [AdminStatus.CustomGroup]: "neutral",
+  "Đã thanh toán": "success",
+  "Chưa thanh toán": "danger",
+  "Tem ngoài hệ thống": "neutral",
+  "Kho khác": "info",
+  "Chưa xác minh": "warning",
+  "Chờ xử lý": "danger",
+  "Đã tiếp nhận": "warning",
+  "Đã xử lý": "success",
 };
 
 export function StatusBadge({

@@ -1,0 +1,291 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Radio, ShieldAlert } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { useAuth } from "@/components/app/AuthProvider";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useMyWarehouses } from "@/hooks/rfid.hooks";
+import { api, ApiRoute, AppRoute, HttpMethod, Permission, RfidGateResolutionStatus, RfidGateStatus, type RfidGateAlertView, type VerifyGateEpcResult } from "@/lib/admin-api";
+import type { CarinaReport } from "@/lib/carina-reader";
+import { gateAlarm } from "@/lib/gate-alarm";
+import { CameraPlaybackModal } from "@/features/cameras/components/CameraPlaybackModal";
+import { ActiveAlertBanner } from "./components/ActiveAlertBanner";
+import { ResolveAlertDialog } from "./components/ResolveAlertDialog";
+import { useGateSerialReader } from "./hooks/useGateSerialReader";
+import { GATE_STATUS_LABEL, GATE_STATUS_TONE, type GateReadItem } from "./types";
+import { GateStorageKey, gatePreferenceKey, readGatePreference, saveGatePreference } from "./gate-preferences";
+
+import { GateMonitoringContext } from "./gate-monitoring-context";
+
+const GATE_VERIFY_INTERVAL_MS = 30_000;
+function useGateMonitorState() {
+  const auth = useAuth();
+  const canRead = auth.can(Permission.RfidRead, Permission.RfidWrite);
+
+  const { data: warehouses = [] } = useMyWarehouses(canRead);
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>("");
+  const [gateName, setGateName] = useState("Cổng chính - Cửa hàng T2");
+  const configurationKey = gatePreferenceKey(GateStorageKey.Configuration, auth.user?.id);
+  const deviceKey = gatePreferenceKey(GateStorageKey.Device, auth.user?.id);
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  const hydratedKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!warehouses.length || hydratedKey.current === configurationKey) return;
+    hydratedKey.current = configurationKey;
+    const saved = readGatePreference(configurationKey) as { warehouseId?: unknown; gateName?: unknown } | null;
+    if (saved && typeof saved === "object") {
+      if (typeof saved.warehouseId === "string" && warehouses.some((warehouse) => warehouse.id === saved.warehouseId)) setSelectedWarehouseId(saved.warehouseId);
+      if (typeof saved.gateName === "string" && saved.gateName.trim()) setGateName(saved.gateName);
+    }
+    setPreferencesReady(true);
+  }, [configurationKey, warehouses]);
+  useEffect(() => {
+    if (preferencesReady && warehouses.some((warehouse) => warehouse.id === selectedWarehouseId)) saveGatePreference(configurationKey, { warehouseId: selectedWarehouseId, gateName });
+  }, [configurationKey, preferencesReady, selectedWarehouseId, gateName, warehouses]);
+
+  // Tab: realtime | history
+
+
+  // Nhật ký quét trực tiếp tại cổng
+  const [readItems, setReadItems] = useState<GateReadItem[]>([]);
+
+  // Danh sách cảnh báo đỏ chưa xử lý trong phiên
+  const [activeAlerts, setActiveAlerts] = useState<RfidGateAlertView[]>([]);
+
+  // Hộp thoại xử lý cảnh báo
+  const [resolvingAlert, setResolvingAlert] = useState<RfidGateAlertView | null>(null);
+
+  // Xem lại video thời điểm cảnh báo
+  const [playbackAlert, setPlaybackAlert] = useState<RfidGateAlertView | null>(null);
+
+  // Âm thanh cảnh báo
+  const [soundMuted, setSoundMuted] = useState(false);
+
+  // Trạng thái backend
+  const [backendOnline, setBackendOnline] = useState(true);
+  const lastVerify = useRef(new Map<string, number>());
+  const inFlight = useRef(new Set<string>());
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; gateAlarm.stop(); }; }, []);
+
+  // Khởi tạo kho mặc định
+  useEffect(() => {
+    if (warehouses.length > 0 && !selectedWarehouseId) {
+      // Ưu tiên kho loại 'store' nếu có, hoặc kho đầu tiên
+      setSelectedWarehouseId((current) => current || warehouses[0]!.id);
+    }
+  }, [warehouses, selectedWarehouseId]);
+
+  const selectedWarehouse = warehouses.find((w) => w.id === selectedWarehouseId);
+
+  // Xử lý khi nhận được 1 bản tin EPC từ Carina (hoặc quét thử thủ công)
+  const handleProcessEpc = useCallback(
+    async (report: CarinaReport) => {
+      const epc = report.epc.trim().toUpperCase();
+      const now = new Date();
+
+      if (!selectedWarehouseId) {
+        toast.error("Vui lòng chọn cửa hàng/kho cần giám sát trước.");
+        return;
+      }
+
+      const key = `${selectedWarehouseId}:${gateName}:${epc}`;
+      const previous = lastVerify.current.get(key);
+      if (inFlight.current.has(key) || (previous !== undefined && now.getTime() - previous < GATE_VERIFY_INTERVAL_MS)) {
+        setReadItems((items) => items.map((item) => item.epc === epc ? { ...item, lastSeenAt: now, readCount: item.readCount + 1, rawFrame: report.raw } : item));
+        return;
+      }
+      inFlight.current.add(key);
+
+      // 2. Gửi yêu cầu đối chiếu lên Backend
+      try {
+        const res = await api<VerifyGateEpcResult>(
+          ApiRoute.RfidGateVerify,
+          HttpMethod.Post,
+          {
+            warehouseId: selectedWarehouseId,
+            gateName: gateName.trim() || "Cổng chính",
+            epc,
+            rawFrame: report.raw,
+          },
+        );
+
+        if (!alive.current) return;
+        lastVerify.current.set(key, now.getTime());
+        setBackendOnline(true);
+
+        const newItem: GateReadItem = {
+          epc,
+          firstSeenAt: now,
+          lastSeenAt: now,
+          readCount: 1,
+          status: res.status,
+          statusLabel: GATE_STATUS_LABEL[res.status] || res.status,
+          tone: GATE_STATUS_TONE[res.status] || "neutral",
+          ...(res.tag?.skuCode != null ? { skuCode: res.tag.skuCode } : {}),
+          ...(res.tag?.skuName != null ? { skuName: res.tag.skuName } : {}),
+          ...(res.tag?.productName != null ? { productName: res.tag.productName } : {}),
+          ...(res.tag?.unit != null ? { unit: res.tag.unit } : {}),
+          ...(res.alert ? { alertId: res.alert.id } : {}),
+          rawFrame: report.raw,
+          message: res.message,
+        };
+
+        setReadItems((prev) => [newItem, ...prev.filter((p) => p.epc !== epc)]);
+
+        if (res.shouldAlarm) {
+          // Kích hoạt còi hú cảnh báo
+          gateAlarm.start();
+          if (res.alert) {
+            setActiveAlerts((prev) => {
+              const exists = prev.some((a) => a.id === res.alert!.id);
+              return exists
+                ? prev.map((a) => (a.id === res.alert!.id ? res.alert! : a))
+                : [res.alert!, ...prev];
+            });
+          }
+
+        } else {
+          // Thẻ hợp lệ / không vi phạm -> tiếng bíp nhẹ
+          gateAlarm.beep(600, 70);
+        }
+      } catch (err: unknown) {
+        if (!alive.current) return;
+        setBackendOnline(false);
+        const errMsg =
+          err instanceof Error
+            ? err.message
+            : "Mất kết nối máy chủ backend.";
+
+        // Quy tắc 6: Lỗi API hoặc mất mạng phải hiển thị Chưa xác minh / Mất kết nối
+        const unverifiedItem: GateReadItem = {
+          epc,
+          firstSeenAt: now,
+          lastSeenAt: now,
+          readCount: 1,
+          status: RfidGateStatus.Unverified,
+          statusLabel: "Chưa xác minh",
+          tone: "warning",
+          rawFrame: report.raw,
+          message: `Lỗi kết nối máy chủ: ${errMsg} (Cần kiểm tra thủ công)`,
+        };
+
+        setReadItems((prev) => [unverifiedItem, ...prev.filter((p) => p.epc !== epc)]);
+        toast.warning(`Không thể xác minh mã ${epc}: ${errMsg}`);
+      } finally {
+        inFlight.current.delete(key);
+      }
+    },
+    [selectedWarehouseId, gateName],
+  );
+
+  // Hook kết nối máy đọc Carina qua Web Serial
+  const {
+    connected,
+    connecting,
+    error: serialError,
+    lastRaw,
+    lastReceivedAt,
+    frameCount,
+    connect: openSerial,
+    disconnect,
+  } = useGateSerialReader({
+    onFrame: handleProcessEpc,
+    preferenceKey: deviceKey,
+    enabled: canRead && preferencesReady && warehouses.some((warehouse) => warehouse.id === selectedWarehouseId),
+  });
+
+  function connect() {
+    if (!canRead || !selectedWarehouseId || !gateName.trim()) {
+      toast.error("Chọn cửa hàng/kho và nhập tên cổng trước khi kết nối.");
+      return;
+    }
+    void openSerial();
+  }
+
+  // Tiếp nhận cảnh báo (ngắt chuông và cập nhật trạng thái acknowledged)
+  async function handleAcknowledgeAlert(al: RfidGateAlertView) {
+    try {
+      const updated = await api<RfidGateAlertView>(
+        `${ApiRoute.RfidGateAlerts}/${al.id}`,
+        HttpMethod.Patch,
+        {
+          resolutionStatus: RfidGateResolutionStatus.Acknowledged,
+          resolutionNote: "Nhân viên an ninh đã tiếp nhận cảnh báo tại hiện trường.",
+        },
+      );
+      gateAlarm.stop();
+      setActiveAlerts((prev) =>
+        prev.map((item) => (item.id === al.id ? updated : item)),
+      );
+      toast.info(`Đã tiếp nhận cảnh báo EPC ${al.epc}. Đã dừng còi báo động.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể tiếp nhận cảnh báo.");
+    }
+  }
+
+  // Khi đóng thành công cảnh báo từ hộp thoại
+  function handleAlertResolved(updated: RfidGateAlertView) {
+    setActiveAlerts((prev) => prev.filter((item) => item.id !== updated.id));
+    if (activeAlerts.length <= 1) {
+      gateAlarm.stop();
+    }
+  }
+
+  function handleToggleSound() {
+    const muted = gateAlarm.toggleMute();
+    setSoundMuted(muted);
+    toast.info(muted ? "Đã tắt âm thanh cảnh báo." : "Đã bật âm thanh cảnh báo.");
+  }
+
+  return { canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, lastReceivedAt, frameCount, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
+}
+
+export type GateMonitoringValue = ReturnType<typeof useGateMonitorState>;
+
+export function GateMonitoringProvider({ children }: { children: ReactNode }) {
+  const monitor = useGateMonitorState();
+  const [popupOpen, setPopupOpen] = useState(false);
+  const seenAlerts = useRef(new Set<string>());
+  useEffect(() => {
+    const fresh = monitor.activeAlerts.some((alert) => !seenAlerts.current.has(alert.id));
+    for (const alert of monitor.activeAlerts) seenAlerts.current.add(alert.id);
+    if (fresh) setPopupOpen(true);
+    if (!monitor.activeAlerts.length) setPopupOpen(false);
+  }, [monitor.activeAlerts]);
+  return (
+    <GateMonitoringContext.Provider value={monitor}>
+      {children}
+      {monitor.canRead && (monitor.connected || monitor.activeAlerts.length > 0) && (
+        <div className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-xl border bg-card px-4 py-3 shadow-lg">
+          <span className="relative flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
+            {monitor.connected && <span className="absolute inset-0 rounded-full bg-primary/15 motion-safe:animate-ping" />}
+            <Radio className={monitor.connected ? "relative size-4 text-primary motion-safe:animate-pulse" : "relative size-4 text-muted-foreground"} />
+          </span>
+          <Link to={AppRoute.RfidGate} className="text-sm font-medium">{monitor.connected ? "Đang giám sát" : "Đã ngắt kết nối"}</Link>
+          {monitor.activeAlerts.length > 0 && <Button size="sm" variant="destructive" onClick={() => setPopupOpen(true)}>Cảnh báo ({monitor.activeAlerts.length})</Button>}
+        </div>
+      )}
+      <Dialog open={popupOpen && !monitor.resolvingAlert && !monitor.playbackAlert} onOpenChange={setPopupOpen}>
+        <DialogContent className="max-w-[620px] gap-0 overflow-hidden rounded-2xl p-0" onInteractOutside={(event) => event.preventDefault()}>
+          <DialogHeader className="border-b border-border bg-destructive/5 px-5 py-4 pr-12 text-left">
+            <div className="flex items-start gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive"><ShieldAlert className="size-6" /></span>
+              <div className="space-y-1.5">
+                <DialogTitle className="text-xl leading-tight text-foreground">Cảnh báo an ninh cổng ra</DialogTitle>
+                <DialogDescription>Hàng chưa thanh toán được phát hiện tại cổng. Vui lòng kiểm tra và xác minh.</DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-y-auto p-4 sm:p-5">
+            <ActiveAlertBanner alerts={monitor.activeAlerts} onAcknowledge={monitor.handleAcknowledgeAlert} onResolve={monitor.setResolvingAlert} onViewVideo={monitor.setPlaybackAlert} onToggleSound={monitor.handleToggleSound} soundMuted={monitor.soundMuted} />
+          </div>
+          <p className="border-t px-6 py-3 text-xs text-muted-foreground">Đóng cửa sổ không ngừng giám sát và không đánh dấu cảnh báo đã xử lý.</p>
+        </DialogContent>
+      </Dialog>
+      <ResolveAlertDialog alert={monitor.resolvingAlert} open={!!monitor.resolvingAlert} onOpenChange={(open) => { if (!open) monitor.setResolvingAlert(null); }} onResolved={monitor.handleAlertResolved} />
+      <CameraPlaybackModal alert={monitor.playbackAlert} open={!!monitor.playbackAlert} onClose={() => monitor.setPlaybackAlert(null)} />
+    </GateMonitoringContext.Provider>
+  );
+}

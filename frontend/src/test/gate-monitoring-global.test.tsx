@@ -1,0 +1,95 @@
+import { useState, type ReactNode } from "react";
+import { ReadableStream } from "node:stream/web";
+import { TextDecoder, TextEncoder } from "node:util";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { GateMonitoringProvider } from "@/features/rfid-gate/GateMonitoringProvider";
+import { useGateMonitoring } from "@/features/rfid-gate/gate-monitoring-context";
+import { api } from "@/lib/admin-api";
+import { GateStorageKey, gatePreferenceKey } from "@/features/rfid-gate/gate-preferences";
+
+vi.mock("@/components/app/AuthProvider", () => ({ useAuth: () => ({ user: { id: "test-user" }, can: () => true }) }));
+const warehouses = [{ id: "wh-1", name: "Cửa hàng POC", code: "POC" }];
+vi.mock("@/hooks/rfid.hooks", () => ({ useMyWarehouses: () => ({ data: warehouses }) }));
+vi.mock("@tanstack/react-router", () => ({ Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a> }));
+vi.mock("@/lib/admin-api", async (original) => ({ ...await original<typeof import("@/lib/admin-api")>(), api: vi.fn() }));
+vi.mock("@/lib/gate-alarm", () => ({ gateAlarm: { start: vi.fn(), stop: vi.fn(), beep: vi.fn(), toggleMute: vi.fn() } }));
+vi.mock("@/features/cameras/components/CameraPlaybackModal", () => ({ CameraPlaybackModal: () => null }));
+
+function GateControls() {
+  const monitor = useGateMonitoring();
+  return <button onClick={monitor.connect}>{monitor.connected ? "Đã kết nối" : "Kết nối thử"}</button>;
+}
+
+function NavigationHarness() {
+  const [otherPage, setOtherPage] = useState(false);
+  return <GateMonitoringProvider>
+    <button onClick={() => setOtherPage(true)}>Sang nhập kho</button>
+    {otherPage ? <h1>Phiếu nhập kho</h1> : <GateControls />}
+  </GateMonitoringProvider>;
+}
+
+afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+it("keeps the physical serial stream open across pages and opens the global alert dialog", async () => {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({ start(value) { controller = value; } });
+  const close = vi.fn().mockResolvedValue(undefined);
+  const open = vi.fn().mockResolvedValue(undefined);
+  const requestPort = vi.fn().mockResolvedValue({ readable: stream, open, close });
+  vi.stubGlobal("navigator", { serial: { requestPort } });
+  vi.stubGlobal("TextDecoder", TextDecoder);
+  vi.stubGlobal("TextEncoder", TextEncoder);
+  Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+  vi.mocked(api).mockResolvedValue({
+    status: "unpaid", shouldAlarm: true, message: "Hàng chưa thanh toán", tag: null,
+    alert: { id: "alert-1", epc: "E280689400005022BDC3494C", gateName: "Cổng POC", productName: "Hàng POC", readCount: 1, lastReadAt: new Date().toISOString(), resolutionStatus: "open" },
+  });
+  const view = render(<NavigationHarness />);
+  fireEvent.click(screen.getByText("Kết nối thử"));
+  await screen.findByText("Đã kết nối");
+  fireEvent.click(screen.getByText("Sang nhập kho"));
+  expect(screen.getByText("Phiếu nhập kho")).toBeInTheDocument();
+  expect(close).not.toHaveBeenCalled();
+  await act(async () => { controller.enqueue(new TextEncoder().encode(">T3000E280689400005022BDC3494C\r\n")); });
+  expect(await screen.findByRole("dialog", { name: "Cảnh báo an ninh cổng ra" })).toBeInTheDocument();
+  expect(screen.getByText("Hàng POC")).toBeInTheDocument();
+  expect(requestPort).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: /^Close$/ }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(close).not.toHaveBeenCalled();
+  await act(async () => { controller.enqueue(new TextEncoder().encode(">T3000E280689400005022BDC3494C\r\n")); });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(api).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText("Cảnh báo (1)"));
+  expect(screen.getByRole("dialog", { name: "Cảnh báo an ninh cổng ra" })).toBeInTheDocument();
+  view.unmount();
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+});
+
+it("restores an authorized device after reload without prompting and remembers an explicit disconnect", async () => {
+  const deviceKey = gatePreferenceKey(GateStorageKey.Device, "test-user");
+  const configKey = gatePreferenceKey(GateStorageKey.Configuration, "test-user");
+  localStorage.setItem(deviceKey, JSON.stringify({ usbVendorId: 0x067b, usbProductId: 0x2303 }));
+  localStorage.setItem(configKey, JSON.stringify({ warehouseId: "wh-1", gateName: "Cổng đã lưu" }));
+  const stream = new ReadableStream<Uint8Array>();
+  const close = vi.fn().mockResolvedValue(undefined);
+  const open = vi.fn().mockResolvedValue(undefined);
+  const requestPort = vi.fn();
+  const getPorts = vi.fn().mockResolvedValue([{ readable: stream, open, close, getInfo: () => ({ usbVendorId: 0x067b, usbProductId: 0x2303 }) }]);
+  vi.stubGlobal("navigator", { serial: { requestPort, getPorts } });
+  vi.stubGlobal("TextDecoder", TextDecoder);
+  Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+  function Status() {
+    const monitor = useGateMonitoring();
+    return <><span>{monitor.gateName}</span><button onClick={monitor.disconnect}>{monitor.connected ? "Ngắt máy đã lưu" : "Chờ kết nối"}</button></>;
+  }
+  render(<GateMonitoringProvider><Status /></GateMonitoringProvider>);
+  await screen.findByText("Ngắt máy đã lưu");
+  expect(screen.getByText("Cổng đã lưu")).toBeInTheDocument();
+  expect(requestPort).not.toHaveBeenCalled();
+  expect(getPorts).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText("Ngắt máy đã lưu"));
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  expect(localStorage.getItem(deviceKey)).toBeNull();
+});

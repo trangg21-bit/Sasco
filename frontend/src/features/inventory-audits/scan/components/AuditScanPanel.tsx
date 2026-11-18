@@ -19,6 +19,7 @@ import {
 import { useAuditMutation } from "@/hooks/inventory-audit.hooks";
 import { inventoryAuditService } from "@/services/inventory-audit.service";
 import type { AuditDetail } from "@/types/inventory-audit.types";
+import { CarinaReader } from "@/components/app/CarinaReader";
 
 export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
   const auth = useAuth();
@@ -102,6 +103,7 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
             )}
             {canWrite && counting && (
               <>
+                <CarinaReader onEpc={(epc) => setEpcs((current) => [...new Set([...current.split(/[\s,;]+/).filter(Boolean), epc])].join("\n"))} />
                 <div className="space-y-2">
                   <Label htmlFor="audit-epcs">EPC nhận được</Label>
                   <Textarea

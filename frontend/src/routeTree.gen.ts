@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CamerasRouteImport } from './routes/cameras'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as InventoryAuditRouteImport } from './routes/inventory-audit'
 import { Route as InventoryMovementsRouteImport } from './routes/inventory-movements'
@@ -19,6 +20,7 @@ import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ReceiptsRouteImport } from './routes/receipts'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as RfidRouteImport } from './routes/rfid'
+import { Route as RfidGateRouteImport } from './routes/rfid-gate'
 import { Route as ShiftsRouteImport } from './routes/shifts'
 import { Route as SkusRouteImport } from './routes/skus'
 import { Route as SuppliersRouteImport } from './routes/suppliers'
@@ -41,6 +43,11 @@ import { Route as InventoryAuditSessionsRouteImport } from './routes/inventory-a
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CamerasRoute = CamerasRouteImport.update({
+  id: '/cameras',
+  path: '/cameras',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InventoryRoute = InventoryRouteImport.update({
@@ -86,6 +93,11 @@ const ReportsRoute = ReportsRouteImport.update({
 const RfidRoute = RfidRouteImport.update({
   id: '/rfid',
   path: '/rfid',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RfidGateRoute = RfidGateRouteImport.update({
+  id: '/rfid-gate',
+  path: '/rfid-gate',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShiftsRoute = ShiftsRouteImport.update({
@@ -182,6 +194,7 @@ const InventoryAuditSessionsRoute = InventoryAuditSessionsRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/cameras': typeof CamerasRoute
   '/inventory': typeof InventoryRoute
   '/inventory-audit': typeof InventoryAuditRouteWithChildren
   '/inventory-movements': typeof InventoryMovementsRoute
@@ -191,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
   '/rfid': typeof RfidRoute
+  '/rfid-gate': typeof RfidGateRoute
   '/shifts': typeof ShiftsRoute
   '/skus': typeof SkusRoute
   '/suppliers': typeof SuppliersRoute
@@ -212,6 +226,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/cameras': typeof CamerasRoute
   '/inventory': typeof InventoryRoute
   '/inventory-movements': typeof InventoryMovementsRoute
   '/issues': typeof IssuesRoute
@@ -220,6 +235,7 @@ export interface FileRoutesByTo {
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
   '/rfid': typeof RfidRoute
+  '/rfid-gate': typeof RfidGateRoute
   '/shifts': typeof ShiftsRoute
   '/skus': typeof SkusRoute
   '/suppliers': typeof SuppliersRoute
@@ -242,6 +258,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/cameras': typeof CamerasRoute
   '/inventory': typeof InventoryRoute
   '/inventory-audit': typeof InventoryAuditRouteWithChildren
   '/inventory-movements': typeof InventoryMovementsRoute
@@ -251,6 +268,7 @@ export interface FileRoutesById {
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
   '/rfid': typeof RfidRoute
+  '/rfid-gate': typeof RfidGateRoute
   '/shifts': typeof ShiftsRoute
   '/skus': typeof SkusRoute
   '/suppliers': typeof SuppliersRoute
@@ -274,6 +292,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/cameras'
     | '/inventory'
     | '/inventory-audit'
     | '/inventory-movements'
@@ -283,6 +302,7 @@ export interface FileRouteTypes {
     | '/receipts'
     | '/reports'
     | '/rfid'
+    | '/rfid-gate'
     | '/shifts'
     | '/skus'
     | '/suppliers'
@@ -304,6 +324,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/cameras'
     | '/inventory'
     | '/inventory-movements'
     | '/issues'
@@ -312,6 +333,7 @@ export interface FileRouteTypes {
     | '/receipts'
     | '/reports'
     | '/rfid'
+    | '/rfid-gate'
     | '/shifts'
     | '/skus'
     | '/suppliers'
@@ -333,6 +355,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/cameras'
     | '/inventory'
     | '/inventory-audit'
     | '/inventory-movements'
@@ -342,6 +365,7 @@ export interface FileRouteTypes {
     | '/receipts'
     | '/reports'
     | '/rfid'
+    | '/rfid-gate'
     | '/shifts'
     | '/skus'
     | '/suppliers'
@@ -364,6 +388,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CamerasRoute: typeof CamerasRoute
   InventoryRoute: typeof InventoryRoute
   InventoryAuditRoute: typeof InventoryAuditRouteWithChildren
   InventoryMovementsRoute: typeof InventoryMovementsRoute
@@ -373,6 +398,7 @@ export interface RootRouteChildren {
   ReceiptsRoute: typeof ReceiptsRoute
   ReportsRoute: typeof ReportsRoute
   RfidRoute: typeof RfidRoute
+  RfidGateRoute: typeof RfidGateRoute
   ShiftsRoute: typeof ShiftsRoute
   SkusRoute: typeof SkusRoute
   SuppliersRoute: typeof SuppliersRoute
@@ -392,6 +418,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cameras': {
+      id: '/cameras'
+      path: '/cameras'
+      fullPath: '/cameras'
+      preLoaderRoute: typeof CamerasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inventory': {
@@ -455,6 +488,13 @@ declare module '@tanstack/react-router' {
       path: '/rfid'
       fullPath: '/rfid'
       preLoaderRoute: typeof RfidRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rfid-gate': {
+      id: '/rfid-gate'
+      path: '/rfid-gate'
+      fullPath: '/rfid-gate'
+      preLoaderRoute: typeof RfidGateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shifts': {
@@ -614,6 +654,7 @@ const InventoryAuditRouteWithChildren = InventoryAuditRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CamerasRoute: CamerasRoute,
   InventoryRoute: InventoryRoute,
   InventoryAuditRoute: InventoryAuditRouteWithChildren,
   InventoryMovementsRoute: InventoryMovementsRoute,
@@ -623,6 +664,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReceiptsRoute: ReceiptsRoute,
   ReportsRoute: ReportsRoute,
   RfidRoute: RfidRoute,
+  RfidGateRoute: RfidGateRoute,
   ShiftsRoute: ShiftsRoute,
   SkusRoute: SkusRoute,
   SuppliersRoute: SuppliersRoute,

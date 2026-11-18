@@ -159,6 +159,19 @@
   svg.lucide {
     stroke-width: 1.75;
   }
+  button,
+  [role="button"],
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"],
+  summary {
+    cursor: pointer;
+  }
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  button[disabled] {
+    cursor: not-allowed;
+  }
   html,
   body,
   input,
@@ -324,8 +337,11 @@
 [data-sonner-toaster] [data-sonner-toast][data-type="warning"] { --toast-accent: var(--warning); }
 [data-sonner-toaster] [data-sonner-toast][data-type="info"] { --toast-accent: var(--info); }
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"]:not([data-type="loading"]) [data-icon] {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  line-height: 0;
   flex: none;
   width: 1.5rem;
   height: 1.5rem;
@@ -340,6 +356,8 @@
   height: 0.875rem;
   /* Sonner tự đặt margin ngang cho svg trong icon (--toast-svg-margin-*) làm dấu lệch khỏi tâm; svg.lucide toàn cục thì ép nét 1,75. */
   margin: 0;
+  flex-shrink: 0;
+  transform: none;
   stroke-width: 2;
 }
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"][data-type="loading"] [data-icon] { margin: 0; }
@@ -351,6 +369,9 @@
   line-height: 1.45;
 }
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
+  display: grid;
+  place-items: center;
+  padding: 0;
   left: auto;
   right: 0.5rem;
   top: 50%;

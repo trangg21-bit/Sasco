@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, ChevronsLeft, ChevronsRight } from "lucide-react";
 import logo from "@/assets/sasco-logo.png";
+import logoIcon from "@/assets/sasco-icon.png";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";
@@ -111,8 +112,8 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
           className="relative inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 transition-opacity hover:opacity-90 active:scale-95"
         >
           {collapsed ? (
-            <div className="flex size-10 items-center justify-center overflow-hidden p-1">
-              <img src={logo} alt="SASCO" className="h-7 w-auto max-w-none brightness-0 invert drop-shadow-xs" />
+            <div className="flex size-10 items-center justify-center p-1">
+              <img src={logoIcon} alt="SASCO" className="size-8 object-contain brightness-0 invert drop-shadow-xs" />
             </div>
           ) : (
             <div className="relative flex items-center justify-center px-2 py-1">

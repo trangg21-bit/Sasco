@@ -26,6 +26,10 @@ export class ReceiptsController {
   @Get("skus") @RequirePermission(Permission.ReceiptsRead)
   skus(@Query() query: unknown) { return this.service.skuOptions(skuOptionsQuery.parse(query).q); }
 
+  /** Tra cứu SKU chính xác theo mã barcode (bảo toàn số 0 đầu, hỗ trợ máy quét). */
+  @Get("barcode/:barcode") @RequirePermission(Permission.ReceiptsRead)
+  skuByBarcode(@Param("barcode") barcode: string) { return this.service.skuByBarcode(barcode); }
+
   /** Các route cố định (export, import-template, import-lines) phải khai báo trước `:id`. */
   @Get("export") @RequirePermission(Permission.ReceiptsRead)
   async export(@Req() req: AuthRequest, @Query() query: unknown) {

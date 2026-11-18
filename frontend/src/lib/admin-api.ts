@@ -46,6 +46,12 @@ export const ApiRoute = {
   AdminData: "/admin/data",
   Admin: "/admin",
   Active: "active",
+  RfidGateVerify: "/rfid-gate/verify",
+  RfidGateAlerts: "/rfid-gate/alerts",
+  RfidGateEvidence: "/rfid-gate/evidence",
+  Cameras: "/cameras",
+  CamerasByGate: "/cameras/by-gate",
+  CameraPlayback: "/cameras/playback",
 } as const;
 export const QueryKey = { Auth: "auth-status", Admin: "admin-data" } as const;
 export const AppEvent = { SessionExpired: "sasco:session-expired" } as const;
@@ -90,6 +96,8 @@ export const AppRoute = {
   Shifts: "/shifts",
   Warehouses: "/warehouses",
   Rfid: "/rfid",
+  RfidGate: "/rfid-gate",
+  Cameras: "/cameras",
   LabelTemplates: "/label-templates",
 } as const;
 export interface AdminUser {
@@ -150,6 +158,145 @@ export interface AuthStatus {
   needsSetup: boolean;
   user: SessionUser | null;
 }
+
+export const RfidGateStatus = {
+  Unpaid: "unpaid",
+  Paid: "paid",
+  OtherStore: "other_store",
+  Unknown: "unknown",
+  Unverified: "unverified",
+} as const;
+export type RfidGateStatus = (typeof RfidGateStatus)[keyof typeof RfidGateStatus];
+
+export const RfidGateAlertLevel = {
+  Warning: "warning",
+  Info: "info",
+  Normal: "normal",
+} as const;
+export type RfidGateAlertLevel = (typeof RfidGateAlertLevel)[keyof typeof RfidGateAlertLevel];
+
+export const RfidGateResolutionStatus = {
+  Open: "open",
+  Acknowledged: "acknowledged",
+  Resolved: "resolved",
+} as const;
+export type RfidGateResolutionStatus = (typeof RfidGateResolutionStatus)[keyof typeof RfidGateResolutionStatus];
+
+export const RfidGateResolutionAction = {
+  Recovered: "recovered",
+  PaidAfter: "paid_after",
+  FaultyTag: "faulty_tag",
+  NearShelf: "near_shelf",
+  SuspectedLoss: "suspected_loss",
+} as const;
+export type RfidGateResolutionAction = (typeof RfidGateResolutionAction)[keyof typeof RfidGateResolutionAction];
+
+export interface RfidGateAlertView {
+  id: string;
+  warehouseId: string;
+  warehouseName: string;
+  gateName: string;
+  epc: string;
+  tagId: string | null;
+  skuId: string | null;
+  skuCode: string | null;
+  skuName: string | null;
+  productName: string | null;
+  unit: string | null;
+  status: RfidGateStatus;
+  alertLevel: RfidGateAlertLevel;
+  readCount: number;
+  firstReadAt: string;
+  lastReadAt: string;
+  resolutionStatus: RfidGateResolutionStatus;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  resolvedByName: string | null;
+  resolutionAction: RfidGateResolutionAction | null;
+  resolutionNote: string;
+  rawFrame: string | null;
+  cameraId?: string | null;
+  cameraName?: string | null;
+  cameraCode?: string | null;
+  playbackRef?: string | null;
+  snapshotUrl?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CameraView {
+  id: string;
+  warehouseId: string;
+  warehouseName?: string;
+  code: string;
+  name: string;
+  locationType: string;
+  locationName: string;
+  ipAddress?: string | null;
+  port?: number | null;
+  username?: string | null;
+  hasPassword?: boolean;
+  rtspPath?: string | null;
+  streamType: string;
+  streamUrl: string;
+  playbackSupport: boolean;
+  gateName?: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface GateCameraMapping {
+  id: string;
+  warehouseId: string;
+  gateName: string;
+  cameraId: string;
+  isDefault: boolean;
+  camera?: CameraView;
+}
+
+export interface CameraLiveStreamResult {
+  cameraId: string;
+  code: string;
+  name: string;
+  locationType: string;
+  locationName: string;
+  streamType: string;
+  streamUrl: string;
+  isConfigured: boolean;
+  message: string;
+}
+
+export interface CameraPlaybackResult {
+  cameraId: string;
+  cameraName: string;
+  alertId?: string;
+  hasPlayback: boolean;
+  playbackUrl?: string;
+  startAt: string;
+  endAt: string;
+  message: string;
+}
+
+export interface VerifyGateEpcResult {
+  epc: string;
+  status: RfidGateStatus;
+  alertLevel: RfidGateAlertLevel;
+  shouldAlarm: boolean;
+  message: string;
+  tag: {
+    id: string | null;
+    skuId: string | null;
+    skuCode: string | null;
+    skuName: string | null;
+    productName: string | null;
+    unit: string | null;
+    status: string | null;
+    warehouseId: string | null;
+    warehouseName: string | null;
+  } | null;
+  alert: RfidGateAlertView | null;
+}
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -169,7 +316,8 @@ export async function api<T>(route: string, method?: string, data?: unknown): Pr
       ? {}
       : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
   });
-  const body = await response.json();
+  const text = await response.text();
+  const body = text ? JSON.parse(text) : {};
   if (!response.ok) {
     if (response.status === 401 && route !== ApiRoute.Login)
       window.dispatchEvent(new Event(AppEvent.SessionExpired));

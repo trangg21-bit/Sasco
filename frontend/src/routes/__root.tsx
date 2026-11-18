@@ -20,6 +20,7 @@ import { useState } from "react";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/components/app/AuthProvider";
 import { OnboardingProvider } from "@/features/onboarding/OnboardingProvider";
+import { GateMonitoringProvider } from "@/features/rfid-gate/GateMonitoringProvider";
 import { AppRoute } from "@/lib/admin-api";
 // ?no-inline: giữ SVG thành tệp riêng, không để Vite nhúng thành data URI (chuỗi có dấu ngoặc kép làm hỏng url() trong CSS)
 import appBg from "@/assets/app-bg.svg?no-inline";
@@ -152,6 +153,7 @@ function RootComponent() {
       <AuthProvider>
         <WorkspaceProvider>
           <TooltipProvider delayDuration={200}>
+            <GateMonitoringProvider>
             <OnboardingProvider>
               <div className="flex min-h-screen w-full bg-background">
                 <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
@@ -168,6 +170,7 @@ function RootComponent() {
                 </div>
               </div>
             </OnboardingProvider>
+            </GateMonitoringProvider>
             <Toaster />
           </TooltipProvider>
         </WorkspaceProvider>

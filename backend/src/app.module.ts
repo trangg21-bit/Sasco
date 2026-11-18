@@ -9,11 +9,13 @@ import { InventoryModule } from "./features/inventory/inventory.module";
 import { ProductsModule } from "./features/products/products.module";
 import { ReceiptsModule } from "./features/receipts/receipts.module";
 import { RfidModule } from "./features/rfid/rfid.module";
+import { RfidGateModule } from "./features/rfid-gate/rfid-gate.module";
+import { CamerasModule } from "./features/cameras/cameras.module";
 import { SkusModule } from "./features/skus/skus.module";
 import { InventoryAuditModule } from "./features/inventory-audits/inventory-audit.module";
 
 @Module({
-  imports: [AdminModule, LabelTemplatesModule, RfidModule, InventoryModule, ReceiptsModule, SkusModule, CategoriesModule, ProductsModule, InventoryAuditModule, DashboardModule],
+  imports: [AdminModule, LabelTemplatesModule, RfidModule, RfidGateModule, CamerasModule, InventoryModule, ReceiptsModule, SkusModule, CategoriesModule, ProductsModule, InventoryAuditModule, DashboardModule],
   controllers: [AppController],
   providers: [AppService],
 })

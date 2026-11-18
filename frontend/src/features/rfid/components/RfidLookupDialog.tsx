@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { getErrorMessage } from "@/lib/admin-api";
 import { MAX_LOOKUP, RFID_STATUS_MAP } from "@/constants/rfid.constants";
 import { rfidService } from "@/services/rfid.service";
+import { CarinaReader } from "@/components/app/CarinaReader";
 import type { RfidTag } from "@/types/rfid.types";
 
 const columns: TableColumn<RfidTag>[] = [
@@ -43,6 +44,7 @@ export function RfidLookupDialog({ open, onOpenChange }: { open: boolean; onOpen
           <DialogDescription>Nhập hoặc quét mã RFID (mỗi mã một dòng) để xem sản phẩm, trạng thái và vị trí.</DialogDescription>
         </DialogHeader>
         <div className="max-h-[65vh] space-y-4 overflow-y-auto px-6 py-5">
+          {open && <CarinaReader onEpc={(epc) => setText((current) => [...new Set([...current.split(/[\s,;]+/).filter(Boolean), epc])].join("\n"))} />}
           <div className="space-y-1.5">
             <Label htmlFor="lookup-epc" className="text-xs font-medium text-muted-foreground">Mã RFID ({epcs.length}/{MAX_LOOKUP})</Label>
             <Textarea id="lookup-epc" rows={4} value={text} autoFocus placeholder="E2801160600002093F4A…" className="rounded-xl bg-card font-mono"

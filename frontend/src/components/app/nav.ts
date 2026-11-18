@@ -19,6 +19,8 @@ import {
   ScanLine,
   TriangleAlert,
   LockKeyhole,
+  ShieldAlert,
+  Video,
 } from "lucide-react";
 import { AppRoute, Permission } from "@/lib/admin-api";
 import { NavGroupKey, NavSection } from "./nav-groups";
@@ -60,6 +62,8 @@ export const navItems = [
   { to: AppRoute.Units, label: "Đơn vị tính", icon: Ruler, section: NavSection.Catalog, parent: NavGroupKey.Categories, permissions: [Permission.CategoriesRead, Permission.CategoriesWrite] },
 
   { to: AppRoute.Rfid, label: "RFID", icon: ScanBarcode, section: NavSection.Receiving, permissions: [Permission.RfidRead, Permission.RfidWrite] },
+  { to: AppRoute.RfidGate, label: "Giám sát cổng ra", icon: ShieldAlert, section: NavSection.Receiving, permissions: [Permission.RfidRead] },
+  { to: AppRoute.Cameras, label: "Giám sát camera", icon: Video, section: NavSection.Receiving, permissions: [Permission.RfidRead] },
   { to: AppRoute.LabelTemplates, label: "Cấu hình tem", icon: Tag, section: NavSection.Receiving, permissions: [Permission.LabelsRead, Permission.LabelsWrite] },
   { to: AppRoute.Receipts, label: "Quản lý phiếu nhập", icon: ArrowDownToLine, section: NavSection.Receiving, permissions: [Permission.ReceiptsRead, Permission.ReceiptsWrite] },
   { to: AppRoute.InventoryMovements, label: "Cập nhật tồn kho", icon: PackageCheck, section: NavSection.Receiving, permissions: [Permission.InventoryRead] },

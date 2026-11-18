@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, Eye, FilePlus2, SlidersHorizontal, X } from "lucide-react";
+import { Check, Eye, FilePlus2, ShieldAlert, SlidersHorizontal, Video, X } from "lucide-react";
+import { toast } from "sonner";
 import {
   CommonTable,
   FilterBar,
@@ -11,7 +12,8 @@ import {
 } from "@/components/common";
 import { Panel } from "@/components/app/PageHeader";
 import { useAuth } from "@/components/app/AuthProvider";
-import { Permission } from "@/lib/admin-api";
+import { api, ApiRoute, Permission, RfidGateAlertView } from "@/lib/admin-api";
+import { CameraPlaybackModal } from "@/features/cameras/components/CameraPlaybackModal";
 import {
   AuditAction,
   AuditAdjustment,
@@ -40,6 +42,20 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
     typeof AuditDialog.Resolve | typeof AuditDialog.Evidence | typeof AuditDialog.Adjust | null
   >(null);
   const [viewId, setViewId] = useState<string | null>(null);
+  const [evidenceAlert, setEvidenceAlert] = useState<RfidGateAlertView | null>(null);
+
+  const handleLookupGateEvidence = async (epc: string) => {
+    try {
+      const alerts = await api<RfidGateAlertView[]>(`${ApiRoute.RfidGateEvidence}/${encodeURIComponent(epc)}`);
+      if (alerts && alerts.length > 0) {
+        setEvidenceAlert(alerts[0]);
+      } else {
+        toast.info(`Không tìm thấy cảnh báo cổng cho EPC ${epc} (Hàng chưa từng đi qua cổng hoặc tem ngoài).`);
+      }
+    } catch {
+      toast.error(`Không thể tra cứu dữ liệu cảnh báo cổng cho EPC ${epc}.`);
+    }
+  };
   const a = detail.audit;
   const differences = detail.differences.filter((d) => d.runId === a.selectedRunId);
   const q = String(filters["q"] ?? "").toLocaleLowerCase();
@@ -218,6 +234,12 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
           onRowClick={(d) => setViewId(d.id)}
           actions={[
             { label: "Xem chi tiết", icon: <Eye />, onClick: (d) => setViewId(d.id) },
+            {
+              label: "Tra cứu cảnh báo cổng & Video",
+              icon: <Video />,
+              hide: (d: AuditDifference) => d.kind !== AuditDifferenceKind.Missing,
+              onClick: (d: AuditDifference) => handleLookupGateEvidence(d.epc),
+            },
             ...(editable
               ? [
                   {
@@ -350,6 +372,11 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
             },
           ],
         }}
+      />
+      <CameraPlaybackModal
+        alert={evidenceAlert}
+        open={!!evidenceAlert}
+        onClose={() => setEvidenceAlert(null)}
       />
     </>
   );

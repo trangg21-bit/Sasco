@@ -51,6 +51,20 @@ export class SkusService {
     return found.rows[0];
   }
 
+  /** Tra cứu SKU chính xác theo mã barcode (chuỗi, bảo toàn số 0 đầu, hỗ trợ máy quét). */
+  async findByBarcode(barcode: string): Promise<SkuView> {
+    const clean = barcode.trim();
+    if (!clean) throw new BadRequestException("Mã barcode không được để trống.");
+    const rows = (await this.db.pool.query(
+      `${SELECT} WHERE s.barcode = $1 AND ${notDeleted("s")}`, [clean]
+    )).rows as SkuView[];
+    if (rows.length === 0) throw new NotFoundException(`Không tìm thấy SKU với mã barcode "${clean}".`);
+    if (rows.length > 1) throw new ConflictException(`Mã barcode "${clean}" trùng lặp với ${rows.length} SKU.`);
+    const item = rows[0];
+    if (!item.active) throw new BadRequestException(`SKU "${item.code} - ${item.name}" đã ngừng hoạt động.`);
+    return item;
+  }
+
   /** Các sản phẩm (cho bộ lọc theo sản phẩm). */
   async products(): Promise<Pick<Product, "id" | "code" | "name" | "unit" | "attributes">[]> {
     return (await this.db.pool.query(`SELECT id, code, name, unit, attributes FROM sasco.products WHERE ${notDeleted()} ORDER BY code LIMIT 500`)).rows;
