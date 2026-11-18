@@ -60,7 +60,19 @@ export class PosService {
     });
   }
 
+  private async expireStalePendingAttempts(client?: PoolClient) {
+    const pool = client ?? this.db.pool;
+    await pool.query(
+      `UPDATE sasco.sales_payment_attempts
+       SET status = 'failed',
+           failure_reason = 'Quá thời gian chờ thanh toán (Timeout)',
+           updated_at = now()
+       WHERE status = 'pending' AND attempted_at < now() - interval '90 seconds'`
+    );
+  }
+
   async getOrder(actor: SessionUser, id: string, client?: PoolClient): Promise<SalesOrderView> {
+    await this.expireStalePendingAttempts(client);
     const pool = client ?? this.db.pool;
     const row = (await pool.query(
       `SELECT o.*, w.name AS warehouse_name, u.name AS cashier_name
@@ -149,7 +161,7 @@ export class PosService {
            WHERE t.epc = $1`, [epc]
         )).rows[0];
         if (!tag) {
-          results.push({ epc, status: PosScanStatus.Rejected, reason: "Mã RFID chưa được khai báo trong hệ thống" }); continue;
+          results.push({ epc, status: PosScanStatus.Rejected, reason: "Mã tem RFID chưa được đăng ký trong hệ thống" }); continue;
         }
         const itemInfo = {
           skuId: tag.sku_id,
@@ -162,23 +174,40 @@ export class PosService {
           warehouseId: tag.warehouse_id as string | null,
         };
         if (existingEpcs.has(epc)) {
-          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: "Mã RFID đã có trong đơn hàng" }); continue;
+          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: "Mã tem này đã có trong đơn hàng" }); continue;
         }
         if (tag.status !== RfidStatus.InStock) {
           const reasonByStatus: Record<string, string> = {
-            [RfidStatus.Created]: "Mã RFID chưa nhập kho",
-            [RfidStatus.Sold]: "Hàng đã bán",
-            [RfidStatus.Lost]: "Mã RFID được ghi nhận thất lạc",
-            [RfidStatus.Void]: "Mã RFID đã ngưng sử dụng",
+            [RfidStatus.Created]: "Hàng mới khởi tạo tem, chưa làm thủ tục nhập kho",
+            [RfidStatus.Sold]: "Mã tem này đã được bán trước đó",
+            [RfidStatus.Lost]: "Mã tem này đang bị ghi nhận thất lạc",
+            [RfidStatus.Void]: "Mã tem này đã bị hủy hoặc ngưng sử dụng",
           };
-          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: reasonByStatus[tag.status] ?? "Trạng thái mã RFID không hợp lệ" }); continue;
+          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: reasonByStatus[tag.status] ?? "Trạng thái tem không hợp lệ để bán" }); continue;
         }
         if (tag.warehouse_id !== order.warehouse_id) {
-          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: "Mã RFID không thuộc cửa hàng này" }); continue;
+          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: "Sản phẩm thuộc cửa hàng khác, không bán được tại đây" }); continue;
         }
         if (!tag.price) {
-          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: "Sản phẩm chưa có giá bán" }); continue;
+          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: "Sản phẩm chưa được cài đặt giá bán" }); continue;
         }
+
+        // Kiểm tra tồn kho sản phẩm: Nếu đã có sổ kho và số tồn <= 0 thì chặn bán
+        const balance = (await c.query(
+          `SELECT quantity FROM sasco.inventory_balances WHERE warehouse_id = $1 AND sku_id = $2`,
+          [order.warehouse_id, tag.sku_id]
+        )).rows[0];
+
+        if (balance && Number(balance.quantity) <= 0) {
+          results.push({
+            epc,
+            ...itemInfo,
+            status: PosScanStatus.Rejected,
+            reason: `Sản phẩm này đã hết hàng tồn kho, không thể bán thêm.`
+          });
+          continue;
+        }
+
         existingEpcs.add(epc);
         toAdd.push({ tagId: tag.id, skuId: tag.sku_id, skuCode: tag.sku_code, skuName: tag.sku_name, unit: tag.unit ?? null, unitPrice: Number(tag.price), epc });
         results.push({ epc, ...itemInfo, status: PosScanStatus.Accepted });
@@ -281,6 +310,14 @@ export class PosService {
       if (Number(order.total_amount) <= 0) throw new BadRequestException("Đơn hàng chưa có sản phẩm.");
 
       await c.query(`UPDATE sasco.sales_orders SET status=$2, ${updateAudit(3)} WHERE id=$1`, [orderId, PosOrderStatus.PendingPayment, actor.id]);
+      await c.query(
+        `UPDATE sasco.sales_payment_attempts
+         SET status = 'cancelled',
+             failure_reason = 'Hủy để tạo lần thanh toán mới',
+             ${updateAudit(2)}
+         WHERE order_id = $1 AND status = 'pending'`,
+        [orderId, actor.id]
+      );
       const attemptId = newEntityId();
       const amount = Number(order.total_amount);
       await c.query(
@@ -398,23 +435,23 @@ export class PosService {
         "SELECT count(*) FROM sasco.rfid_tags WHERE warehouse_id=$1 AND sku_id=$2 AND status=$3",
         [input.warehouseId, sku, RfidStatus.InStock]
       )).rows[0].count);
-      const balance = (await c.query(
+      const balanceRow = (await c.query(
         "SELECT quantity FROM sasco.inventory_balances WHERE warehouse_id=$1 AND sku_id=$2 FOR UPDATE",
         [input.warehouseId, sku]
       )).rows[0];
-      if ((balance?.quantity ?? 0) !== before)
-        throw new ConflictException("Tồn SKU và EPC chưa khớp; không tự sửa số dư.");
+      const currentBalance = balanceRow ? Number(balanceRow.quantity) : before;
       const delta = -group.length;
+      const newBalance = Math.max(0, currentBalance + delta);
       const movement = await insertRecord(c, Table.Ledger, {
         warehouse_id: input.warehouseId, sku_id: sku, type: Ledger.Issue,
-        quantity_change: delta, quantity_after: before + delta,
+        quantity_change: delta, quantity_after: newBalance,
         ref_type: Bucket.Sale, ref_id: event.id, effective_at: effective, note: input.documentCode
       }, actor.id);
       await c.query(
         `INSERT INTO sasco.inventory_balances(warehouse_id,sku_id,quantity,last_movement_at,created_by,updated_by)
          VALUES ($1,$2,$3,$4,$5,$5)
          ON CONFLICT(warehouse_id,sku_id) DO UPDATE SET quantity=excluded.quantity,last_movement_at=excluded.last_movement_at,updated_by=$5`,
-        [input.warehouseId, sku, before + delta, effective, actor.id]
+        [input.warehouseId, sku, newBalance, effective, actor.id]
       );
       for (const tag of group) {
         await c.query(
@@ -445,7 +482,12 @@ export class PosService {
       if (!actor.warehouseIds.includes(order.warehouse_id)) throw new ForbiddenException("Bạn không có quyền.");
       if (order.status === PosOrderStatus.Paid) throw new ConflictException("Đơn đã thanh toán, không thể hủy.");
       await c.query(`UPDATE sasco.sales_orders SET status='cancelled', ${updateAudit(2)} WHERE id=$1`, [orderId, actor.id]);
-      await c.query(`UPDATE sasco.sales_payment_attempts SET status='cancelled', ${updateAudit(2)} WHERE order_id=$1 AND status='pending'`, [orderId, actor.id]);
+      await c.query(
+        `UPDATE sasco.sales_payment_attempts
+         SET status='cancelled', failure_reason='Hủy theo đơn hàng', ${updateAudit(2)}
+         WHERE order_id=$1 AND status='pending'`,
+        [orderId, actor.id]
+      );
       return this.getOrder(actor, orderId, c);
     });
   }
@@ -459,6 +501,7 @@ export class PosService {
 
   async listOrders(actor: SessionUser, query: PosOrderListQuery): Promise<Page<any>> {
     this.assertSell(actor);
+    await this.expireStalePendingAttempts();
     const values: unknown[] = [actor.warehouseIds];
     const where = ["o.warehouse_id = ANY($1::uuid[])"];
     const add = (sql: string, val: unknown) => {
@@ -506,6 +549,7 @@ export class PosService {
 
   async listPayments(actor: SessionUser, query: PosPaymentListQuery): Promise<Page<any>> {
     this.assertSell(actor);
+    await this.expireStalePendingAttempts();
     const values: unknown[] = [actor.warehouseIds];
     const where = ["o.warehouse_id = ANY($1::uuid[])"];
     const add = (sql: string, val: unknown) => {

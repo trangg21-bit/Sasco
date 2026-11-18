@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   QrCode,
   Smartphone,
@@ -30,16 +30,26 @@ function generateQrMatrix(seedStr: string, size = 25): boolean[][] {
   const matrix: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
   const reserved: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
 
+  const setReserved = (y: number, x: number, isRes = true) => {
+    const rRow = reserved[y];
+    if (rRow) rRow[x] = isRes;
+  };
+
+  const setMatrix = (y: number, x: number, val: boolean) => {
+    const mRow = matrix[y];
+    if (mRow) mRow[x] = val;
+  };
+
   const addFinderPattern = (startX: number, startY: number) => {
     for (let r = 0; r < 7; r++) {
       for (let c = 0; c < 7; c++) {
         const x = startX + c;
         const y = startY + r;
         if (x < size && y < size) {
-          reserved[y][x] = true;
+          setReserved(y, x, true);
           const isOuter = r === 0 || r === 6 || c === 0 || c === 6;
           const isInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          matrix[y][x] = isOuter || isInner;
+          setMatrix(y, x, isOuter || isInner);
         }
       }
     }
@@ -48,7 +58,7 @@ function generateQrMatrix(seedStr: string, size = 25): boolean[][] {
         const x = startX + c;
         const y = startY + r;
         if (x >= 0 && x < size && y >= 0 && y < size) {
-          reserved[y][x] = true;
+          setReserved(y, x, true);
         }
       }
     }
@@ -59,11 +69,11 @@ function generateQrMatrix(seedStr: string, size = 25): boolean[][] {
   addFinderPattern(0, size - 7);
 
   for (let i = 8; i < size - 8; i++) {
-    reserved[6][i] = true;
-    matrix[6][i] = i % 2 === 0;
+    setReserved(6, i, true);
+    setMatrix(6, i, i % 2 === 0);
 
-    reserved[i][6] = true;
-    matrix[i][6] = i % 2 === 0;
+    setReserved(i, 6, true);
+    setMatrix(i, 6, i % 2 === 0);
   }
 
   const ax = size - 7;
@@ -73,10 +83,10 @@ function generateQrMatrix(seedStr: string, size = 25): boolean[][] {
       const x = ax + c;
       const y = ay + r;
       if (x >= 0 && x < size && y >= 0 && y < size) {
-        reserved[y][x] = true;
+        setReserved(y, x, true);
         const isBorder = Math.abs(r) === 2 || Math.abs(c) === 2;
         const isCenter = r === 0 && c === 0;
-        matrix[y][x] = isBorder || isCenter;
+        setMatrix(y, x, isBorder || isCenter);
       }
     }
   }
@@ -85,8 +95,10 @@ function generateQrMatrix(seedStr: string, size = 25): boolean[][] {
   const midY = Math.floor(size / 2);
   for (let r = -2; r <= 2; r++) {
     for (let c = -3; c <= 3; c++) {
-      reserved[midY + r][midX + c] = true;
-      matrix[midY + r][midX + c] = false;
+      const y = midY + r;
+      const x = midX + c;
+      setReserved(y, x, true);
+      setMatrix(y, x, false);
     }
   }
 
@@ -98,9 +110,9 @@ function generateQrMatrix(seedStr: string, size = 25): boolean[][] {
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      if (!reserved[y][x]) {
+      if (!reserved[y]?.[x]) {
         hash = (Math.imul(hash, 1664525) + 1013904223) | 0;
-        matrix[y][x] = ((hash >>> 16) & 1) === 1;
+        setMatrix(y, x, ((hash >>> 16) & 1) === 1);
       }
     }
   }
@@ -120,15 +132,39 @@ export function QrPaymentDialog({
   const [processing, setProcessing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [timeLeft, setTimeLeft] = useState(300);
+  const settledRef = useRef(false);
+
+  const handleSimulate = useCallback(
+    async (success: boolean, reason?: string) => {
+      if (settledRef.current) return;
+      settledRef.current = true;
+      setProcessing(true);
+      try {
+        await onSimulate(attemptId, success, reason);
+      } finally {
+        setProcessing(false);
+        onClose();
+      }
+    },
+    [attemptId, onSimulate, onClose]
+  );
 
   useEffect(() => {
     if (!open) return;
+    settledRef.current = false;
     setTimeLeft(300);
     const interval = setInterval(() => {
-      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          handleSimulate(false, "Mã QR đã hết hiệu lực (Quá thời gian thanh toán)");
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
     return () => clearInterval(interval);
-  }, [open]);
+  }, [open, handleSimulate]);
 
   const qrMatrix = useMemo(
     () => generateQrMatrix(qrData || `${orderCode}-${amount}`),
@@ -152,20 +188,10 @@ export function QrPaymentDialog({
     }
   };
 
-  const handleSimulate = async (success: boolean, reason?: string) => {
-    setProcessing(true);
-    try {
-      await onSimulate(attemptId, success, reason);
-      onClose();
-    } finally {
-      setProcessing(false);
-    }
-  };
-
   const matrixSize = qrMatrix.length;
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && handleSimulate(false, "Thu ngân hủy / đóng mã QR")}>
       {/* Tăng chiều rộng lên max-w-[620px] để các button không bị dính vào nhau và không gian thoáng đãng */}
       <DialogContent className="max-w-[620px] p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-xl">
         {/* Header chuẩn SASCO: Nền trắng với border-b thanh lịch */}
@@ -250,7 +276,7 @@ export function QrPaymentDialog({
               {formatMoney(amount)}
             </div>
             <p className="text-[11px] text-slate-500">
-              Hỗ trợ VietQR, Napas247, MoMo, ZaloPay, Viettel Money
+              Quét bằng ứng dụng Ngân hàng hoặc Ví điện tử
             </p>
           </div>
 
@@ -309,7 +335,7 @@ export function QrPaymentDialog({
               size="sm"
               className="text-xs font-medium h-9 px-4.5 border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-xs"
               disabled={processing}
-              onClick={onClose}
+              onClick={() => handleSimulate(false, "Thu ngân đóng mã QR / Chưa hoàn tất")}
             >
               Đóng
             </Button>

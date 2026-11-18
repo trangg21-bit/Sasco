@@ -1,6 +1,6 @@
 import { useRef, useState, useMemo } from "react";
-import { Receipt, Eye, Printer } from "lucide-react";
-import { SubHeader, CommonTable, FilterBar, type CommonTableHandle, type FilterField, type FilterValues, type RowAction, type TableColumn } from "@/components/common";
+import { Receipt, Eye, Printer, Ban } from "lucide-react";
+import { SubHeader, CommonTable, FilterBar, ConfirmDialog, type CommonTableHandle, type FilterField, type FilterValues, type RowAction, type TableColumn } from "@/components/common";
 import { Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { useWorkspace } from "@/components/app/workspace";
@@ -9,6 +9,7 @@ import { pageOf } from "@/lib/paged";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ReceiptDialog } from "./components/ReceiptDialog";
+import { toast } from "sonner";
 
 export interface OrderItemRow {
   id: string;
@@ -48,6 +49,20 @@ export function PosOrdersPage() {
   const [orderDetail, setOrderDetail] = useState<SalesOrderView | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [receiptOrder, setReceiptOrder] = useState<SalesOrderView | null>(null);
+  const [cancellingOrder, setCancellingOrder] = useState<OrderItemRow | null>(null);
+
+  const handleCancelOrder = async () => {
+    if (!cancellingOrder) return;
+    try {
+      await api<SalesOrderView>(`/pos/orders/${cancellingOrder.id}/cancel`, "POST");
+      toast.success(`Đã hủy đơn hàng ${cancellingOrder.code}`);
+      table.current?.reloadCurrentPage();
+    } catch (e: any) {
+      toast.error(e.message ?? "Không thể hủy đơn hàng");
+    } finally {
+      setCancellingOrder(null);
+    }
+  };
 
   const filterFields = useMemo<FilterField[]>(() => [
     {
@@ -176,6 +191,14 @@ export function PosOrdersPage() {
       hide: (r) => r.status !== PosOrderStatus.Paid,
       onClick: (r) => openReceipt(r.id),
     },
+    {
+      key: "cancel",
+      label: "Hủy đơn hàng",
+      icon: <Ban />,
+      variant: "destructive",
+      hide: (r) => r.status === PosOrderStatus.Paid || r.status === PosOrderStatus.Cancelled,
+      onClick: (r) => setCancellingOrder(r),
+    },
   ];
 
   return (
@@ -216,10 +239,10 @@ export function PosOrdersPage() {
 
       {/* Chi tiết đơn hàng Dialog */}
       <Dialog open={!!selectedOrderId} onOpenChange={(open) => !open && setSelectedOrderId(null)}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-4xl max-h-[88vh] overflow-y-auto sm:rounded-2xl border border-slate-200 shadow-xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between pr-6">
-              <span>Chi tiết đơn hàng {orderDetail?.code}</span>
+            <DialogTitle className="flex items-center justify-between pr-8">
+              <span className="text-base font-bold text-slate-900">Chi tiết đơn hàng {orderDetail?.code}</span>
               {orderDetail && (
                 <StatusBadge status={STATUS_LABELS[orderDetail.status] || orderDetail.status} />
               )}
@@ -229,46 +252,46 @@ export function PosOrdersPage() {
           {detailLoading || !orderDetail ? (
             <div className="py-12 text-center text-sm text-muted-foreground">Đang tải thông tin đơn hàng...</div>
           ) : (
-            <div className="flex flex-col gap-4 text-xs">
-              {/* Thông tin chung */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-100">
+            <div className="flex flex-col gap-5 text-xs">
+              {/* Thông tin chung: Không gian rộng rãi, thoáng đãng */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3.5 bg-slate-50/90 p-4.5 rounded-xl border border-slate-200/80 shadow-xs">
                 <div>
-                  <span className="text-muted-foreground">Khách hàng:</span>
-                  <p className="font-semibold text-slate-900">{orderDetail.passengerName || "Khách lẻ"}</p>
+                  <span className="text-slate-500 block text-[11px] mb-0.5">Khách hàng:</span>
+                  <p className="font-semibold text-slate-900 text-xs">{orderDetail.passengerName || "Khách lẻ"}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Số hộ chiếu:</span>
-                  <p className="font-mono font-medium text-slate-900">{orderDetail.passportNumber || "—"}</p>
+                  <span className="text-slate-500 block text-[11px] mb-0.5">Số hộ chiếu:</span>
+                  <p className="font-mono font-medium text-slate-900 text-xs">{orderDetail.passportNumber || "—"}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Chuyến bay:</span>
-                  <p className="font-semibold text-slate-900">
+                  <span className="text-slate-500 block text-[11px] mb-0.5">Chuyến bay:</span>
+                  <p className="font-semibold text-slate-900 text-xs">
                     {orderDetail.flightNumber || "—"} {orderDetail.flightDestination ? `(${orderDetail.flightDestination})` : ""}
                   </p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Thu ngân:</span>
-                  <p className="font-medium text-slate-900">{orderDetail.cashierName}</p>
+                  <span className="text-slate-500 block text-[11px] mb-0.5">Thu ngân:</span>
+                  <p className="font-medium text-slate-900 text-xs">{orderDetail.cashierName}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Cửa hàng:</span>
-                  <p className="font-medium text-slate-900">{orderDetail.warehouseName}</p>
+                  <span className="text-slate-500 block text-[11px] mb-0.5">Cửa hàng:</span>
+                  <p className="font-medium text-slate-900 text-xs">{orderDetail.warehouseName}</p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Thời gian tạo:</span>
-                  <p className="font-medium text-slate-900">
+                  <span className="text-slate-500 block text-[11px] mb-0.5">Thời gian tạo:</span>
+                  <p className="font-medium text-slate-900 text-xs">
                     {new Date(orderDetail.createdAt).toLocaleString("vi-VN")}
                   </p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Loại hành khách:</span>
-                  <p className="font-medium text-slate-900 capitalize">
+                  <span className="text-slate-500 block text-[11px] mb-0.5">Loại hành khách:</span>
+                  <p className="font-medium text-slate-900 capitalize text-xs">
                     {orderDetail.passengerType === "departure" ? "Xuất cảnh" : orderDetail.passengerType === "transit" ? "Quá cảnh" : "Nhập cảnh"}
                   </p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Tổng tiền:</span>
-                  <p className="font-bold text-sm text-primary">
+                  <span className="text-slate-500 block text-[11px] mb-0.5">Tổng tiền:</span>
+                  <p className="font-bold text-sm text-[#1657CB]">
                     {new Intl.NumberFormat("vi-VN").format(orderDetail.totalAmount)} ₫
                   </p>
                 </div>
@@ -335,26 +358,41 @@ export function PosOrdersPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {orderDetail.payments.map((p) => (
-                          <tr key={p.id}>
-                            <td className="py-2 px-3 text-muted-foreground">
-                              {new Date(p.attemptedAt).toLocaleTimeString("vi-VN")}
-                            </td>
-                            <td className="py-2 px-3 font-medium">
-                              {p.paymentMethod === "qr" ? "QR Ví điện tử" : "Thẻ ngân hàng"}
-                            </td>
-                            <td className="py-2 px-3 text-right font-medium">
-                              {new Intl.NumberFormat("vi-VN").format(p.amount)} ₫
-                            </td>
-                            <td className="py-2 px-3">
-                              <StatusBadge status={p.status === "success" ? "Thành công" : p.status === "failed" ? "Bị từ chối" : "Đang xử lý"} />
-                            </td>
-                            <td className="py-2 px-3 text-muted-foreground text-[11px]">
-                              {p.referenceCode && <span>Mã: {p.referenceCode}</span>}
-                              {p.failureReason && <span className="text-destructive"> ({p.failureReason})</span>}
-                            </td>
-                          </tr>
-                        ))}
+                        {orderDetail.payments.map((p) => {
+                          const isQr = (p.method || (p as any).paymentMethod) === "qr";
+                          const statusLabel =
+                            p.status === "success"
+                              ? "Thành công"
+                              : p.status === "failed"
+                              ? "Bị từ chối"
+                              : p.status === "cancelled"
+                              ? "Đã hủy"
+                              : "Đang xử lý";
+                          return (
+                            <tr key={p.id}>
+                              <td className="py-2 px-3 text-muted-foreground whitespace-nowrap">
+                                {new Date(p.attemptedAt).toLocaleTimeString("vi-VN")}
+                              </td>
+                              <td className="py-2 px-3 font-medium whitespace-nowrap">
+                                {isQr ? "QR Ví điện tử" : "Thẻ ngân hàng"}
+                              </td>
+                              <td className="py-2 px-3 text-right font-medium whitespace-nowrap">
+                                {new Intl.NumberFormat("vi-VN").format(p.amount)} ₫
+                              </td>
+                              <td className="py-2 px-3 whitespace-nowrap">
+                                <StatusBadge status={statusLabel} />
+                              </td>
+                              <td className="py-2 px-3 text-muted-foreground text-[11px]">
+                                {p.referenceCode && <span className="font-mono text-slate-700">Mã: {p.referenceCode}</span>}
+                                {p.failureReason && (
+                                  <span className="text-rose-600 font-medium">
+                                    {p.referenceCode ? " • " : ""}{p.failureReason}
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -364,6 +402,26 @@ export function PosOrdersPage() {
           )}
 
           <DialogFooter className="mt-4 gap-2">
+            {orderDetail && (orderDetail.status === PosOrderStatus.Draft || orderDetail.status === PosOrderStatus.PendingPayment) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="text-destructive hover:bg-destructive/10 border-destructive/30 mr-auto"
+                onClick={async () => {
+                  try {
+                    await api<SalesOrderView>(`/pos/orders/${orderDetail.id}/cancel`, "POST");
+                    toast.success(`Đã hủy đơn hàng ${orderDetail.code}`);
+                    setSelectedOrderId(null);
+                    table.current?.reloadCurrentPage();
+                  } catch (e: any) {
+                    toast.error(e.message ?? "Không thể hủy đơn");
+                  }
+                }}
+              >
+                <Ban className="size-4 mr-1.5" /> Hủy đơn này
+              </Button>
+            )}
             {orderDetail?.status === PosOrderStatus.Paid && (
               <Button
                 type="button"
@@ -391,6 +449,17 @@ export function PosOrdersPage() {
           onClose={() => setReceiptOrder(null)}
         />
       )}
+
+      {/* Xác nhận hủy đơn */}
+      <ConfirmDialog
+        open={!!cancellingOrder}
+        onOpenChange={(o) => !o && setCancellingOrder(null)}
+        destructive
+        title={`Hủy đơn hàng ${cancellingOrder?.code}?`}
+        description={`Đơn hàng (${new Intl.NumberFormat("vi-VN").format(cancellingOrder?.totalAmount ?? 0)} ₫) sẽ được chuyển sang trạng thái "Đã hủy".`}
+        confirmLabel="Hủy đơn hàng"
+        onConfirm={handleCancelOrder}
+      />
     </>
   );
 }

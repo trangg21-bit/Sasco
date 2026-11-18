@@ -1,5 +1,16 @@
-import { useState } from "react";
-import { CheckCircle2, RotateCcw, ShieldCheck, AlertTriangle, Info, Sparkles, Megaphone } from "lucide-react";
+import { useState, useRef } from "react";
+import {
+  CheckCircle2,
+  RotateCcw,
+  ShieldCheck,
+  AlertTriangle,
+  Info,
+  Sparkles,
+  Megaphone,
+  Barcode,
+  BookOpen,
+  ScanLine,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +19,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Panel } from "@/components/app/PageHeader";
 import { DateField, displayDate } from "@/components/common/DateField";
 import { PosPassengerType, type SalesOrderView } from "@/lib/admin-api";
+import {
+  BoardingPassScannerDialog,
+  type ParsedBoardingPass,
+} from "./BoardingPassScannerDialog";
+import {
+  PassportReaderDialog,
+  type ParsedPassport,
+} from "./PassportReaderDialog";
 
 interface PassengerFormProps {
   order: SalesOrderView | null;
@@ -40,12 +59,15 @@ const PRESET_GD2 = {
 
 export function PassengerForm({ order, warehouseId, loading, onSubmit }: PassengerFormProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [showBoardingScanner, setShowBoardingScanner] = useState(false);
+  const [showPassportReader, setShowPassportReader] = useState(false);
+  const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [name, setName] = useState("");
   const [passport, setPassport] = useState("");
   const [expiry, setExpiry] = useState("");
   const [nationality, setNationality] = useState("Việt Nam");
   const [dob, setDob] = useState("");
-  const [type, setType] = useState<string>(PosPassengerType.Departure);
+  const [type, setType] = useState<string>("");
   const [flight, setFlight] = useState("");
   const [dest, setDest] = useState("");
 
@@ -55,9 +77,57 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
     setExpiry("");
     setNationality("Việt Nam");
     setDob("");
-    setType(PosPassengerType.Departure);
+    setType("");
     setFlight("");
     setDest("");
+    if (clickTimerRef.current) {
+      clearTimeout(clickTimerRef.current);
+      clickTimerRef.current = null;
+    }
+  };
+
+  const handleSecretTitleClick = (e: React.MouseEvent) => {
+    if (e.detail === 2) {
+      if (clickTimerRef.current) {
+        clearTimeout(clickTimerRef.current);
+        clickTimerRef.current = null;
+      }
+      applyPreset(PRESET_GD2);
+      toast.success("Đã điền Mẫu GD2 (Quá cảnh)", { id: "preset-toast" });
+      return;
+    }
+
+    if (e.detail === 1) {
+      if (clickTimerRef.current) {
+        clearTimeout(clickTimerRef.current);
+      }
+      clickTimerRef.current = setTimeout(() => {
+        applyPreset(PRESET_GD1);
+        toast.success("Đã điền Mẫu GD1 (Xuất cảnh)", { id: "preset-toast" });
+        clickTimerRef.current = null;
+      }, 280);
+    }
+  };
+
+  const handleApplyBoardingPass = (data: ParsedBoardingPass) => {
+    setName(data.passengerName);
+    setFlight(data.flightNumber);
+    setDest(data.flightDestination);
+    setType(data.passengerType);
+    toast.success(`Đã quét Boarding Pass: ${data.flightNumber} - ${data.passengerName}`);
+  };
+
+  const handleApplyPassport = (data: ParsedPassport) => {
+    setName(data.passengerName);
+    setPassport(data.passportNumber);
+    setExpiry(data.passportExpiry);
+    if (data.dateOfBirth) setDob(data.dateOfBirth);
+    if (data.nationality) setNationality(data.nationality);
+    if (data.isExpired) {
+      toast.error(`Cảnh báo: Hộ chiếu ${data.passportNumber} đã hết hạn (${data.passportExpiry})!`);
+    } else {
+      toast.success(`Đã đọc Hộ chiếu: ${data.passportNumber} - ${data.passengerName}`);
+    }
   };
 
   const applyPreset = (preset: typeof PRESET_GD1) => {
@@ -76,6 +146,10 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
     if (!warehouseId) return;
     if (!expiry) {
       toast.error("Vui lòng chọn hạn hộ chiếu");
+      return;
+    }
+    if (!type) {
+      toast.error("Vui lòng chọn loại khách");
       return;
     }
     onSubmit({
@@ -251,135 +325,159 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
   }
 
   return (
-    <Panel
-      title="1. Tiếp nhận khách & Thông tin chuyến bay"
-      action={
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs"
-            disabled={loading}
-            onClick={resetForm}
+    <>
+      <Panel
+        title={
+          <span
+            onClick={handleSecretTitleClick}
+            className="cursor-default select-none"
           >
-            <RotateCcw className="size-3 mr-1" /> Đặt lại
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100"
-            onClick={() => applyPreset(PRESET_GD1)}
-          >
-            <Sparkles className="size-3 mr-1 text-sky-600" /> Mẫu GD1 (Xuất cảnh)
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
-            onClick={() => applyPreset(PRESET_GD2)}
-          >
-            <Sparkles className="size-3 mr-1 text-indigo-600" /> Mẫu GD2 (Quá cảnh)
-          </Button>
-        </div>
-      }
-    >
-      <form onSubmit={handleSubmit} className="p-4 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="psg-name" className="text-xs">Họ và tên hành khách</Label>
-            <Input
-              id="psg-name"
-              placeholder="VD: NGUYEN VAN ANH"
-              value={name}
-              onChange={(e) => setName(e.target.value.toUpperCase())}
-              className="text-xs uppercase"
-              required
-            />
+            1. Tiếp nhận khách & Thông tin chuyến bay
+          </span>
+        }
+        action={
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setShowBoardingScanner(true)}
+              className="h-7.5 text-xs bg-[#1657CB] hover:bg-[#1249AF] text-white shadow-xs font-semibold px-3 flex items-center gap-1.5"
+            >
+              <Barcode className="size-3.5" />
+              <span>Quét Boarding Pass</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowPassportReader(true)}
+              className="h-7.5 text-xs border-blue-200 text-blue-700 bg-blue-50/70 hover:bg-blue-100/70 font-medium px-2.5 flex items-center gap-1.5"
+            >
+              <BookOpen className="size-3.5" />
+              <span>Đọc Hộ chiếu</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7.5 text-xs text-slate-600 hover:text-slate-900 px-2.5"
+              disabled={loading}
+              onClick={resetForm}
+            >
+              <RotateCcw className="size-3 mr-1" /> Đặt lại
+            </Button>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="psg-passport" className="text-xs">Số hộ chiếu</Label>
-            <Input
-              id="psg-passport"
-              placeholder="VD: B1234567"
-              value={passport}
-              onChange={(e) => setPassport(e.target.value.toUpperCase())}
-              className="text-xs font-mono uppercase"
-              required
-            />
+        }
+      >
+        <form onSubmit={handleSubmit} className="p-4 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="psg-name" className="text-xs">Họ và tên hành khách</Label>
+              <Input
+                id="psg-name"
+                placeholder="VD: NGUYEN VAN ANH"
+                value={name}
+                onChange={(e) => setName(e.target.value.toUpperCase())}
+                className="text-xs uppercase"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="psg-passport" className="text-xs">Số hộ chiếu</Label>
+              <Input
+                id="psg-passport"
+                placeholder="VD: B1234567"
+                value={passport}
+                onChange={(e) => setPassport(e.target.value.toUpperCase())}
+                className="text-xs font-mono uppercase"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="psg-expiry" className="text-xs">
+                Hạn hộ chiếu <span className="text-destructive">*</span>
+              </Label>
+              <DateField
+                id="psg-expiry"
+                value={expiry}
+                onChange={(v) => setExpiry(v ?? "")}
+                placeholder="dd/mm/yyyy"
+                clearable={false}
+              />
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="psg-expiry" className="text-xs">
-              Hạn hộ chiếu <span className="text-destructive">*</span>
-            </Label>
-            <DateField
-              id="psg-expiry"
-              value={expiry}
-              onChange={(v) => setExpiry(v ?? "")}
-              placeholder="dd/mm/yyyy"
-              clearable={false}
-            />
-          </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="psg-dob" className="text-xs">Ngày sinh (tính tuổi)</Label>
-            <DateField
-              id="psg-dob"
-              value={dob}
-              onChange={(v) => setDob(v ?? "")}
-              placeholder="dd/mm/yyyy"
-              min="1920-01-01"
-              max={new Date().toISOString().split("T")[0]}
-              clearable={false}
-            />
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="psg-dob" className="text-xs">Ngày sinh (tính tuổi)</Label>
+              <DateField
+                id="psg-dob"
+                value={dob}
+                onChange={(v) => setDob(v ?? "")}
+                placeholder="dd/mm/yyyy"
+                min="1920-01-01"
+                max={new Date().toISOString().split("T")[0]}
+                clearable={false}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="psg-type" className="text-xs">Loại khách</Label>
+              <Select value={type} onValueChange={setType}>
+                <SelectTrigger id="psg-type" className="text-xs">
+                  <SelectValue placeholder="Chọn loại khách" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={PosPassengerType.Departure}>Xuất cảnh (Departure)</SelectItem>
+                  <SelectItem value={PosPassengerType.Transit}>Quá cảnh (Transit)</SelectItem>
+                  <SelectItem value={PosPassengerType.Arrival}>Nhập cảnh (Arrival)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="psg-flight" className="text-xs">Số hiệu chuyến bay</Label>
+              <Input
+                id="psg-flight"
+                placeholder="VD: VN123"
+                value={flight}
+                onChange={(e) => setFlight(e.target.value.toUpperCase())}
+                className="text-xs font-mono uppercase"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="psg-dest" className="text-xs">Điểm đến</Label>
+              <Input
+                id="psg-dest"
+                placeholder="VD: Tokyo Narita"
+                value={dest}
+                onChange={(e) => setDest(e.target.value)}
+                className="text-xs"
+                required
+              />
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="psg-type" className="text-xs">Loại khách</Label>
-            <Select value={type} onValueChange={setType}>
-              <SelectTrigger id="psg-type" className="text-xs">
-                <SelectValue placeholder="Chọn loại khách" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={PosPassengerType.Departure}>Xuất cảnh (Departure)</SelectItem>
-                <SelectItem value={PosPassengerType.Transit}>Quá cảnh (Transit)</SelectItem>
-                <SelectItem value={PosPassengerType.Arrival}>Nhập cảnh (Arrival)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="psg-flight" className="text-xs">Số hiệu chuyến bay</Label>
-            <Input
-              id="psg-flight"
-              placeholder="VD: VN123"
-              value={flight}
-              onChange={(e) => setFlight(e.target.value.toUpperCase())}
-              className="text-xs font-mono uppercase"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="psg-dest" className="text-xs">Điểm đến</Label>
-            <Input
-              id="psg-dest"
-              placeholder="VD: Tokyo Narita"
-              value={dest}
-              onChange={(e) => setDest(e.target.value)}
-              className="text-xs"
-              required
-            />
-          </div>
-        </div>
 
-        <div className="flex justify-end pt-2">
-          <Button type="submit" disabled={loading || !warehouseId} className="h-9 text-xs">
-            {loading ? "Đang mở giao dịch..." : "Mở giao dịch bán hàng"}
-          </Button>
-        </div>
-      </form>
-    </Panel>
+          <div className="flex justify-end pt-2">
+            <Button type="submit" disabled={loading || !warehouseId} className="h-9 text-xs">
+              {loading ? "Đang mở giao dịch..." : "Mở giao dịch bán hàng"}
+            </Button>
+          </div>
+        </form>
+      </Panel>
+
+      {/* Dialog Quét Boarding Pass */}
+      <BoardingPassScannerDialog
+        open={showBoardingScanner}
+        onClose={() => setShowBoardingScanner(false)}
+        onApply={handleApplyBoardingPass}
+      />
+
+      {/* Dialog Đọc Hộ chiếu */}
+      <PassportReaderDialog
+        open={showPassportReader}
+        onClose={() => setShowPassportReader(false)}
+        onApply={handleApplyPassport}
+      />
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CreditCard, QrCode, FileText, Ban, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { CreditCard, QrCode, FileText, Ban, CheckCircle2, XCircle, Clock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -14,6 +14,7 @@ interface PaymentPanelProps {
   onSimulate: (attemptId: string, success: boolean, reason?: string) => Promise<unknown>;
   onCancel: () => Promise<unknown>;
   onReceiptOpen: () => void;
+  onNewOrder?: () => void;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -30,6 +31,7 @@ export function PaymentPanel({
   onSimulate,
   onCancel,
   onReceiptOpen,
+  onNewOrder,
 }: PaymentPanelProps) {
   const [activeDialog, setActiveDialog] = useState<"qr" | "card" | null>(null);
   const [attemptData, setAttemptData] = useState<{ attemptId: string; amount: number; method: string; qrData?: string } | null>(null);
@@ -150,14 +152,38 @@ export function PaymentPanel({
             >
               <FileText className="size-4 mr-2" /> Xem / In biên lai bán hàng
             </Button>
+
+            {onNewOrder && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-10 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                onClick={onNewOrder}
+              >
+                <RefreshCw className="size-4 mr-2" /> Tạo giao dịch mới
+              </Button>
+            )}
           </div>
         )}
 
         {/* Khi đã hủy */}
         {isCancelled && (
-          <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex items-center gap-2">
-            <XCircle className="size-4 shrink-0 text-rose-600" />
-            <span>Đơn hàng đã bị hủy. Mã RFID và số tồn kho được giữ nguyên.</span>
+          <div className="space-y-3">
+            <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex items-center gap-2">
+              <XCircle className="size-4 shrink-0 text-rose-600" />
+              <span>Đơn hàng đã bị hủy. Mã RFID và số tồn kho được giữ nguyên.</span>
+            </div>
+
+            {onNewOrder && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-10 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                onClick={onNewOrder}
+              >
+                <RefreshCw className="size-4 mr-2" /> Tạo giao dịch mới
+              </Button>
+            )}
           </div>
         )}
 

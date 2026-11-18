@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { CreditCard, ShieldCheck } from "lucide-react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { CreditCard, ShieldCheck, Clock, AlertCircle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -29,29 +29,72 @@ export function CardPaymentDialog({
 }: CardPaymentDialogProps) {
   const [cardNumber, setCardNumber] = useState("");
   const [processing, setProcessing] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(90);
+  const settledRef = useRef(false);
 
   const formatMoney = (val: number) =>
     new Intl.NumberFormat("vi-VN").format(val) + " ₫";
 
+  const formatTimer = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  };
+
+  const handleResolve = useCallback(
+    async (success: boolean, reason?: string) => {
+      if (settledRef.current) return;
+      settledRef.current = true;
+      setProcessing(true);
+      try {
+        await onSimulate(attemptId, success, reason);
+      } finally {
+        setProcessing(false);
+        onClose();
+      }
+    },
+    [attemptId, onSimulate, onClose]
+  );
+
+  // Đếm ngược thời gian quẹt thẻ (mặc định 90 giây)
+  useEffect(() => {
+    if (!open) return;
+    settledRef.current = false;
+    setTimeLeft(90);
+
+    const interval = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          handleResolve(false, "Quá thời gian quẹt thẻ (Timeout)");
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [open, handleResolve]);
+
   const handleConfirm = async () => {
     const clean = cardNumber.replace(/\s+/g, "");
-    setProcessing(true);
-    try {
-      if (clean.endsWith("0002") || clean === "4000000000000002") {
-        await onSimulate(attemptId, false, "Thẻ bị từ chối (Lỗi số dư hoặc hạn mức giao dịch)");
-      } else {
-        await onSimulate(attemptId, true);
-      }
-      onClose();
-    } finally {
-      setProcessing(false);
+    if (clean.endsWith("0002") || clean === "4000000000000002") {
+      await handleResolve(false, "Thẻ bị từ chối (Lỗi số dư hoặc hạn mức giao dịch)");
+    } else {
+      await handleResolve(true);
     }
   };
 
+  const handleCancel = async () => {
+    await handleResolve(false, "Thu ngân hủy giao dịch quẹt thẻ");
+  };
+
+  const isWarningTime = timeLeft <= 20;
+
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && handleCancel()}>
       {/* Dialog chuẩn tone màu hệ thống SASCO: nền trắng, bo góc sm:rounded-2xl */}
-      <DialogContent className="max-w-xl p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-lg">
+      <DialogContent className="max-w-xl p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-xl">
         {/* Header chuẩn SASCO: Nền trắng với border-b thanh lịch */}
         <div className="flex items-center justify-between border-b border-slate-200/90 bg-slate-50/50 px-6 py-4.5 pr-12">
           <div className="flex items-center gap-3">
@@ -71,14 +114,38 @@ export function CardPaymentDialog({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-blue-50 text-[#1657CB] px-3 py-1.5 rounded-full text-xs font-medium border border-blue-200/70 shrink-0">
-            <ShieldCheck className="size-3.5 text-[#1657CB]" />
-            <span>EMV / Contactless</span>
+          <div className="flex items-center gap-2">
+            {/* Badge đếm ngược thời gian */}
+            <div
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-medium border transition-colors ${
+                isWarningTime
+                  ? "bg-rose-50 text-rose-700 border-rose-200 animate-pulse"
+                  : "bg-blue-50 text-[#1657CB] border-blue-200/70"
+              }`}
+            >
+              <Clock className="size-3.5 shrink-0" />
+              <span>
+                Hiệu lực: <strong>{formatTimer(timeLeft)}</strong>
+              </span>
+            </div>
+
+            <div className="hidden sm:flex items-center gap-1.5 bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 shrink-0">
+              <ShieldCheck className="size-3.5 text-slate-500" />
+              <span>EMV / EDC</span>
+            </div>
           </div>
         </div>
 
         {/* Thân popup */}
         <div className="p-6 space-y-5 bg-white">
+          {/* Cảnh báo khi sắp hết giờ */}
+          {isWarningTime && (
+            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
+              <AlertCircle className="size-4 shrink-0 text-amber-600" />
+              <span>Giao dịch sắp hết thời gian chờ quẹt thẻ. Vui lòng quẹt thẻ trên máy EDC ngay.</span>
+            </div>
+          )}
+
           {/* Mô phỏng thẻ thanh toán chuẩn tone Xanh Navy SASCO */}
           <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0c2a5c] via-[#1249AF] to-[#1657CB] p-6 text-white shadow-md border border-blue-900/30">
             {/* Hiệu ứng sóng ánh sáng nhẹ thương hiệu */}
@@ -123,8 +190,9 @@ export function CardPaymentDialog({
               value={cardNumber}
               onChange={(e) => setCardNumber(e.target.value)}
               className="font-mono text-sm h-10 tracking-wider"
-              placeholder="VD: 4111 1111 1111 1111"
+              placeholder="VD: 4111 1111 1111 1111 (đuôi 0002 để giả lập từ chối)"
               autoFocus
+              disabled={processing}
             />
           </div>
         </div>
@@ -135,7 +203,7 @@ export function CardPaymentDialog({
             type="button"
             variant="outline"
             size="sm"
-            onClick={onClose}
+            onClick={handleCancel}
             disabled={processing}
             className="text-xs font-medium h-9 px-4 border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-xs"
           >

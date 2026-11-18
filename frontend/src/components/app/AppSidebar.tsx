@@ -119,17 +119,6 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
           ) : (
             <div className="relative flex items-center justify-center px-2 py-1">
               <img src={logo} alt="SASCO" className="h-8 w-auto object-contain brightness-0 invert drop-shadow-xs" />
-              {/* Dải lụa vàng cong nhẹ dưới chữ SASCO theo đúng nhận diện thương hiệu */}
-              <svg className="pointer-events-none absolute -bottom-1 right-1 h-3 w-12" viewBox="0 0 48 12" fill="none">
-                <path d="M2 10 Q 24 10 46 2" stroke="url(#goldCurve)" strokeWidth="2.2" strokeLinecap="round" />
-                <defs>
-                  <linearGradient id="goldCurve" x1="0%" y1="100%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#E5B869" stopOpacity="0.2" />
-                    <stop offset="50%" stopColor="#F5D07A" stopOpacity="0.9" />
-                    <stop offset="100%" stopColor="#DFAD51" stopOpacity="1" />
-                  </linearGradient>
-                </defs>
-              </svg>
             </div>
           )}
         </Link>

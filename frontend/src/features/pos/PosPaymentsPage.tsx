@@ -30,6 +30,7 @@ const METHOD_LABELS: Record<string, { label: string; icon: typeof CreditCard }> 
 const STATUS_LABELS: Record<string, string> = {
   [PosPaymentStatus.Success]: "Thành công",
   [PosPaymentStatus.Failed]: "Bị từ chối",
+  [PosPaymentStatus.Cancelled]: "Đã hủy",
   [PosPaymentStatus.Pending]: "Đang xử lý",
 };
 
@@ -66,6 +67,7 @@ export function PosPaymentsPage() {
         { value: "all", label: "Tất cả trạng thái" },
         { value: PosPaymentStatus.Success, label: "Thành công" },
         { value: PosPaymentStatus.Failed, label: "Bị từ chối" },
+        { value: PosPaymentStatus.Cancelled, label: "Đã hủy" },
         { value: PosPaymentStatus.Pending, label: "Đang xử lý" },
       ],
     },

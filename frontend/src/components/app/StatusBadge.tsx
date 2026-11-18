@@ -37,6 +37,8 @@ const statusTone: Record<string, Tone> = {
   "Chờ thanh toán": "warning",
   "Thành công": "success",
   "Bị từ chối": "danger",
+  "Thất bại": "danger",
+  "Đang xử lý": "warning",
   "Tem ngoài hệ thống": "neutral",
   "Kho khác": "info",
   "Chưa xác minh": "warning",

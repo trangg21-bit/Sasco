@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ShoppingCart, RefreshCw, Store } from "lucide-react";
-import { SubHeader } from "@/components/common";
+import { SubHeader, ConfirmDialog } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { useWorkspace } from "@/components/app/workspace";
 import { usePosOrder } from "./hooks/usePosOrder";
@@ -8,6 +8,7 @@ import { PassengerForm } from "./components/PassengerForm";
 import { OrderLines } from "./components/OrderLines";
 import { PaymentPanel } from "./components/PaymentPanel";
 import { ReceiptDialog } from "./components/ReceiptDialog";
+import { PosOrderStatus } from "@/lib/admin-api";
 
 export function PosPage() {
   const auth = useAuth();
@@ -17,6 +18,33 @@ export function PosPage() {
 
   const pos = usePosOrder();
   const [showReceipt, setShowReceipt] = useState(false);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+
+  const handleCreateNewOrder = async () => {
+    if (!pos.order) {
+      pos.resetOrder();
+      return;
+    }
+    // Nếu đơn đã thanh toán hoặc đã hủy -> reset ngay mở giao dịch mới
+    if (pos.order.status === PosOrderStatus.Paid || pos.order.status === PosOrderStatus.Cancelled) {
+      pos.resetOrder();
+      return;
+    }
+    // Nếu đơn trống (chưa có sản phẩm nào) -> tự động hủy luôn và reset
+    if (pos.order.totalAmount === 0 && (!pos.order.items || pos.order.items.length === 0)) {
+      await pos.cancelOrder();
+      pos.resetOrder();
+      return;
+    }
+    // Đơn có sản phẩm nhưng chưa thanh toán -> mở popup xác nhận hủy để tạo mới
+    setConfirmCancelOpen(true);
+  };
+
+  const handleConfirmCancelAndNew = async () => {
+    setConfirmCancelOpen(false);
+    await pos.cancelOrder();
+    pos.resetOrder();
+  };
 
   const subHeaderActions = pos.order
     ? [
@@ -25,7 +53,7 @@ export function PosPage() {
           icon: <RefreshCw />,
           variant: "outline" as const,
           disabled: () => pos.loading,
-          onClick: pos.resetOrder,
+          onClick: handleCreateNewOrder,
         },
       ]
     : [];
@@ -78,6 +106,7 @@ export function PosPage() {
             onSimulate={pos.simulatePayment}
             onCancel={pos.cancelOrder}
             onReceiptOpen={() => setShowReceipt(true)}
+            onNewOrder={handleCreateNewOrder}
           />
         </div>
       </div>
@@ -89,6 +118,16 @@ export function PosPage() {
           onClose={() => setShowReceipt(false)}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmCancelOpen}
+        onOpenChange={setConfirmCancelOpen}
+        destructive
+        title={`Hủy đơn ${pos.order?.code} để tạo giao dịch mới?`}
+        description={`Đơn hàng này chưa hoàn tất thanh toán (${new Intl.NumberFormat("vi-VN").format(pos.order?.totalAmount ?? 0)} ₫). Tiếp tục sẽ tự động cập nhật đơn này sang trạng thái "Đã hủy" và mở giao dịch mới.`}
+        confirmLabel="Hủy đơn & Tạo mới"
+        onConfirm={handleConfirmCancelAndNew}
+      />
     </>
   );
 }
