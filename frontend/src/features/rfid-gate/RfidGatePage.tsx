@@ -226,7 +226,7 @@ export function RfidGatePage() {
             />
             <span>
               {connected
-                ? "Cổng COM11 đang truyền nhận"
+                ? "Đầu đọc RFID đang truyền nhận"
                 : "Thiết bị chưa kết nối"}
             </span>
           </div>

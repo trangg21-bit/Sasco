@@ -19,6 +19,7 @@ import { GateStorageKey, gatePreferenceKey, readGatePreference, saveGatePreferen
 import { GateMonitoringContext } from "./gate-monitoring-context";
 
 const GATE_VERIFY_INTERVAL_MS = 30_000;
+const GATE_UI_INTERVAL_MS = 200;
 function useGateMonitorState() {
   const lastVerify = useRef(new Map<string, number>());
   const [capturingEpcs, setCapturingEpcs] = useState(false);
@@ -74,8 +75,10 @@ function useGateMonitorState() {
   // Trạng thái backend
   const [backendOnline, setBackendOnline] = useState(true);
   const inFlight = useRef(new Set<string>());
+  const duplicateReads = useRef(new Map<string, {count:number;lastSeenAt:Date;rawFrame:string}>());
+  const duplicateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; gateAlarm.stop(); }; }, []);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; if (duplicateTimer.current !== null) clearTimeout(duplicateTimer.current); gateAlarm.stop(); }; }, []);
 
   // Khởi tạo kho mặc định
   useEffect(() => {
@@ -101,7 +104,17 @@ function useGateMonitorState() {
       const key = `${selectedWarehouseId}:${gateName}:${epc}`;
       const previous = lastVerify.current.get(key);
       if (inFlight.current.has(key) || (previous !== undefined && now.getTime() - previous < GATE_VERIFY_INTERVAL_MS)) {
-        setReadItems((items) => items.map((item) => item.epc === epc ? { ...item, lastSeenAt: now, readCount: item.readCount + 1, rawFrame: report.raw } : item));
+        const pending = duplicateReads.current.get(epc);
+        duplicateReads.current.set(epc, {count:(pending?.count ?? 0)+1,lastSeenAt:now,rawFrame:report.raw});
+        if (duplicateTimer.current === null) duplicateTimer.current = setTimeout(() => {
+          duplicateTimer.current = null;
+          const updates = duplicateReads.current;
+          duplicateReads.current = new Map();
+          if (alive.current) setReadItems(items => items.map(item => {
+            const update = updates.get(item.epc);
+            return update ? {...item,lastSeenAt:update.lastSeenAt,readCount:item.readCount+update.count,rawFrame:update.rawFrame} : item;
+          }));
+        }, GATE_UI_INTERVAL_MS);
         return;
       }
       inFlight.current.add(key);

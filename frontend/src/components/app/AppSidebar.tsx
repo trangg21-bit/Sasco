@@ -62,6 +62,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
     const link = (
       <Link
         to={item.to}
+        preload="intent"
         aria-label={item.label}
         search={
           isAuditItem && auditActive && typeof session === "string"

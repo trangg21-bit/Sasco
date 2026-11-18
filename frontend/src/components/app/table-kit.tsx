@@ -283,17 +283,8 @@ export function pageWindow(page: number, pageCount: number): (number | "…")[] 
 export function TablePagination({ page, pageCount, total, pageSize, setPage, setPageSize }: {
   page: number; pageCount: number; total: number; pageSize: number; setPage: (p: number) => void; setPageSize: (n: number) => void;
 }) {
-  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const to = Math.min(page * pageSize, total);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/50 px-5 py-3 text-sm text-slate-600">
-      <span>
-        Hiển thị{" "}
-        <span className="num font-semibold text-slate-900">
-          {from}–{to}
-        </span>{" "}
-        trên <span className="num font-semibold text-slate-900">{total}</span> dòng
-      </span>
+    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200/80 bg-slate-50/50 px-5 py-3 text-sm text-slate-600">
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
           <span>Số dòng</span>

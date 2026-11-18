@@ -8,6 +8,7 @@ import {
   type CarinaSerialPort,
 } from "@/lib/carina-reader";
 import { readGatePreference, saveGatePreference, forgetGatePreference } from "../gate-preferences";
+const SERIAL_UI_INTERVAL_MS = 200;
 
 export function useGateSerialReader({
   onFrame,
@@ -84,6 +85,19 @@ export function useGateSerialReader({
 
     let port: CarinaSerialPort | null = null;
     let opened = false;
+    let uiTimer: ReturnType<typeof setTimeout> | undefined;
+    let pendingFrames = 0;
+    let latestLine = "";
+    let receivedAt: Date | null = null;
+    const flushUi = () => {
+      uiTimer = undefined;
+      if (!mountedRef.current || sessionRef.current !== current) return;
+      setLastRaw(latestLine);
+      setLastReceivedAt(receivedAt);
+      const count = pendingFrames;
+      pendingFrames = 0;
+      if (count) setFrameCount(value => value + count);
+    };
 
     try {
       if (restore) {
@@ -115,6 +129,18 @@ export function useGateSerialReader({
         throw new Error("Cổng serial không cung cấp luồng đọc dữ liệu.");
       }
 
+      // Đánh thức đầu đọc vào chế độ quét Gen2 Inventory (phòng trường hợp đầu đọc bị dừng bởi tool cấu hình)
+      if (port.writable) {
+        try {
+          const writer = port.writable.getWriter();
+          const encoder = new TextEncoder();
+          await writer.write(encoder.encode(">f\r\n"));
+          writer.releaseLock();
+        } catch {
+          // Bỏ qua lỗi gửi lệnh đánh thức nếu cổng không hỗ trợ ghi
+        }
+      }
+
       const reader = port.readable.getReader();
       current.reader = reader;
 
@@ -136,14 +162,15 @@ export function useGateSerialReader({
 
         for (const line of lines) {
           if (!mountedRef.current || current.stop) break;
-          setLastRaw(line);
-          setLastReceivedAt(new Date());
+          latestLine = line;
+          receivedAt = new Date();
 
           const report = parseCarinaReport(line);
           if (report) {
-            setFrameCount((c) => c + 1);
+            pendingFrames++;
             onFrameRef.current(report);
           }
+          if (uiTimer === undefined) uiTimer = setTimeout(flushUi, SERIAL_UI_INTERVAL_MS);
         }
       }
     } catch (err: unknown) {
@@ -157,10 +184,12 @@ export function useGateSerialReader({
             ? err.message
             : "Lỗi kết nối thiết bị qua cổng serial.";
         setError(
-          `${msg}. Đảm bảo COM11 không bị chiếm dụng bởi ứng dụng khác (Hercules, Terminal...).`,
+          `${msg}. Cổng có thể đang được Hercules, Carina Control hoặc tab SASCO khác sử dụng; cũng có thể thiết bị/driver vừa ngắt kết nối. Đóng kết nối ở nơi khác rồi chọn lại đầu chuyển USB-to-Serial hiện có trên Windows.`,
         );
       }
     } finally {
+      if (uiTimer !== undefined) clearTimeout(uiTimer);
+      flushUi();
       current.reader?.releaseLock();
       try {
         if (opened) await port?.close();

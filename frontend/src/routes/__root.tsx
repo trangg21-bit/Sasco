@@ -15,6 +15,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppSidebar } from "@/components/app/AppSidebar";
 import { AppHeader } from "@/components/app/AppHeader";
+import { NavigationLoading } from "@/components/app/NavigationLoading";
 import { WorkspaceProvider } from "@/components/app/workspace";
 import { useState } from "react";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -156,6 +157,7 @@ function RootComponent() {
             <GateMonitoringProvider>
             <OnboardingProvider>
               <div className="flex min-h-screen w-full bg-background">
+                <NavigationLoading />
                 <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
                 <div
                   className="relative flex min-w-0 flex-1 flex-col bg-cover bg-[right_top] bg-fixed bg-no-repeat overflow-hidden"

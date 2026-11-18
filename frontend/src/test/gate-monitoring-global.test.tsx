@@ -21,6 +21,11 @@ function GateControls() {
   return <button onClick={monitor.connect}>{monitor.connected ? "Đã kết nối" : "Kết nối thử"}</button>;
 }
 
+function FrameCounts() {
+  const monitor=useGateMonitoring();
+  return <><GateControls/><output aria-label="Số frame">{monitor.frameCount}</output><output aria-label="Lượt đọc">{monitor.readItems[0]?.readCount ?? 0}</output></>;
+}
+
 function CaptureControls({ onEpc }: { onEpc: (epc: string) => void }) {
   const monitor=useGateMonitoring();
   const [release,setRelease]=useState<(() => void)|null>(null);
@@ -37,6 +42,22 @@ function NavigationHarness() {
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 beforeEach(() => { vi.mocked(api).mockReset(); });
+
+it("coalesces UI updates without losing frames or duplicate read counts",async()=>{
+  let controller!:ReadableStreamDefaultController<Uint8Array>;
+  const stream=new ReadableStream<Uint8Array>({start(c){controller=c;}});
+  const close=vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator",{serial:{requestPort:vi.fn().mockResolvedValue({readable:stream,open:vi.fn().mockResolvedValue(undefined),close})}});
+  vi.stubGlobal("TextDecoder",TextDecoder);vi.stubGlobal("TextEncoder",TextEncoder);
+  Object.defineProperty(window,"isSecureContext",{value:true,configurable:true});
+  vi.mocked(api).mockResolvedValue({status:"paid",shouldAlarm:false,message:"Đã thanh toán",tag:null,alert:null});
+  const view=render(<GateMonitoringProvider><FrameCounts/></GateMonitoringProvider>);
+  fireEvent.click(screen.getByText("Kết nối thử"));await screen.findByText("Đã kết nối");
+  await act(async()=>controller.enqueue(new TextEncoder().encode(">T3000E280689400005022BDC3494C\r\n".repeat(100))));
+  await waitFor(()=>expect(screen.getByLabelText("Số frame")).toHaveTextContent(/^100$/));
+  await waitFor(()=>expect(screen.getByLabelText("Lượt đọc")).toHaveTextContent(/^100$/));
+  expect(api).toHaveBeenCalledOnce();view.unmount();await waitFor(()=>expect(close).toHaveBeenCalledOnce());
+});
 
 it("routes an explicitly captured EPC to receiving and resumes gate checks without reopening the port",async()=>{
   let controller!:ReadableStreamDefaultController<Uint8Array>;
