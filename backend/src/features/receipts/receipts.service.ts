@@ -7,6 +7,7 @@ import { likeContains, offsetOf, orderBy, Page } from "../../common/pagination";
 import { DatabaseService } from "../../database.service";
 import { InventoryService } from "../inventory/inventory.service";
 import { MovementType } from "../inventory/entities/inventory.entity";
+import { RfidStatus } from "../rfid/entities/rfid-tag.entity";
 import { RfidService } from "../rfid/rfid.service";
 import { InventoryAuditStatus as AuditStatus } from "../inventory-audits/inventory-audit.keys";
 import { ImportQuery, ReceiptExportQuery, ReceiptInput, ReceiptLineInput, ReceiptListQuery } from "./dto/receipt.dto";
@@ -17,7 +18,7 @@ import { readSheetRows } from "../../common/excel";
 
 const SELECT = `SELECT r.id, r.code, r.warehouse_id AS "warehouseId", w.name AS "warehouseName", r.supplier_name AS "supplierName",
   to_char(r.receipt_date, 'YYYY-MM-DD') AS "receiptDate", r.invoice_no AS "invoiceNo", r.note, r.status,
-  r.total_quantity AS "totalQuantity", r.total_amount::float8 AS "totalAmount",
+  r.discrepancy_reason AS "discrepancyReason", r.total_quantity AS "totalQuantity", r.total_amount::float8 AS "totalAmount",
   r.completed_at AS "completedAt", r.completed_by AS "completedBy", cu.name AS "completedByName",
   r.cancelled_at AS "cancelledAt", r.cancelled_by AS "cancelledBy", xu.name AS "cancelledByName", r.cancel_reason AS "cancelReason",
   uc.name AS "createdByName", ${auditColumns("r")}, ${softDeleteColumns("r")}
@@ -33,7 +34,8 @@ const SORTABLE = {
   totalQuantity: "r.total_quantity", totalAmount: "r.total_amount", createdByName: "uc.name", createdAt: "r.created_at", updatedAt: "r.updated_at",
 };
 
-/** Hoàn tất phiếu sinh 1 RFID cho mỗi đơn vị nhập; chặn phiếu quá lớn để giao dịch không quá nặng. */
+/** Chặn giao dịch nhận hàng quá lớn. */
+const ReceiptReference = { Type: "receipt" } as const;
 const MAX_UNITS_PER_RECEIPT = 50_000;
 const MAX_EXPORT_ROWS = 5000;
 
@@ -80,7 +82,7 @@ export class ReceiptsService {
     if (!found.rowCount) throw new NotFoundException("Không tìm thấy phiếu nhập.");
     const lines = await db.query(
       `SELECT l.id, l.receipt_id AS "receiptId", l.line_no AS "lineNo", l.sku_id AS "skuId", k.code AS "skuCode", k.name AS "skuName",
-         l.quantity, l.unit_cost::float8 AS "unitCost", l.line_amount::float8 AS "lineAmount", l.lot_no AS "lotNo",
+         l.quantity, l.received_quantity AS "receivedQuantity", l.unit_cost::float8 AS "unitCost", l.line_amount::float8 AS "lineAmount", l.lot_no AS "lotNo",
          to_char(l.expiry_date, 'YYYY-MM-DD') AS "expiryDate", ${auditColumns("l")}
        FROM sasco.receipt_lines l JOIN sasco.skus k ON k.id = l.sku_id WHERE l.receipt_id = $1 ORDER BY l.line_no`, [id]);
     return { ...found.rows[0], lines: lines.rows as ReceiptLine[] };
@@ -108,6 +110,7 @@ export class ReceiptsService {
   async update(actor: SessionUser, id: string, input: ReceiptInput): Promise<ReceiptView> {
     return this.db.transaction(async client => {
       await this.lockDraft(client, actor, id, "Chỉ sửa được phiếu ở trạng thái Nháp.");
+      if ((await client.query("SELECT 1 FROM sasco.receipt_tag_reads WHERE receipt_id=$1 LIMIT 1", [id])).rowCount) throw new ConflictException("Phiếu đã có EPC nhận hàng. Gỡ các EPC trước khi sửa nội dung phiếu.");
       await this.assertWarehouse(client, actor, input.warehouseId);
       await this.skus.assertUsable(client, input.lines.map(l => l.skuId));
       const totals = totalsOf(input.lines);
@@ -126,6 +129,7 @@ export class ReceiptsService {
   async remove(actor: SessionUser, id: string): Promise<void> {
     await this.db.transaction(async client => {
       await this.lockDraft(client, actor, id, "Chỉ xóa được phiếu ở trạng thái Nháp.");
+      await client.query("UPDATE sasco.receipt_tag_reads SET reserved=false WHERE receipt_id=$1", [id]);
       await client.query(`UPDATE sasco.receipts SET ${softDelete(2)} WHERE id = $1`, [id, actor.id]);
     });
   }
@@ -133,6 +137,7 @@ export class ReceiptsService {
   async cancel(actor: SessionUser, id: string, reason: string): Promise<ReceiptView> {
     return this.db.transaction(async client => {
       await this.lockDraft(client, actor, id, "Chỉ hủy được phiếu ở trạng thái Nháp.");
+      await client.query("UPDATE sasco.receipt_tag_reads SET reserved=false WHERE receipt_id=$1", [id]);
       await client.query(
         `UPDATE sasco.receipts SET status = $2, cancelled_at = now(), cancelled_by = $3, cancel_reason = $4, ${updateAudit(3)} WHERE id = $1`,
         [id, ReceiptStatus.Cancelled, actor.id, reason],
@@ -141,32 +146,70 @@ export class ReceiptsService {
     });
   }
 
-  /**
-   * Hoàn tất phiếu = nhập kho. Trong MỘT giao dịch: cộng tồn + ghi biến động cho từng dòng, tạo RFID cho từng đơn vị nhập,
-   * đổi phiếu sang `completed`. Lỗi ở bước nào thì rollback toàn bộ, phiếu vẫn là Nháp.
-   */
-  async complete(actor: SessionUser, id: string): Promise<ReceiptView> {
-    return this.db.transaction(async client => {
-      const receipt = await this.lockDraft(client, actor, id, "Phiếu đã hoàn tất hoặc đã hủy, không thể hoàn tất.");
-      await this.assertWarehouse(client, actor, receipt.warehouseId);
-      const lines = (await client.query(
-        `SELECT id, sku_id AS "skuId", quantity FROM sasco.receipt_lines WHERE receipt_id = $1 ORDER BY line_no`, [id])).rows as { id: string; skuId: string; quantity: number }[];
-      if (lines.length === 0) throw new BadRequestException("Phiếu cần ít nhất một dòng sản phẩm mới hoàn tất được.");
-      const units = lines.reduce((s, l) => s + l.quantity, 0);
-      if (units > MAX_UNITS_PER_RECEIPT) throw new BadRequestException(`Phiếu có ${units.toLocaleString("vi-VN")} đơn vị, tối đa ${MAX_UNITS_PER_RECEIPT.toLocaleString("vi-VN")} đơn vị mỗi phiếu để tạo RFID.`);
+  async reads(actor: SessionUser, id: string, client: Pick<PoolClient, "query"> = this.db.pool) {
+    await this.get(actor,id,client);
+    return (await client.query(`SELECT r.tag_id AS "tagId", r.line_id AS "lineId", t.epc, k.code AS "skuCode", k.name AS "skuName", r.scanned_at AS "scannedAt"
+      FROM sasco.receipt_tag_reads r JOIN sasco.rfid_tags t ON t.id=r.tag_id JOIN sasco.skus k ON k.id=t.sku_id
+      WHERE r.receipt_id=$1 ORDER BY r.scanned_at DESC`, [id])).rows;
+  }
 
+  async receive(actor: SessionUser, id: string, epc: string) {
+    return this.db.transaction(async client => {
+      await this.lockDraft(client,actor,id,"Chỉ quét nhận hàng cho phiếu nháp.");
+      const tag = (await client.query("SELECT id,sku_id,status FROM sasco.rfid_tags WHERE epc=$1 FOR UPDATE", [epc])).rows[0];
+      if (!tag) throw new BadRequestException("EPC chưa được gán cho SKU. Tạo đợt tem và gán EPC trước khi nhận hàng.");
+      if ((await client.query("SELECT 1 FROM sasco.receipt_tag_reads WHERE receipt_id=$1 AND tag_id=$2",[id,tag.id])).rowCount) return this.reads(actor,id,client);
+      if (tag.status !== RfidStatus.Created) throw new ConflictException("Tem đã nhập kho, đã bán, thất lạc hoặc bị hủy; không thể nhận lại.");
+      const line = (await client.query("SELECT id FROM sasco.receipt_lines WHERE receipt_id=$1 AND sku_id=$2", [id,tag.sku_id])).rows[0];
+      if (!line) throw new BadRequestException("SKU của EPC không nằm trong phiếu nhập. Thẻ không được tính vào số lượng nhận.");
+      if ((await client.query("SELECT 1 FROM sasco.receipt_tag_reads WHERE tag_id=$1 AND reserved",[tag.id])).rowCount) throw new ConflictException("EPC đang được nhận ở phiếu khác.");
+      await client.query(`INSERT INTO sasco.receipt_tag_reads(receipt_id,tag_id,line_id,scanned_by) VALUES($1,$2,$3,$4)`,[id,tag.id,line.id,actor.id]);
+      // Đọc được EPC là bằng chứng xác minh thẻ, không phải bằng chứng đã in hoặc ghi chip.
+      await client.query("UPDATE sasco.label_print_items SET verified_at=COALESCE(verified_at,now()),verified_by=$2 WHERE tag_id=$1",[tag.id,actor.id]);
+      return this.reads(actor,id,client);
+    });
+  }
+
+  async removeRead(actor: SessionUser, id: string, tagId: string) {
+    return this.db.transaction(async client => {
+      await this.lockDraft(client,actor,id,"Chỉ gỡ thẻ khỏi phiếu nháp.");
+      await client.query("DELETE FROM sasco.receipt_tag_reads WHERE receipt_id=$1 AND tag_id=$2",[id,tagId]);
+      return this.reads(actor,id,client);
+    });
+  }
+
+  /** Chốt đúng EPC đã nhận; khóa phiếu và thẻ, cộng tồn và lưu liên kết trong cùng giao dịch. */
+  async complete(actor: SessionUser, id: string, discrepancyReason?: string): Promise<ReceiptView> {
+    return this.db.transaction(async client => {
+      const locked = (await client.query(`SELECT status,warehouse_id FROM sasco.receipts WHERE id=$1 AND ${notDeleted()} FOR UPDATE`,[id])).rows[0];
+      if (!locked || !actor.warehouseIds.includes(locked.warehouse_id)) throw new NotFoundException("Không tìm thấy phiếu nhập.");
+      if (locked.status === ReceiptStatus.Completed) return this.get(actor,id,client);
+      const receipt = await this.lockDraft(client, actor, id, "Phiếu đã hủy, không thể hoàn tất.");
+      await this.assertWarehouse(client, actor, receipt.warehouseId);
+      const lines = (await client.query(`SELECT id,sku_id AS "skuId",quantity,unit_cost::float8 AS "unitCost" FROM sasco.receipt_lines WHERE receipt_id=$1 ORDER BY line_no`,[id])).rows;
+      const tags = (await client.query(`SELECT t.id,t.status,t.sku_id,r.line_id FROM sasco.receipt_tag_reads r JOIN sasco.rfid_tags t ON t.id=r.tag_id
+        WHERE r.receipt_id=$1 AND r.reserved ORDER BY t.id FOR UPDATE OF t`,[id])).rows;
+      if (!tags.length || tags.length > MAX_UNITS_PER_RECEIPT) throw new BadRequestException("Cần quét ít nhất một EPC hợp lệ, tối đa 50.000 thẻ mỗi phiếu.");
+      if (tags.some(t => t.status !== RfidStatus.Created || !lines.some(l => l.id===t.line_id && l.skuId===t.sku_id))) throw new ConflictException("Trạng thái thẻ đã thay đổi. Gỡ thẻ không hợp lệ rồi quét lại.");
+      const mismatch = lines.some(l => tags.filter(t => t.line_id===l.id).length !== l.quantity);
+      if (mismatch && !discrepancyReason?.trim()) throw new BadRequestException("Số lượng thực nhận lệch phiếu. Cần nhập lý do chênh lệch.");
+      let amount=0;
       for (const line of lines) {
-        await this.inventory.apply(client, {
-          warehouseId: receipt.warehouseId, skuId: line.skuId, quantityChange: line.quantity, type: MovementType.Receipt,
-          refType: "receipt", refId: id, note: `Nhập kho theo phiếu ${receipt.code}`, actorId: actor.id,
-        });
-        await this.rfid.createForReceiptLine(client, actor, line, receipt.warehouseId);
+        const actual = tags.filter(t => t.line_id===line.id);
+        await client.query("UPDATE sasco.receipt_lines SET received_quantity=$2::int,line_amount=unit_cost*$2::int WHERE id=$1",[line.id,actual.length]);
+        amount += actual.length * (line.unitCost ?? 0);
+        if (!actual.length) continue;
+        const movementId = newEntityId();
+        await this.inventory.apply(client, { warehouseId:receipt.warehouseId,skuId:line.skuId,quantityChange:actual.length,type:MovementType.Receipt,
+          refType:ReceiptReference.Type,refId:id,note:`Nhập kho theo phiếu ${receipt.code}`,actorId:actor.id,movementId });
+        await client.query(`UPDATE sasco.rfid_tags SET status=$2,warehouse_id=$3,receipt_line_id=$4,stocked_at=now(),${updateAudit(5)} WHERE id=ANY($1::uuid[])`,
+          [actual.map(t=>t.id),RfidStatus.InStock,receipt.warehouseId,line.id,actor.id]);
+        await client.query(`INSERT INTO sasco.inventory_movement_tag_links(movement_id,tag_id,area_id) SELECT $1,unnest($2::uuid[]),NULL`,[movementId,actual.map(t=>t.id)]);
       }
-      await client.query(
-        `UPDATE sasco.receipts SET status = $2, completed_at = now(), completed_by = $3, ${updateAudit(3)} WHERE id = $1`,
-        [id, ReceiptStatus.Completed, actor.id],
-      );
-      return this.get(actor, id, client);
+      await client.query("UPDATE sasco.receipt_tag_reads SET reserved=false WHERE receipt_id=$1",[id]);
+      await client.query(`UPDATE sasco.receipts SET status=$2,completed_at=now(),completed_by=$3,total_quantity=$4,total_amount=$5,discrepancy_reason=$6,${updateAudit(3)} WHERE id=$1`,
+        [id,ReceiptStatus.Completed,actor.id,tags.length,amount,mismatch ? discrepancyReason!.trim() : null]);
+      return this.get(actor,id,client);
     });
   }
 
@@ -184,7 +227,7 @@ export class ReceiptsService {
       if (counting.rowCount) throw new ConflictException("Kho đang có phiên kiểm kê chưa chốt. Hoàn tất hoặc hủy phiên kiểm kê trước khi hủy phiếu nhập.");
 
       const lines = (await client.query(
-        `SELECT id, sku_id AS "skuId", quantity FROM sasco.receipt_lines WHERE receipt_id = $1 ORDER BY line_no`, [id])).rows as { id: string; skuId: string; quantity: number }[];
+        `SELECT id, sku_id AS "skuId", COALESCE(received_quantity,quantity) AS quantity FROM sasco.receipt_lines WHERE receipt_id = $1 ORDER BY line_no`, [id])).rows as { id: string; skuId: string; quantity: number }[];
       const tags = await this.rfid.voidForReceipt(client, actor, id, receipt.warehouseId, `Hủy phiếu nhập ${receipt.code}`);
 
       for (const line of lines) {
@@ -193,6 +236,7 @@ export class ReceiptsService {
         if (lineTags.length !== 0 && lineTags.length !== line.quantity) {
           throw new ConflictException(`Dòng phiếu có ${lineTags.length.toLocaleString("vi-VN")} RFID nhưng nhập ${line.quantity.toLocaleString("vi-VN")}, không thể tự đảo. Cần đối soát RFID trước.`);
         }
+        if (line.quantity === 0) continue;
         const movementId = newEntityId();
         try {
           await this.inventory.apply(client, {

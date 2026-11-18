@@ -7,10 +7,12 @@ export enum ReceiptApi {
   Export = "/receipts/export",
   ImportTemplate = "/receipts/import-template",
   ImportLines = "/receipts/import-lines",
+  Barcode = "/receipts/barcode",
 }
 
 /** Thao tác trạng thái trên một phiếu (`/receipts/:id/<action>`). */
 export enum ReceiptAction {
+  Reads = "reads",
   Complete = "complete",
   Cancel = "cancel",
   /** Hủy phiếu đã hoàn tất: đảo tồn kho và RFID. */
@@ -20,6 +22,7 @@ export enum ReceiptAction {
 export const receiptPath = (id: string, action?: ReceiptAction) => `${ReceiptApi.Base}/${id}${action ? `/${action}` : ""}`;
 
 export enum ReceiptQueryKey {
+  Reads = "receipt-reads",
   Detail = "receipt-detail",
 }
 

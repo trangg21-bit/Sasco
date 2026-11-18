@@ -8,6 +8,8 @@ import { WarehouseRoute } from "@/constants/warehouse.constants";
 import { ReceiptPage } from "@/features/receipts";
 import { ReceiptStatus } from "@/types/receipt.types";
 
+vi.mock("@/features/rfid-gate/gate-monitoring-context", () => ({ useGateMonitoring: () => ({ connected: true, connect: vi.fn(), captureEpcs: () => () => {} }) }));
+
 vi.mock("@/components/app/AuthProvider", () => ({ useAuth: () => ({ can: () => true, user: null }) }));
 
 const SKU = "11111111-1111-4111-8111-111111111111";
@@ -27,11 +29,17 @@ function mockApi() {
     const path = u.pathname.replace(/^\/api/, "");
     const method = init?.method ?? "GET";
     calls.push({ path, method, search: u.searchParams, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
-    const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data });
+    const json = (data: unknown, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(data), json: async () => data });
     if (path === ReceiptApi.Base && method === "GET")
       return json({ items: [receipt(), receipt({ id: "r2", code: "PN-2611-0002", status: ReceiptStatus.Completed })], total: 2, page: 1, pageSize: 10 });
     if (path === WarehouseRoute.Receipts) return json([WAREHOUSE]);
+    if (path === "/rfid/areas") return json([{id:"a1",warehouseId:WAREHOUSE.id,code:"A",name:"Quầy A"}]);
+    if (path === receiptPath("r2",ReceiptAction.Reads)) return json([{tagId:"t1",lineId:"l1",epc:"AABBCCDD",skuCode:"AO-S-DO",skuName:"Áo thun",scannedAt:new Date().toISOString()}]);
+    if (path === "/rfid/lookup") return json({items:[{id:"t1",epc:"AABBCCDD",skuId:SKU,skuCode:"AO-S-DO",skuName:"Áo thun",status:"in_stock",warehouseId:WAREHOUSE.id,warehouseName:WAREHOUSE.name,areaId:null,areaName:null}],notFound:[]});
     if (path === SkuOptionsRoute.Receipts) return json([{ id: SKU, code: "AO-S-DO", name: "Áo thun - S, Đỏ" }]);
+    if (path === receiptPath("r1") && method === "GET") return json(receipt());
+    if (path === receiptPath("r1",ReceiptAction.Reads)) return json([{tagId:"t1",lineId:"l1",epc:"AABBCCDD",skuCode:"AO-S-DO",skuName:"Áo thun",scannedAt:new Date().toISOString()}]);
+    if (path === `${ReceiptApi.Barcode}/001234`) return json({id:SKU,code:"AO-S-DO",name:"Áo thun - S, Đỏ"});
     if (path === ReceiptApi.Base && method === "POST") return json(receipt());
     if (path === receiptPath("r1", ReceiptAction.Complete)) return json(receipt({ status: ReceiptStatus.Completed }));
     return json({ message: `unmocked ${method} ${path}` }, 404);
@@ -49,6 +57,13 @@ beforeEach(() => { calls.length = 0; mockApi(); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Quản lý phiếu nhập", () => {
+  it("phiếu đã hoàn tất mở bước đưa hàng lên kệ bằng EPC thực nhận", async () => {
+    renderPage();await screen.findByText("PN-2611-0002");await openRowMenu(1);
+    fireEvent.click(await screen.findByRole("menuitem",{name:/Đưa hàng lên kệ/}));
+    expect(await screen.findByText("Đưa hàng lên kệ · Phiếu PN-2611-0002")).toBeInTheDocument();
+    expect(await screen.findByText("AABBCCDD")).toBeInTheDocument();
+    expect(calls.some(c=>c.path===receiptPath("r2",ReceiptAction.Reads))).toBe(true);
+  });
   it("tải danh sách, hiện trạng thái và gửi phân trang", async () => {
     renderPage();
     expect(await screen.findByText("PN-2611-0001")).toBeInTheDocument();
@@ -65,18 +80,32 @@ describe("Quản lý phiếu nhập", () => {
     await screen.findByText("PN-2611-0001");
     await openRowMenu(0);
     expect(await screen.findByRole("menuitem", { name: /Chỉnh sửa/ })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Hoàn tất/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Quét nhận hàng/ })).toBeInTheDocument();
   });
 
-  it("hoàn tất phiếu: xác nhận rồi gọi API complete", async () => {
-    renderPage();
-    await screen.findByText("PN-2611-0001");
-    await openRowMenu(0);
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Hoàn tất/ }));
-    const confirm = await screen.findByRole("alertdialog");
-    expect(within(confirm).getByText(/cộng tồn kho/)).toBeInTheDocument();
-    fireEvent.click(within(confirm).getByRole("button", { name: "Hoàn tất" }));
-    await waitFor(() => expect(calls.some((c) => c.path === receiptPath("r1", ReceiptAction.Complete) && c.method === "POST")).toBe(true));
+  it("nhận hàng yêu cầu lý do chênh lệch và gửi hoàn tất theo EPC", async () => {
+    renderPage();await screen.findByText("PN-2611-0001");await openRowMenu(0);
+    fireEvent.click(await screen.findByRole("menuitem",{name:/Quét nhận hàng/}));
+    const dialog=await screen.findByRole("dialog");
+    await within(dialog).findByText(/EPC đã nhận \(1\)/);
+    const complete=within(dialog).getByRole("button",{name:"Xác nhận nhập kho"});
+    expect(complete).toBeDisabled();
+    fireEvent.change(within(dialog).getByPlaceholderText(/Ghi rõ số lượng/),{target:{value:"Thiếu hàng, đã kiểm tra"}});
+    fireEvent.click(complete);
+    await waitFor(()=>expect(calls.find(c=>c.path===receiptPath("r1",ReceiptAction.Complete)&&c.method==="POST")?.body).toEqual({discrepancyReason:"Thiếu hàng, đã kiểm tra"}));
+  });
+
+  it("quét barcode USB giữ số 0 đầu và quét cùng mã hai lần tăng hai món", async () => {
+    renderPage();await screen.findByText("PN-2611-0001");
+    fireEvent.click(screen.getByRole("button",{name:/Tạo phiếu nhập/}));
+    const dialog=await screen.findByRole("dialog");
+    const scanner=within(dialog).getByLabelText("Quét barcode thêm SKU");
+    for(let i=0;i<2;i++){
+      fireEvent.change(scanner,{target:{value:"001234"}});fireEvent.keyDown(scanner,{key:"Enter"});
+      await waitFor(()=>expect(within(dialog).getByRole("spinbutton")).toHaveValue(i+1));
+    }
+    expect(calls.filter(c=>c.path===`${ReceiptApi.Barcode}/001234`)).toHaveLength(2);
+    expect(calls.some(c=>c.method==="POST")).toBe(false);
   });
 
   it("tạo phiếu: chặn khi thiếu kho / nhà cung cấp, không gọi API", async () => {

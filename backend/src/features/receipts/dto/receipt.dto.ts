@@ -2,6 +2,10 @@ import { z } from "zod";
 import { optionalText, pageQuery, sortingQuery } from "../../../common/pagination";
 import { ReceiptStatus } from "../entities/receipt.entity";
 
+export const ReceiptReceivingRoute = { Reads: ":id/reads", RemoveRead: ":id/reads/:tagId" } as const;
+export const receiptReadSchema = z.object({ epc: z.string().trim().toUpperCase().regex(/^[0-9A-Z]{1,64}$/) }).strict();
+export const completeReceiptSchema = z.object({ discrepancyReason: z.string().trim().max(1000).optional() }).strict();
+
 export const MAX_LINES = 1000;
 
 const id = z.string().uuid("Mã định danh không hợp lệ");

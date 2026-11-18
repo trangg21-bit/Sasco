@@ -177,6 +177,15 @@ test("live inventory audit workflow across shifts and EPC source synchronization
       const areaB = await audits.createArea(actor, { warehouseId: warehouse, code: "B", name: "Area B" });
       await sources.record(actor, source(Bucket.Receipt, "receipt-area-a", [epcs[4]], areaA.id));
       await sources.record(actor, source(Bucket.Receipt, "receipt-area-b", [epcs[5]], areaB.id));
+      const balanceBefore = (await client.query("SELECT quantity FROM sasco.inventory_balances WHERE warehouse_id=$1 AND sku_id=$2", [warehouse,sku])).rows[0].quantity;
+      await assert.rejects(audits.assignLocations(viewer, { warehouseId: warehouse, areaId: areaA.id, epcs: [epcs[5]] }), error => error.getStatus() === 403);
+      await assert.rejects(audits.assignLocations(actor, { warehouseId: warehouse, areaId: areaA.id, epcs: [epcs[5],epcs[3]] }), /Mọi EPC phải đang tồn/);
+      assert.equal((await client.query("SELECT area_id FROM sasco.inventory_tag_locations WHERE tag_id=$1", [tagIds[5]])).rows[0].area_id,areaB.id,"one invalid EPC must not move the valid EPC in the same batch");
+      await assert.rejects(audits.assignLocations(actor, { warehouseId: warehouse, areaId: randomUUID(), epcs: [epcs[5]] }), /Khu vực không thuộc/);
+      assert.equal((await audits.assignLocations(actor, { warehouseId: warehouse, areaId: areaA.id, epcs: [epcs[5],epcs[5]] })).assigned,1);
+      assert.equal((await client.query("SELECT area_id FROM sasco.inventory_tag_locations WHERE tag_id=$1", [tagIds[5]])).rows[0].area_id,areaA.id);
+      await audits.assignLocations(actor, { warehouseId: warehouse, areaId: areaB.id, epcs: [epcs[5]] });
+      assert.equal((await client.query("SELECT quantity FROM sasco.inventory_balances WHERE warehouse_id=$1 AND sku_id=$2", [warehouse,sku])).rows[0].quantity,balanceBefore,"shelving must not add or remove stock");
       await audits.assignLocations(actor, { warehouseId: warehouse, areaId: areaA.id, epcs: [epcs[4]] });
       const areaAudit = (await audits.create(actor, { ...input, areaId: areaA.id })).id;
       assert.equal((await audits.detail(actor, areaAudit)).lines[0].expectedQuantity, 1);

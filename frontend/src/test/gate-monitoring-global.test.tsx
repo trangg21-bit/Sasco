@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ReadableStream } from "node:stream/web";
 import { TextDecoder, TextEncoder } from "node:util";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GateMonitoringProvider } from "@/features/rfid-gate/GateMonitoringProvider";
 import { useGateMonitoring } from "@/features/rfid-gate/gate-monitoring-context";
 import { api } from "@/lib/admin-api";
@@ -21,6 +21,12 @@ function GateControls() {
   return <button onClick={monitor.connect}>{monitor.connected ? "Đã kết nối" : "Kết nối thử"}</button>;
 }
 
+function CaptureControls({ onEpc }: { onEpc: (epc: string) => void }) {
+  const monitor=useGateMonitoring();
+  const [release,setRelease]=useState<(() => void)|null>(null);
+  return <><GateControls/><button onClick={()=>setRelease(()=>monitor.captureEpcs(report=>onEpc(report.epc)))}>Nhận EPC thử</button><button onClick={()=>{release?.();setRelease(null);}}>Trả về giám sát</button></>;
+}
+
 function NavigationHarness() {
   const [otherPage, setOtherPage] = useState(false);
   return <GateMonitoringProvider>
@@ -30,6 +36,29 @@ function NavigationHarness() {
 }
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+beforeEach(() => { vi.mocked(api).mockReset(); });
+
+it("routes an explicitly captured EPC to receiving and resumes gate checks without reopening the port",async()=>{
+  let controller!:ReadableStreamDefaultController<Uint8Array>;
+  const stream=new ReadableStream<Uint8Array>({start(c){controller=c;}});
+  const close=vi.fn().mockResolvedValue(undefined),open=vi.fn().mockResolvedValue(undefined);
+  const requestPort=vi.fn().mockResolvedValue({readable:stream,open,close});
+  vi.stubGlobal("navigator",{serial:{requestPort}});vi.stubGlobal("TextDecoder",TextDecoder);vi.stubGlobal("TextEncoder",TextEncoder);
+  Object.defineProperty(window,"isSecureContext",{value:true,configurable:true});
+  vi.mocked(api).mockClear();
+  vi.mocked(api).mockResolvedValue({status:"paid",shouldAlarm:false,message:"Đã thanh toán",tag:null,alert:null});
+  const received=vi.fn();
+  const view=render(<GateMonitoringProvider><CaptureControls onEpc={received}/></GateMonitoringProvider>);
+  fireEvent.click(screen.getByText("Kết nối thử"));await screen.findByText("Đã kết nối");
+  fireEvent.click(screen.getByText("Nhận EPC thử"));expect(screen.getByText("Đang quét EPC")).toBeInTheDocument();
+  await act(async()=>controller.enqueue(new TextEncoder().encode(">T3000E280689400005022BDC3494C\r\n")));
+  expect(received).toHaveBeenCalledWith("E280689400005022BDC3494C");expect(api).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Trả về giám sát"));
+  await act(async()=>controller.enqueue(new TextEncoder().encode(">T3000E280689400005022BDC3494C\r\n")));
+  await waitFor(()=>expect(api).toHaveBeenCalledTimes(1));
+  expect(requestPort).toHaveBeenCalledTimes(1);expect(close).not.toHaveBeenCalled();view.unmount();
+  await waitFor(()=>expect(close).toHaveBeenCalledTimes(1));
+});
 
 it("keeps the physical serial stream open across pages and opens the global alert dialog", async () => {
   let controller!: ReadableStreamDefaultController<Uint8Array>;

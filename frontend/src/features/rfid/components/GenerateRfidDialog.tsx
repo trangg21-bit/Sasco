@@ -5,11 +5,11 @@ import { useGenerateRfid } from "@/hooks/rfid.hooks";
 import { skuOptionsLoader } from "@/hooks/sku.hooks";
 import type { LabelTemplate } from "@/types/label-template.types";
 
-const loadSkus = skuOptionsLoader(SkuOptionsRoute.Rfid, { unassigned: true });
+const loadSkus = skuOptionsLoader(SkuOptionsRoute.Rfid);
 
 const EPC_REGEX = /^[0-9A-Za-z]{1,64}$/;
 
-/** Tạo mới RFID: nhập mã RFID cho SKU (1 SKU chỉ 1 mã RFID duy nhất). */
+/** Đăng ký EPC có sẵn cho một đơn vị hàng. */
 export function GenerateRfidDialog({ open, onOpenChange, templates, onDone }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -34,7 +34,7 @@ export function GenerateRfidDialog({ open, onOpenChange, templates, onDone }: {
       }}
       config={{
         title: "Tạo RFID",
-        description: "Nhập mã RFID cho SKU (mỗi SKU chỉ có 1 mã RFID duy nhất).",
+        description: "Gán EPC có sẵn cho một đơn vị hàng. Mỗi EPC chỉ được dùng một lần.",
         submitLabel: "Tạo RFID",
         defaultColumns: 12,
         fields: [

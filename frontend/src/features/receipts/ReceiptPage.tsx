@@ -1,16 +1,20 @@
 import { useRef, useState } from "react";
-import { CheckCircle2, Eye, FileSpreadsheet, Pencil, Plus, Trash2, Undo2, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, FileSpreadsheet, Pencil, Plus, MapPin, Trash2, Undo2, XCircle } from "lucide-react";
 import { ConfirmDialog, SubHeader, type CommonTableHandle, type FilterValues, type RowAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
 import { WarehouseRoute } from "@/constants/warehouse.constants";
-import { useCompleteReceipt, useDeleteReceipt, useExportReceipts } from "@/hooks/receipt.hooks";
+import { useDeleteReceipt, useExportReceipts } from "@/hooks/receipt.hooks";
 import { useActiveRecord } from "@/hooks/use-active-record";
 import { useAssignedWarehouses } from "@/hooks/warehouse.hooks";
+import { useMyAreas } from "@/hooks/rfid.hooks";
+import { AssignLocationDialog } from "@/features/rfid/components/AssignLocationDialog";
+import { LocationAction } from "@/features/rfid/location-workflow";
 import { Permission } from "@/lib/admin-api";
 import { toReceiptListParams } from "@/services/receipt.service";
 import { ReceiptStatus, type Receipt } from "@/types/receipt.types";
 import { CancelReceiptDialog } from "./components/CancelReceiptDialog";
+import { ReceiveReceiptDialog } from "./components/ReceiveReceiptDialog";
 import { ReceiptDetail } from "./components/ReceiptDetail";
 import { ReceiptFilter } from "./components/ReceiptFilter";
 import { ReceiptFormDialog, type ReceiptFormMode } from "./components/ReceiptFormDialog";
@@ -23,6 +27,7 @@ export function ReceiptPage() {
   const auth = useAuth();
   const canRead = auth.can(Permission.ReceiptsRead, Permission.ReceiptsWrite);
   const canWrite = auth.can(Permission.ReceiptsWrite);
+  const canLocate = auth.can(Permission.RfidRead, Permission.RfidWrite) && auth.can(Permission.RfidWrite);
   const canReverse = auth.can(Permission.ReceiptsReverse);
 
   const table = useRef<CommonTableHandle<Receipt>>(null);
@@ -31,12 +36,15 @@ export function ReceiptPage() {
   const [formMode, setFormMode] = useState<ReceiptFormMode | null>(null);
   const [completing, setCompleting] = useState<Receipt | null>(null);
   const [cancelling, setCancelling] = useState<Receipt | null>(null);
+  const [shelving, setShelving] = useState<Receipt | null>(null);
+  const areaOptions = useMyAreas(canLocate);
+  const areas = areaOptions.data ?? [];
   const [deleting, setDeleting] = useState<Receipt | null>(null);
   const detail = useActiveRecord(rows);
-  const warehouses = useAssignedWarehouses(WarehouseRoute.Receipts, canRead).data;
+  const warehouseOptions = useAssignedWarehouses(WarehouseRoute.Receipts, canRead);
+  const warehouses = warehouseOptions.data;
 
   const refresh = () => table.current?.reloadCurrentPage();
-  const complete = useCompleteReceipt(refresh);
   const remove = useDeleteReceipt(refresh);
   const exportList = useExportReceipts();
 
@@ -46,10 +54,11 @@ export function ReceiptPage() {
     { key: "view", label: "Xem chi tiết", icon: <Eye />, onClick: detail.open },
     ...(canWrite ? [
       { key: "edit", label: "Chỉnh sửa", icon: <Pencil />, hide: (r: Receipt) => !isDraft(r), onClick: (r: Receipt) => setFormMode({ kind: "edit", id: r.id }) },
-      { key: "complete", label: "Hoàn tất (nhập kho)", icon: <CheckCircle2 />, hide: (r: Receipt) => !isDraft(r), onClick: setCompleting },
+      { key: "complete", label: "Quét nhận hàng", icon: <CheckCircle2 />, hide: (r: Receipt) => !isDraft(r), onClick: setCompleting },
       { key: "cancel", label: "Hủy phiếu", icon: <XCircle />, hide: (r: Receipt) => !isDraft(r), onClick: setCancelling },
       { key: "delete", label: "Xóa", icon: <Trash2 />, variant: "destructive" as const, hide: (r: Receipt) => !isDraft(r), onClick: setDeleting },
     ] : []),
+    ...(canLocate ? [{ key: LocationAction.Shelf, label: "Đưa hàng lên kệ", icon: <MapPin />, hide: (r: Receipt) => r.status !== ReceiptStatus.Completed, onClick: setShelving }] : []),
     ...(canReverse ? [
       { key: "reverse", label: "Hủy phiếu (đảo tồn kho)", icon: <Undo2 />, variant: "destructive" as const, hide: (r: Receipt) => r.status !== ReceiptStatus.Completed, onClick: setCancelling },
     ] : []),
@@ -73,17 +82,16 @@ export function ReceiptPage() {
        
         canWrite={canWrite}
         canReverse={canReverse}
+        onLocate={canLocate ? r => { setShelving(r); detail.close(); } : undefined}
         onEdit={(r) => { setFormMode({ kind: "edit", id: r.id }); detail.close(); }}
         onComplete={(r) => { setCompleting(r); detail.close(); }}
         onCancel={(r) => { setCancelling(r); detail.close(); }}
         onDelete={(r) => { setDeleting(r); detail.close(); }}
       />
-      <ReceiptFormDialog mode={formMode} onClose={() => setFormMode(null)} warehouses={warehouses ?? []} onDone={refresh} />
+      <ReceiptFormDialog mode={formMode} onClose={() => setFormMode(null)} warehouses={warehouses ?? []} onDone={refresh} onReceive={setCompleting} />
       <CancelReceiptDialog receipt={cancelling} onClose={() => setCancelling(null)} onDone={refresh} />
-      <ConfirmDialog open={!!completing} onOpenChange={(o) => !o && setCompleting(null)} confirmLabel="Hoàn tất"
-        title={`Hoàn tất phiếu ${completing?.code}?`}
-        description="Hệ thống sẽ cộng tồn kho và tạo RFID cho từng đơn vị nhập. Phiếu đã hoàn tất không thể sửa hay xóa; nếu nhập nhầm, người có quyền sẽ hủy phiếu để trừ lại tồn kho."
-        onConfirm={() => complete.mutate(completing!.id)} />
+      <AssignLocationDialog optionsLoading={warehouseOptions.isPending || areaOptions.isPending} optionsError={warehouseOptions.error ?? areaOptions.error} open={!!shelving} receipt={shelving} warehouses={warehouses ?? []} areas={areas} onClose={() => setShelving(null)} onDone={refresh}/>
+      <ReceiveReceiptDialog id={completing?.id ?? null} onClose={() => setCompleting(null)} onDone={refresh} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} destructive confirmLabel="Xóa phiếu"
         title={`Xóa phiếu ${deleting?.code}?`} description="Phiếu nháp sẽ bị xóa khỏi danh sách."
         onConfirm={() => remove.mutate(deleting!.id)} />

@@ -20,6 +20,15 @@ import { GateMonitoringContext } from "./gate-monitoring-context";
 
 const GATE_VERIFY_INTERVAL_MS = 30_000;
 function useGateMonitorState() {
+  const lastVerify = useRef(new Map<string, number>());
+  const [capturingEpcs, setCapturingEpcs] = useState(false);
+  const epcConsumer = useRef<((report: CarinaReport) => void) | null>(null);
+  const captureEpcs = useCallback((consumer: (report: CarinaReport) => void) => {
+    if (epcConsumer.current) throw new Error("Thiết bị đang được dùng ở màn quét khác.");
+    epcConsumer.current = consumer;
+    setCapturingEpcs(true);
+    return () => { if (epcConsumer.current === consumer) { epcConsumer.current = null; lastVerify.current.clear(); setCapturingEpcs(false); } };
+  }, []);
   const auth = useAuth();
   const canRead = auth.can(Permission.RfidRead, Permission.RfidWrite);
 
@@ -64,7 +73,6 @@ function useGateMonitorState() {
 
   // Trạng thái backend
   const [backendOnline, setBackendOnline] = useState(true);
-  const lastVerify = useRef(new Map<string, number>());
   const inFlight = useRef(new Set<string>());
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; gateAlarm.stop(); }; }, []);
@@ -191,7 +199,7 @@ function useGateMonitorState() {
     connect: openSerial,
     disconnect,
   } = useGateSerialReader({
-    onFrame: handleProcessEpc,
+    onFrame: (report) => { if (epcConsumer.current) epcConsumer.current(report); else void handleProcessEpc(report); },
     preferenceKey: deviceKey,
     enabled: canRead && preferencesReady && warehouses.some((warehouse) => warehouse.id === selectedWarehouseId),
   });
@@ -239,7 +247,7 @@ function useGateMonitorState() {
     toast.info(muted ? "Đã tắt âm thanh cảnh báo." : "Đã bật âm thanh cảnh báo.");
   }
 
-  return { canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, lastReceivedAt, frameCount, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
+  return { captureEpcs, capturingEpcs, canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, lastReceivedAt, frameCount, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
 }
 
 export type GateMonitoringValue = ReturnType<typeof useGateMonitorState>;
@@ -263,7 +271,7 @@ export function GateMonitoringProvider({ children }: { children: ReactNode }) {
             {monitor.connected && <span className="absolute inset-0 rounded-full bg-primary/15 motion-safe:animate-ping" />}
             <Radio className={monitor.connected ? "relative size-4 text-primary motion-safe:animate-pulse" : "relative size-4 text-muted-foreground"} />
           </span>
-          <Link to={AppRoute.RfidGate} className="text-sm font-medium">{monitor.connected ? "Đang giám sát" : "Đã ngắt kết nối"}</Link>
+          <Link to={AppRoute.RfidGate} className="text-sm font-medium">{monitor.capturingEpcs ? "Đang quét EPC" : monitor.connected ? "Đang giám sát" : "Đã ngắt kết nối"}</Link>
           {monitor.activeAlerts.length > 0 && <Button size="sm" variant="destructive" onClick={() => setPopupOpen(true)}>Cảnh báo ({monitor.activeAlerts.length})</Button>}
         </div>
       )}

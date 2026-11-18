@@ -1,6 +1,7 @@
 import { api, HttpMethod } from "@/lib/admin-api";
 import { toQuery, type Page } from "@/lib/paged";
-import type { AssignLabelInput, ChangeStatusInput, GenerateRfidInput, GenerateRfidResult, LookupResult, MyWarehouse, RfidTag } from "@/types/rfid.types";
+import type { AssignLabelInput, ChangeStatusInput, GenerateRfidInput, GenerateRfidResult, LookupResult, RfidTag } from "@/types/rfid.types";
+import type { AssignedWarehouse } from "@/types/warehouse.types";
 
 const base = "/rfid";
 
@@ -24,7 +25,7 @@ export const rfidService = {
   changeStatus: (id: string, input: ChangeStatusInput) => api<RfidTag>(`${base}/${id}/status`, HttpMethod.Patch, input),
   assignLabelTemplate: (input: AssignLabelInput) => api<{ updated: number }>(`${base}/label-template`, HttpMethod.Put, input),
   /** Kho đang hoạt động mà người dùng được gán. */
-  warehouses: () => api<MyWarehouse[]>(`${base}/warehouses`),
+  warehouses: () => api<AssignedWarehouse[]>(`${base}/warehouses`),
   /** Khu vực thuộc kho đang hoạt động. */
   areas: () => api<{ id: string; warehouseId: string; code: string; name: string }[]>(`${base}/areas`),
   /** Gán khu vực / phân khu cho thẻ RFID. */

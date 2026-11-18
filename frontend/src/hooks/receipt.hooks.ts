@@ -32,19 +32,6 @@ export function useSaveReceipt(receipt: Receipt | null, onSuccess?: () => void) 
   });
 }
 
-/** Lưu rồi hoàn tất ngay (nhập kho). Hai bước gọi liên tiếp, nếu hoàn tất lỗi thì phiếu đã lưu vẫn là Nháp. */
-export function useSaveAndCompleteReceipt(receipt: Receipt | null, onSuccess?: () => void) {
-  const done = useAfterWrite(onSuccess);
-  return useApiMutation({
-    mutationFn: async (input: ReceiptInput) => {
-      const saved = receipt ? await receiptService.update(receipt.id, input) : await receiptService.create(input);
-      return receiptService.complete(saved.id);
-    },
-    success: (completed) => ({ title: "Đã nhập kho theo phiếu", description: completed.code }),
-    onSuccess: done,
-  });
-}
-
 export function useCompleteReceipt(onSuccess?: () => void) {
   const done = useAfterWrite(onSuccess);
   return useApiMutation({

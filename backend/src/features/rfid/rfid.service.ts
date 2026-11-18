@@ -186,7 +186,7 @@ export class RfidService {
     };
   }
 
-  /** Tạo RFID `created` cho SKU (1 SKU chỉ 1 RFID duy nhất). */
+  /** Mỗi đơn vị hàng có một EPC duy nhất; một SKU có nhiều EPC. */
   async generate(actor: SessionUser, input: GenerateRfidInput): Promise<{ skuId: string; quantity: number; labelTemplateId: string | null; items: { id: string; epc: string }[] }> {
     return this.db.transaction(async client => {
       await this.skus.assertUsable(client, [input.skuId]);
@@ -195,15 +195,6 @@ export class RfidService {
       const targetEpc = (input.epc ?? input.epcs?.[0])?.trim().toUpperCase();
       if (!targetEpc && !input.quantity) {
         throw new BadRequestException("Vui lòng nhập mã RFID.");
-      }
-
-      // Kiểm tra 1 SKU chỉ 1 RFID duy nhất (bỏ qua trạng thái void)
-      const existingSkuTag = await client.query(
-        "SELECT epc FROM sasco.rfid_tags WHERE sku_id = $1 AND status != $2 LIMIT 1",
-        [input.skuId, RfidStatus.Void],
-      );
-      if (existingSkuTag.rowCount && existingSkuTag.rowCount > 0) {
-        throw new ConflictException(`SKU này đã có mã RFID (${existingSkuTag.rows[0].epc}) trong hệ thống. Mỗi SKU chỉ có 1 mã RFID.`);
       }
 
       let items: { id: string; epc: string }[];
@@ -217,7 +208,7 @@ export class RfidService {
         }
         items = await this.insertCustomTags(client, {
           skuId: input.skuId,
-          epcs: [targetEpc],
+          epcs: input.epcs?.length ? input.epcs.map(e => e.trim().toUpperCase()) : [targetEpc],
           status: RfidStatus.Created,
           labelTemplateId,
           actorId: actor.id,
@@ -317,6 +308,7 @@ export class RfidService {
       );
       items.push(...inserted.rows);
     }
+    if (items.length !== opts.epcs.length) throw new ConflictException("Một hoặc nhiều EPC đã tồn tại. Chưa tạo thẻ nào trong yêu cầu này.");
     return items;
   }
 

@@ -9,6 +9,7 @@ export const RECEIPT_STATUS_LABEL: Record<ReceiptStatusValue, string> = {
 
 /** Bảng `sasco.receipts`. Ngày dùng chuỗi `yyyy-MM-dd` (không qua múi giờ). */
 export class Receipt extends SoftDeleteEntity {
+  discrepancyReason!: string | null;
   code!: string;
   warehouseId!: string;
   supplierName!: string;
@@ -27,6 +28,7 @@ export class Receipt extends SoftDeleteEntity {
 
 /** Bảng `sasco.receipt_lines`. */
 export class ReceiptLine extends AuditEntity {
+  receivedQuantity!: number | null;
   receiptId!: string;
   lineNo!: number;
   skuId!: string;

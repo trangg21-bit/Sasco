@@ -46,6 +46,11 @@ test("reversing a completed receipt restores stock, voids RFID, and refuses when
       await client.query("INSERT INTO sasco.receipts(id,code,warehouse_id,supplier_name,receipt_date,total_quantity,created_by,updated_by) VALUES ($1,$2,$3,'NCC',current_date,$4,$5,$5)",
         [id, `PN-R${++n}-${suffix}`, warehouse, quantity, userId]);
       await client.query("INSERT INTO sasco.receipt_lines(id,receipt_id,line_no,sku_id,quantity,created_by,updated_by) VALUES ($1,$2,1,$3,$4,$5,$5)", [randomUUID(), id, sku, quantity, userId]);
+      for (let index=0; index<quantity; index++) {
+        const epc=randomBytes(12).toString("hex").toUpperCase();
+        await client.query("INSERT INTO sasco.rfid_tags(id,epc,sku_id,status,created_by,updated_by) VALUES($1,$2,$3,'created',$4,$4)",[randomUUID(),epc,sku,userId]);
+        await service.receive(actor,id,epc);
+      }
       return (await service.complete(actor, id)).id;
     };
     const balance = async () => Number((await client.query("SELECT quantity FROM sasco.inventory_balances WHERE warehouse_id=$1 AND sku_id=$2", [warehouse, sku])).rows[0]?.quantity ?? 0);
@@ -92,6 +97,8 @@ test("reversing a completed receipt restores stock, voids RFID, and refuses when
 
     // 3b) Phiếu cũ hoàn tất khi chưa có RFID (0 thẻ): vẫn đảo được, chỉ trừ tồn
     const legacy = await completedReceipt(2);
+    await client.query("DELETE FROM sasco.receipt_tag_reads WHERE receipt_id=$1", [legacy]);
+    await client.query("DELETE FROM sasco.inventory_movement_tag_links WHERE tag_id IN (SELECT t.id FROM sasco.rfid_tags t JOIN sasco.receipt_lines l ON l.id=t.receipt_line_id WHERE l.receipt_id=$1)",[legacy]);
     await client.query("DELETE FROM sasco.rfid_tags WHERE receipt_line_id IN (SELECT id FROM sasco.receipt_lines WHERE receipt_id=$1)", [legacy]);
     const before = await balance();
     assert.equal((await service.reverse(actor, legacy, "Phiếu cũ nhập nhầm")).status, "cancelled");
@@ -99,6 +106,8 @@ test("reversing a completed receipt restores stock, voids RFID, and refuses when
 
     // 3c) Có RFID nhưng lệch số lượng (thiếu 1 thẻ): dữ liệu bất thường, từ chối và không đổi gì
     const partial = await completedReceipt(2);
+    await client.query("DELETE FROM sasco.receipt_tag_reads WHERE receipt_id=$1", [partial]);
+    await client.query("DELETE FROM sasco.inventory_movement_tag_links WHERE tag_id IN (SELECT t.id FROM sasco.rfid_tags t JOIN sasco.receipt_lines l ON l.id=t.receipt_line_id WHERE l.receipt_id=$1)",[partial]);
     await client.query("DELETE FROM sasco.rfid_tags WHERE id=(SELECT t.id FROM sasco.rfid_tags t JOIN sasco.receipt_lines l ON l.id=t.receipt_line_id WHERE l.receipt_id=$1 LIMIT 1)", [partial]);
     const beforePartial = await balance();
     await assert.rejects(service.reverse(actor, partial, "Thử"), /1 RFID nhưng nhập 2/);

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowRightLeft, Eye, MapPin, Plus, Tag, X } from "lucide-react";
+import { ArrowRightLeft, Eye, MapPin, Printer, Tag, X } from "lucide-react";
 import { SubHeader, type CommonTableHandle, type FilterValues, type RowAction, type ViewAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
@@ -10,7 +10,7 @@ import { Permission } from "@/lib/admin-api";
 import { AssignLabelDialog } from "./components/AssignLabelDialog";
 import { AssignLocationDialog } from "./components/AssignLocationDialog";
 import { ChangeStatusDialog } from "./components/ChangeStatusDialog";
-import { GenerateRfidDialog } from "./components/GenerateRfidDialog";
+import { PrintLabelsDialog } from "./components/PrintLabelsDialog";
 import { RfidDetail } from "./components/RfidDetail";
 import { RfidFilter } from "./components/RfidFilter";
 import { RfidTable } from "./components/RfidTable";
@@ -38,8 +38,10 @@ export function RfidPage() {
   const [locationTags, setLocationTags] = useState<RfidTag[] | null>(null);
   const detail = useActiveRecord(rows);
 
-  const warehouses = useMyWarehouses(canRead).data ?? [];
-  const areas = useMyAreas(canRead).data ?? [];
+  const warehouseOptions = useMyWarehouses(canRead);
+  const areaOptions = useMyAreas(canRead);
+  const warehouses = warehouseOptions.data ?? [];
+  const areas = areaOptions.data ?? [];
   const templates = useActiveLabelTemplates(canRead && auth.can(Permission.LabelsRead, Permission.LabelsWrite)).data ?? [];
 
   if (!canRead) return <Panel><p className="px-5 py-12 text-center text-sm text-muted-foreground">Bạn chưa được cấp quyền xem RFID.</p></Panel>;
@@ -63,14 +65,15 @@ export function RfidPage() {
   ] : [];
 
   const assignable = selected.filter(canAssignLabel);
+  const locatable = selected.filter(tag => tag.status === RfidStatus.InStock);
 
   return (
     <>
-      <SubHeader title="Quản lý RFID" description="Tạo mã RFID cho SKU, theo dõi trạng thái và tra cứu sản phẩm qua RFID."
+      <SubHeader title="Quản lý RFID" description="In tem, gán EPC cho từng sản phẩm và theo dõi trạng thái RFID."
         actions={[
           ...(canWrite ? [
             { label: "Phân khu RFID", icon: <MapPin />, variant: "outline" as const, onClick: () => setZoning(true) },
-            { label: "Tạo RFID", icon: <Plus />, onClick: () => setGenerating(true) },
+            { label: "In tem RFID", icon: <Printer />, onClick: () => setGenerating(true) },
           ] : []),
         ]} />
       <Panel>
@@ -79,7 +82,7 @@ export function RfidPage() {
           <div className="flex items-center gap-3 border-b border-border/70 bg-primary-soft px-5 py-2.5 text-sm">
             <span>Đã chọn <span className="num font-semibold">{selected.length}</span> RFID</span>
             <Button size="sm" variant="outline" disabled={assignable.length === 0} onClick={() => setAssignTags(assignable)}><Tag />Gán mẫu tem</Button>
-            <Button size="sm" variant="outline" disabled={assignable.length === 0} onClick={() => setLocationTags(assignable)}><MapPin />Phân khu</Button>
+            <Button size="sm" variant="outline" disabled={locatable.length === 0} onClick={() => setLocationTags(locatable)}><MapPin />Phân khu ({locatable.length})</Button>
             <Button size="sm" variant="ghost" onClick={() => table.current?.clearSelection()}><X />Bỏ chọn</Button>
           </div>
         )}
@@ -88,10 +91,10 @@ export function RfidPage() {
       </Panel>
 
       <RfidDetail tag={t} onClose={detail.close} actions={detailActions} />
-      <GenerateRfidDialog open={generating} onOpenChange={setGenerating} templates={templates} onDone={refresh} />
+      <PrintLabelsDialog open={generating} onOpenChange={setGenerating} templates={templates} onDone={refresh} />
       <ChangeStatusDialog tag={statusTag} onClose={() => setStatusTag(null)} warehouses={warehouses} onDone={refresh} />
       <AssignLabelDialog tags={assignTags} onClose={() => setAssignTags(null)} templates={templates} onDone={() => { table.current?.clearSelection(); refresh(); }} />
-      <AssignLocationDialog open={zoning} tags={locationTags} onClose={() => { setZoning(false); setLocationTags(null); }} warehouses={warehouses} areas={areas} onDone={() => { table.current?.clearSelection(); refresh(); }} />
+      <AssignLocationDialog optionsLoading={warehouseOptions.isPending || areaOptions.isPending} optionsError={warehouseOptions.error ?? areaOptions.error} open={zoning} tags={locationTags} onClose={() => { setZoning(false); setLocationTags(null); }} warehouses={warehouses} areas={areas} onDone={() => { table.current?.clearSelection(); refresh(); }} />
     </>
   );
 }

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LabelTemplatePage } from "@/features/label-templates";
 import { RfidPage } from "@/features/rfid";
 
+vi.mock("@/features/rfid-gate/gate-monitoring-context", () => ({ useGateMonitoring: () => ({ connected: true, connect: vi.fn(), captureEpcs: () => () => {} }) }));
+
 vi.mock("@/components/app/AuthProvider", () => ({ useAuth: () => ({ can: () => true, user: null }) }));
 
 const tag = (over: Record<string, unknown> = {}) => ({
@@ -23,10 +25,12 @@ function mockApi() {
     const method = init?.method ?? "GET";
     calls.push({ url, method, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
     const path = new URL(url).pathname.replace(/^\/api/, "");
-    const json = (data: unknown, status = 200) => ({ ok: status < 400, status, json: async () => data });
+    const json = (data: unknown, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(data), json: async () => data });
     if (path === "/rfid" && method === "GET") return json({ items: [tag(), tag({ id: "t2", epc: "DDDD", status: "in_stock", warehouseName: "Kho A" })], total: 2, page: 1, pageSize: 10 });
     if (path === "/rfid/warehouses") return json([{ id: "w1", code: "KA", name: "Kho A" }]);
     if (path === "/rfid/skus") return json([{ id: "11111111-1111-4111-8111-111111111111", code: "AO-S-DO", name: "Áo thun - S, Đỏ" }]);
+    if(path==="/rfid/print-jobs" && method==="GET")return json([]);
+    if(path==="/rfid/print-jobs" && method==="POST")return json({id:"job1",skuId:"x",skuCode:"AO-S-DO",productName:"Áo thun",barcode:"001234",retailPrice:125000,template,items:[{id:"i1",epc:"AABBCCDD",status:"created",verifiedAt:null}]});
     if (path === "/rfid/generate") return json({ skuId: "x", quantity: 25, labelTemplateId: null, items: [{ id: "n1", epc: "NEWEPC" }] });
     if (path === "/label-templates") return json({ items: [template], total: 1, page: 1, pageSize: 20 });
     return json({ message: `unmocked ${method} ${path}` }, 404);
@@ -61,21 +65,21 @@ describe("Quản lý RFID", () => {
     await waitFor(() => expect(calls.some((c) => new URL(c.url).searchParams.get("sorting") === "status asc")).toBe(true));
   });
 
-  it("tạo RFID: kiểm tra SKU/mã RFID rồi gọi API generate", async () => {
-    wrap(<RfidPage />);
-    await screen.findByText("AAAA1111BBBB2222CCCC3333");
-    fireEvent.click(screen.getByRole("button", { name: /Tạo RFID/ }));
-    const dialog = await screen.findByRole("dialog");
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Tạo RFID" }));
-    expect(calls.some((c) => c.method === "POST")).toBe(false);
-    expect(within(dialog).getAllByRole("alert").length).toBeGreaterThan(0);
-
+  it("tạo đợt tem theo SKU, số lượng, giá bán và EPC có sẵn", async () => {
+    wrap(<RfidPage/>);await screen.findByText("AAAA1111BBBB2222CCCC3333");
+    fireEvent.click(screen.getByRole("button",{name:/In tem RFID/}));
+    let dialog=await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button",{name:"Tạo đợt tem"}));
+    dialog=await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button",{name:"Tạo đợt tem"}));
+    expect(calls.some(c=>c.method==="POST")).toBe(false);
     fireEvent.click(within(dialog).getAllByRole("combobox")[0]!);
     fireEvent.click(await screen.findByText("AO-S-DO · Áo thun - S, Đỏ"));
-    fireEvent.change(within(dialog).getByLabelText(/Mã RFID/), { target: { value: "AAAA1111" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Tạo RFID" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ skuId: "11111111-1111-4111-8111-111111111111", epc: "AAAA1111" }));
+    fireEvent.change(within(dialog).getByLabelText(/Giá bán trên tem/),{target:{value:"125000"}});
+    fireEvent.change(within(dialog).getByLabelText(/EPC có sẵn/),{target:{value:"AABBCCDD"}});
+    fireEvent.click(within(dialog).getByRole("button",{name:"Tạo đợt tem"}));
+    await waitFor(()=>expect(calls.find(c=>c.method==="POST")?.body).toEqual({skuId:"11111111-1111-4111-8111-111111111111",quantity:1,retailPrice:125000,labelTemplateId:"l1",epcs:["AABBCCDD"]}));
+    expect(await screen.findByText(/EPC đã xác minh/)).toHaveTextContent("0 EPC đã xác minh");
   });
 
   it("chỉ cho đổi trạng thái khi có chuyển hợp lệ và mở hộp thoại đổi trạng thái", async () => {

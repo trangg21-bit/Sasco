@@ -5,6 +5,7 @@ import { AuthRequest, OriginGuard, RequirePermission, SessionGuard } from "../..
 import { cancelReceiptSchema, importQuery, receiptExportQuery, receiptIdSchema, receiptListQuery, receiptSchema } from "./dto/receipt.dto";
 import { skuOptionsQuery } from "../skus/dto/sku.dto";
 import { ReceiptsService } from "./receipts.service";
+import { completeReceiptSchema, receiptReadSchema, ReceiptReceivingRoute } from "./dto/receipt.dto";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_UPLOAD = 2 * 1024 * 1024;
@@ -64,9 +65,18 @@ export class ReceiptsController {
     return { deleted: true };
   }
 
-  /** Nháp → Hoàn tất: nhập kho, cộng tồn, tạo RFID. */
+  @Get(ReceiptReceivingRoute.Reads) @RequirePermission(Permission.ReceiptsRead)
+  reads(@Req() req: AuthRequest, @Param("id") id: string) { return this.service.reads(req.user,receiptIdSchema.parse(id)); }
+
+  @Post(ReceiptReceivingRoute.Reads) @RequirePermission(Permission.ReceiptsWrite)
+  read(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) { return this.service.receive(req.user,receiptIdSchema.parse(id),receiptReadSchema.parse(body).epc); }
+
+  @Delete(ReceiptReceivingRoute.RemoveRead) @RequirePermission(Permission.ReceiptsWrite)
+  removeRead(@Req() req: AuthRequest, @Param("id") id: string, @Param("tagId") tagId: string) { return this.service.removeRead(req.user,receiptIdSchema.parse(id),receiptIdSchema.parse(tagId)); }
+
+  /** Nháp → Hoàn tất: nhập kho theo EPC đã quét, không tự sinh EPC. */
   @Post(":id/complete") @RequirePermission(Permission.ReceiptsWrite)
-  complete(@Req() req: AuthRequest, @Param("id") id: string) { return this.service.complete(req.user, receiptIdSchema.parse(id)); }
+  complete(@Req() req: AuthRequest, @Param("id") id: string, @Body() body: unknown) { return this.service.complete(req.user, receiptIdSchema.parse(id),completeReceiptSchema.parse(body ?? {}).discrepancyReason); }
 
   /** Phiếu đã Hoàn tất → Đã hủy: đảo tồn kho và vô hiệu RFID (quyền riêng, cần lý do). */
   @Post(":id/reverse") @RequirePermission(Permission.ReceiptsReverse)

@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { CheckCircle2, Pencil, Trash2, Undo2, XCircle } from "lucide-react";
+import { CheckCircle2, MapPin, Pencil, Trash2, Undo2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { ViewDialog, type ViewAction, type ViewField } from "@/components/common";
+import { LocationAction } from "@/features/rfid/location-workflow";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { RECEIPT_STATUS_LABEL, RECEIPT_STATUS_MAP, RECEIPT_STATUS_TONE } from "@/constants/receipt.constants";
 import { useReceiptDetail } from "@/hooks/receipt.hooks";
@@ -27,13 +28,15 @@ const fields: ViewField[] = [
   { key: key("completedAt"), label: "Nhập kho lúc", type: "datetime", hidden: (d) => !d[key("completedAt")] },
   { key: key("cancelledByName"), label: "Người hủy", hidden: (d) => d[key("status")] !== ReceiptStatus.Cancelled },
   { key: key("cancelledAt"), label: "Hủy lúc", type: "datetime", hidden: (d) => d[key("status")] !== ReceiptStatus.Cancelled },
+  { key: key("discrepancyReason"), label: "Lý do chênh lệch", layout: { columns: 12 }, hidden: d => !d[key("discrepancyReason")] },
   { key: key("note"), label: "Ghi chú" },
   { key: key("cancelReason"), label: "Lý do hủy", layout: { columns: 12 }, hidden: (d) => d[key("status")] !== ReceiptStatus.Cancelled },
   { key: key("lines"), label: "Chi tiết sản phẩm", type: "array", layout: { columns: 12 },
     columns: [
       { key: lineKey("skuCode"), label: "SKU" },
       { key: lineKey("skuName"), label: "Tên hàng" },
-      { key: lineKey("quantity"), label: "Số lượng", type: "number" },
+      { key: lineKey("quantity"), label: "Dự kiến", type: "number" },
+      { key: lineKey("receivedQuantity"), label: "Thực nhận", type: "number" },
       { key: lineKey("unitCost"), label: "Giá nhập", type: "money" },
       { key: lineKey("lineAmount"), label: "Thành tiền", type: "money" },
       { key: lineKey("lotNo"), label: "Số lô" },
@@ -42,7 +45,7 @@ const fields: ViewField[] = [
 ];
 
 /** Xem chi tiết phiếu nhập (tải kèm các dòng). Phiếu Nháp có thêm nút sửa / hoàn tất / hủy / xóa; phiếu Hoàn tất có nút hủy (đảo tồn kho) cho người có quyền. */
-export function ReceiptDetail({ receiptId, onClose, canWrite, canReverse, onEdit, onComplete, onCancel, onDelete }: {
+export function ReceiptDetail({ receiptId, onClose, canWrite, canReverse, onEdit, onComplete, onCancel, onDelete, onLocate }: {
   receiptId: string | null;
   onClose: () => void;
   canWrite: boolean;
@@ -52,6 +55,7 @@ export function ReceiptDetail({ receiptId, onClose, canWrite, canReverse, onEdit
   onComplete: (receipt: Receipt) => void;
   onCancel: (receipt: Receipt) => void;
   onDelete: (receipt: Receipt) => void;
+  onLocate?: ((receipt: Receipt) => void) | undefined;
 }) {
   const detail = useReceiptDetail(receiptId);
   useEffect(() => { if (detail.error) toast.error(getErrorMessage(detail.error)); }, [detail.error]);
@@ -63,10 +67,12 @@ export function ReceiptDetail({ receiptId, onClose, canWrite, canReverse, onEdit
     { key: "delete", label: "Xóa", icon: <Trash2 />, variant: "outline", onClick: () => onDelete(receipt) },
     { key: "cancel", label: "Hủy phiếu", icon: <XCircle />, variant: "outline", onClick: () => onCancel(receipt) },
     { key: "edit", label: "Chỉnh sửa", icon: <Pencil />, variant: "outline", onClick: () => onEdit(receipt) },
-    { key: "complete", label: "Hoàn tất", icon: <CheckCircle2 />, onClick: () => onComplete(receipt) },
+    { key: "complete", label: "Quét nhận hàng", icon: <CheckCircle2 />, onClick: () => onComplete(receipt) },
   ] : canReverse && receipt.status === ReceiptStatus.Completed ? [
     { key: "reverse", label: "Hủy phiếu (đảo tồn kho)", icon: <Undo2 />, variant: "outline", onClick: () => onCancel(receipt) },
   ] : [];
+
+  if (receipt.status === ReceiptStatus.Completed && onLocate) actions.push({key:LocationAction.Shelf,label:"Đưa hàng lên kệ",icon:<MapPin/>,onClick:()=>onLocate(receipt)});
 
   return (
     <ViewDialog open onOpenChange={(o) => !o && onClose()}

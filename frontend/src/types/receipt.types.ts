@@ -14,6 +14,7 @@ export enum DuplicateMode {
 
 /** Khớp `ReceiptLine` của backend. */
 export interface ReceiptLine {
+  receivedQuantity?: number | null;
   id: string;
   receiptId: string;
   lineNo: number;
@@ -29,6 +30,7 @@ export interface ReceiptLine {
 
 /** Khớp `ReceiptView` của backend; `lines` chỉ có ở chi tiết. Ngày là chuỗi `yyyy-MM-dd`. */
 export interface Receipt {
+  discrepancyReason?: string | null;
   id: string;
   code: string;
   warehouseId: string;
@@ -50,6 +52,8 @@ export interface Receipt {
   updatedAt: string;
   lines?: ReceiptLine[];
 }
+
+export interface ReceiptTagRead { tagId: string; lineId: string; epc: string; skuCode: string; skuName: string; scannedAt: string }
 
 export interface ReceiptLineInput {
   skuId: string;

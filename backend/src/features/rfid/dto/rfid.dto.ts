@@ -10,12 +10,12 @@ export const MAX_GENERATE = 5000;
 export const MAX_LOOKUP = 100;
 export const MAX_ASSIGN = 1000;
 
-/** Tạo RFID cho một SKU (1 SKU chỉ 1 mã RFID). */
+/** Mỗi đơn vị hàng mang một EPC riêng, một SKU có thể có nhiều EPC. */
 export const generateRfidSchema = z.object({
   skuId: id,
   epc: epc.optional(),
-  epcs: z.array(epc).optional(),
-  quantity: z.number().int().optional(),
+  epcs: z.array(epc).min(1).max(MAX_GENERATE).refine(v=>new Set(v).size===v.length,"EPC không được trùng nhau").optional(),
+  quantity: z.number().int().min(1).max(MAX_GENERATE).optional(),
   labelTemplateId: id.optional(),
 }).strict().refine(v => !!v.epc || (v.epcs && v.epcs.length > 0) || !!v.quantity, {
   message: "Vui lòng nhập mã RFID",
