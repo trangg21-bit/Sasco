@@ -156,13 +156,13 @@ function LoginScreen({
       return;
     }
     setBusy(true);
-    setError("");
     try {
       await api(
         needsSetup ? ApiRoute.Setup : ApiRoute.Login,
         HttpMethod.Post,
         needsSetup ? { name, email, password } : { email, password },
       );
+      setError("");
       setPassword("");
       setConfirm("");
       await onSuccess();
@@ -179,11 +179,11 @@ function LoginScreen({
     >
       <section
         data-busy={busy}
-        className="login-panel relative w-full max-w-[1240px] overflow-hidden rounded-[32px] sm:rounded-[36px] bg-[#042856] shadow-2xl shadow-blue-950/20"
+        className="login-panel relative w-full max-w-[1240px] overflow-hidden rounded-[32px] sm:rounded-[36px] bg-[#042856] shadow-2xl shadow-blue-950/20 lg:h-[680px]"
       >
-        <div className="grid min-h-[620px] lg:min-h-[660px] grid-cols-1 lg:grid-cols-2">
+        <div className="grid h-full min-h-[620px] lg:min-h-0 lg:h-full grid-cols-1 lg:grid-cols-2">
           {/* Cột trái: Ảnh giới thiệu kho vận SASCO hoàn chỉnh theo thiết kế */}
-          <aside className="relative hidden select-none overflow-hidden rounded-l-[32px] sm:rounded-l-[36px] bg-[#042856] lg:block">
+          <aside className="relative hidden select-none overflow-hidden rounded-l-[32px] sm:rounded-l-[36px] bg-[#042856] lg:block lg:h-full">
             <img
               src={loginHero}
               alt="Hệ thống quản lý kho & cửa hàng SASCO"
@@ -192,7 +192,7 @@ function LoginScreen({
           </aside>
 
           {/* Cột phải: Form đăng nhập / khởi tạo */}
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-r-[32px] sm:rounded-r-[36px] bg-white p-8 sm:p-10 lg:p-12 xl:p-14">
+          <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-r-[32px] sm:rounded-r-[36px] bg-white p-7 sm:p-9 lg:p-10 xl:p-11 lg:h-full">
             {/* Biểu tượng SASCO (vector, một màu) làm họa tiết ở góc trên bên phải */}
             <img
               src={loginPetal}
@@ -204,25 +204,25 @@ function LoginScreen({
             <div className="relative z-10">
               <img src={logo} alt="SASCO" className="mb-6 h-8 w-auto lg:hidden" />
 
-              <div className="mb-7">
-                <div className="mb-3.5 inline-flex size-12 items-center justify-center rounded-2xl border border-sky-100 bg-sky-50 text-[#0B448C]">
-                  <LockKeyhole className="size-6" strokeWidth={2} />
+              <div className="mb-5 sm:mb-6">
+                <div className="mb-3 inline-flex size-11 items-center justify-center rounded-2xl border border-sky-100 bg-sky-50 text-[#0B448C]">
+                  <LockKeyhole className="size-5.5" strokeWidth={2} />
                 </div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B448C]">
                   {needsSetup ? "BẮT ĐẦU THIẾT LẬP" : "CHÀO MỪNG BẠN TRỞ LẠI"}
                 </p>
-                <h2 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-800">
+                <h2 className="mt-1 text-2xl sm:text-[26px] font-bold tracking-tight text-slate-800">
                   {needsSetup ? "Khởi tạo quản trị viên" : "Đăng nhập hệ thống kho"}
                 </h2>
-                <p className="mt-1.5 text-sm text-slate-500">
+                <p className="mt-1 text-xs sm:text-sm text-slate-500">
                   {needsSetup
                     ? "Tạo tài khoản quản trị đầu tiên để thiết lập và quản lý hệ thống."
                     : "Sử dụng tài khoản được quản trị viên cấp."}
                 </p>
               </div>
 
-              <form onSubmit={submit} className="login-form space-y-5 sm:space-y-6" aria-busy={busy}>
-                <fieldset disabled={busy} className="space-y-4 sm:space-y-5">
+              <form onSubmit={submit} className="login-form space-y-4 sm:space-y-4.5" aria-busy={busy}>
+                <div className="space-y-3.5 sm:space-y-4">
                   {needsSetup && (
                     <div className="space-y-1.5">
                       <Label htmlFor={LoginField.Name} className="text-sm font-semibold text-slate-700">
@@ -284,7 +284,7 @@ function LoginScreen({
                       onChange={setPassword}
                       autoComplete={needsSetup ? "new-password" : "current-password"}
                       minLength={needsSetup ? 10 : undefined}
-                      disabled={busy}
+                      disabled={false}
                       describedBy={error ? LoginField.Error : undefined}
                     />
                     {needsSetup && <p className="text-[11px] text-muted-foreground">Tối thiểu 10 ký tự.</p>}
@@ -301,13 +301,13 @@ function LoginScreen({
                         onChange={setConfirm}
                         autoComplete="new-password"
                         minLength={10}
-                        disabled={busy}
+                        disabled={false}
                       />
                     </div>
                   )}
 
                   {!needsSetup && (
-                    <div className="flex items-center justify-between pt-1 text-sm">
+                    <div className="flex items-center justify-between pt-0.5 text-sm">
                       <label className="flex cursor-pointer select-none items-center gap-2 text-slate-600">
                         <input
                           type="checkbox"
@@ -326,7 +326,7 @@ function LoginScreen({
                       </button>
                     </div>
                   )}
-                </fieldset>
+                </div>
 
                 {error && (
                   <div
@@ -357,7 +357,7 @@ function LoginScreen({
             </div>
 
             {/* Khối hỗ trợ kỹ thuật ở đáy form */}
-            <div className="relative z-10 mt-8 flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/90 p-4">
+            <div className="relative z-10 mt-6 flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5">
               <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200/60 bg-white text-[#0B448C] shadow-xs">
                 <Headphones className="size-5" />
               </div>
