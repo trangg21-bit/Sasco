@@ -50,8 +50,9 @@ export class AuthService {
     const salt = user ? user.password_hash.split(":")[0] : "00000000000000000000000000000000";
     const actual = await derive(password, salt);
     const expected = user ? Buffer.from(user.password_hash.split(":")[1], "hex") : Buffer.alloc(64);
-    if (!timingSafeEqual(actual, expected) || !user || !user.active) throw new UnauthorizedException("Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.");
-    await this.db.pool.query("DELETE FROM sasco.login_attempts WHERE email=$1", [email]);
+    if (!timingSafeEqual(actual, expected) || !user || !user.active) {
+      throw new UnauthorizedException("Thông tin đăng nhập chưa chính xác hoặc tài khoản hiện không khả dụng. Vui lòng kiểm tra lại.");
+    }
     return this.newSession(user.id);
   }
 
@@ -104,7 +105,6 @@ export class AuthService {
    * và đăng xuất mọi phiên khác, chỉ giữ phiên đang dùng.
    */
   async changePassword(userId: string, currentToken: string, currentPassword: string, newPassword: string) {
-    const key = `password:${userId}`;
     const stored = (await this.db.pool.query("SELECT password_hash FROM sasco.users WHERE id=$1", [userId])).rows[0]?.password_hash as string | undefined;
     // Trả 400 (không phải 401) để giao diện không hiểu nhầm là hết phiên đăng nhập.
     if (!stored || !(await matchesPassword(stored, currentPassword))) throw new BadRequestException("Mật khẩu hiện tại không đúng.");
@@ -113,7 +113,6 @@ export class AuthService {
     await this.db.transaction(async client => {
       await client.query("UPDATE sasco.users SET password_hash=$2 WHERE id=$1", [userId, hash]);
       await client.query("DELETE FROM sasco.sessions WHERE user_id=$1 AND token_hash<>$2", [userId, hashToken(currentToken)]);
-      await client.query("DELETE FROM sasco.login_attempts WHERE email=$1", [key]);
     });
     return { success: true };
   }

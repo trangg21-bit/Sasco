@@ -12,7 +12,7 @@ test("chưa đăng nhập: mở URL quản trị chỉ hiển thị form đăng 
 test("mật khẩu sai: báo lỗi và giữ form đăng nhập", async ({ page, harness }) => {
   await page.goto(Screen[AdminResource.Users].path);
   await loginThroughUi(page, harness.admin.email, harness.password + "wrong");
-  await expect(page.getByRole("alert")).toContainText("Email hoặc mật khẩu không đúng");
+  await expect(page.getByRole("alert")).toContainText("Thông tin đăng nhập chưa chính xác");
   await expect(page.getByRole("button", { name: Ui.Login, exact: true })).toBeVisible();
 });
 
