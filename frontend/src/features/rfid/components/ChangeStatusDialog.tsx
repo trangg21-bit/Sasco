@@ -35,6 +35,8 @@ export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
         defaultColumns: 12,
         data: {
           status: tag.status,
+          warehouseId: tag.warehouseId || (warehouses[0]?.id ?? ""),
+          reason: tag.voidReason ?? "",
         },
         fields: [
           {
@@ -52,7 +54,7 @@ export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
             key: "warehouseId",
             type: "select",
             label: "Kho nhận",
-            required: true,
+            required: (v) => v["status"] === RfidStatus.InStock,
             placeholder: "Chọn kho",
             options: warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })),
             hidden: (v) => v["status"] !== RfidStatus.InStock,
@@ -62,7 +64,7 @@ export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
             key: "reason",
             type: "textarea",
             label: "Lý do ngưng sử dụng",
-            required: true,
+            required: (v) => v["status"] === RfidStatus.Void,
             rows: 3,
             hidden: (v) => v["status"] !== RfidStatus.Void,
             validation: { maxLength: 500, errorMessage: "Nhập lý do" },

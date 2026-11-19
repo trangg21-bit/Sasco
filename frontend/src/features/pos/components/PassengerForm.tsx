@@ -372,7 +372,9 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
         <form onSubmit={handleSubmit} className="p-4 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="psg-name" className="text-xs">Họ và tên hành khách</Label>
+              <Label htmlFor="psg-name" className="text-xs">
+                Họ và tên hành khách <span className="text-destructive font-bold">*</span>
+              </Label>
               <Input
                 id="psg-name"
                 placeholder="VD: NGUYEN VAN ANH"
@@ -383,7 +385,9 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="psg-passport" className="text-xs">Số hộ chiếu</Label>
+              <Label htmlFor="psg-passport" className="text-xs">
+                Số hộ chiếu <span className="text-destructive font-bold">*</span>
+              </Label>
               <Input
                 id="psg-passport"
                 placeholder="VD: B1234567"
@@ -395,7 +399,7 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="psg-expiry" className="text-xs">
-                Hạn hộ chiếu <span className="text-destructive">*</span>
+                Hạn hộ chiếu <span className="text-destructive font-bold">*</span>
               </Label>
               <DateField
                 id="psg-expiry"
@@ -421,7 +425,9 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="psg-type" className="text-xs">Loại khách</Label>
+              <Label htmlFor="psg-type" className="text-xs">
+                Loại khách <span className="text-destructive font-bold">*</span>
+              </Label>
               <Select value={type} onValueChange={setType}>
                 <SelectTrigger id="psg-type" className="text-xs">
                   <SelectValue placeholder="Chọn loại khách" />
@@ -434,7 +440,9 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="psg-flight" className="text-xs">Số hiệu chuyến bay</Label>
+              <Label htmlFor="psg-flight" className="text-xs">
+                Số hiệu chuyến bay <span className="text-destructive font-bold">*</span>
+              </Label>
               <Input
                 id="psg-flight"
                 placeholder="VD: VN123"
@@ -445,7 +453,9 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="psg-dest" className="text-xs">Điểm đến</Label>
+              <Label htmlFor="psg-dest" className="text-xs">
+                Điểm đến <span className="text-destructive font-bold">*</span>
+              </Label>
               <Input
                 id="psg-dest"
                 placeholder="VD: Tokyo Narita"

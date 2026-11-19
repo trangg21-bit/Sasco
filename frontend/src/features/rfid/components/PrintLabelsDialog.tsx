@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Printer, Plus, ArrowLeft, RefreshCw } from "lucide-react";
+import { Printer, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { FormDialog, ViewDialog } from "@/components/common";
 import { DataTable, Th } from "@/components/app/table-kit";
-import { EpcScanInput } from "@/components/app/EpcScanInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useApiMutation } from "@/hooks/use-api-mutation";
@@ -73,7 +72,7 @@ function PrintLabelsWorkspace({
   const jobs = useQuery({ queryKey: [LabelPrintKey.Jobs], queryFn: labelPrintService.list });
   const create = useApiMutation({
     mutationFn: (input: LabelPrintInput) => labelPrintService.create(input),
-    success: "Đã tạo đợt tem — chờ xác minh EPC",
+    success: "Đã tạo đợt tem thành công",
     onSuccess: (saved) => {
       setJob(saved);
       setCreating(false);
@@ -197,7 +196,7 @@ function PrintLabelsWorkspace({
       onOpenChange={(v) => !v && onClose()}
       config={{
         title: "In tem RFID",
-        subtitle: "Chuẩn bị tem → in nội dung → xác minh EPC → quét nhận hàng",
+        subtitle: "Chuẩn bị tem → in nội dung và gắn thẻ RFID",
         data: {},
         actions: [
           {
@@ -211,7 +210,7 @@ function PrintLabelsWorkspace({
           <div className="space-y-4">
             <div className="rounded-xl border border-primary/15 bg-primary/5 p-4 text-sm">
               Chọn SKU, số lượng và mẫu tem. Máy in USB sẽ được chọn trong hộp thoại in của hệ điều
-              hành. Chưa tích hợp ghi chip RFID.
+              hành. Mã RFID (EPC) được cấp sẵn tự động cho từng tem.
             </div>
             {jobs.isPending ? (
               <p>Đang tải đợt tem…</p>
@@ -223,14 +222,13 @@ function PrintLabelsWorkspace({
                   <tr>
                     <Th>SKU / Tên hàng</Th>
                     <Th>Số tem</Th>
-                    <Th>Đã xác minh</Th>
                     <Th />
                   </tr>
                 </thead>
                 <tbody>
                   {jobs.data?.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="text-center text-muted-foreground">
+                      <td colSpan={3} className="text-center text-muted-foreground">
                         Chưa có đợt tem. Tạo đợt đầu tiên để bắt đầu.
                       </td>
                     </tr>
@@ -242,7 +240,6 @@ function PrintLabelsWorkspace({
                         <p className="text-xs text-muted-foreground">{j.productName}</p>
                       </td>
                       <td>{j.quantity}</td>
-                      <td>{j.verified}</td>
                       <td>
                         <Button
                           size="sm"
@@ -269,12 +266,11 @@ function PrintJobDetail({
   job,
   onChange,
   onClose,
-  onBack,
 }: {
   job: LabelPrintJob;
   onChange: (v: LabelPrintJob) => void;
   onClose: () => void;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const sheets = useRef<HTMLDivElement>(null);
   const [printing, setPrinting] = useState(false);
@@ -329,7 +325,7 @@ function PrintJobDetail({
       frame.contentWindow.onafterprint = () => target.remove();
       frame.contentWindow.focus();
       frame.contentWindow.print();
-      toast.info("Đã mở hộp thoại in. Quét tem thật để xác minh EPC sau khi in.");
+      toast.info("Đã mở hộp thoại in tem.");
     } catch (e) {
       frame?.remove();
       toast.error(getErrorMessage(e));
@@ -348,13 +344,6 @@ function PrintJobDetail({
         data: {},
         actions: [
           {
-            key: Action.Back,
-            label: "Danh sách đợt tem",
-            variant: "outline",
-            icon: <ArrowLeft />,
-            onClick: onBack,
-          },
-          {
             key: Action.Print,
             label: printing ? "Đang chuẩn bị…" : `In ${printable.length} tem đã chọn`,
             icon: <Printer />,
@@ -367,14 +356,10 @@ function PrintJobDetail({
             <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
               <div className="space-y-2">
                 <p className="text-sm font-semibold">
-                  {active.length} tem · {active.filter((i) => i.verifiedAt).length} EPC đã xác minh
+                  {active.length} tem RFID
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Barcode: {job.barcode} · Giá bán: {job.retailPrice.toLocaleString("vi-VN")} ₫
-                </p>
-                <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
-                  Chưa tích hợp ghi EPC lên chip. EPC được cấp mới cần ghi vào tem bằng máy chuyên
-                  dụng trước khi quét. Có thể đăng ký EPC có sẵn khi tạo đợt tem.
                 </p>
               </div>
               {active[0] && (
@@ -383,19 +368,13 @@ function PrintJobDetail({
                 </div>
               )}
             </div>
-            <EpcScanInput
-              onScan={async (epc) => {
-                onChange(await labelPrintService.verify(job.id, epc));
-              }}
-              disabled={printing || replace.isPending}
-            />
             <div className="max-h-64 overflow-auto rounded-xl border border-border">
               <DataTable minWidth={0}>
                 <thead>
                   <tr>
                     <Th>In</Th>
                     <Th>EPC từng tem</Th>
-                    <Th>Xác minh</Th>
+                    <Th>Trạng thái</Th>
                     <Th />
                   </tr>
                 </thead>
@@ -424,9 +403,7 @@ function PrintJobDetail({
                       <td>
                         {i.status === RfidStatus.Void
                           ? "Đã hủy"
-                          : i.verifiedAt
-                            ? "Đã xác minh"
-                            : "Chờ quét"}
+                          : "Sẵn sàng in"}
                       </td>
                       <td>
                         {i.status === RfidStatus.Created && (

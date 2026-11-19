@@ -183,7 +183,7 @@ export function CardPaymentDialog({
           {/* Ô nhập số thẻ */}
           <div className="space-y-1.5">
             <Label htmlFor="card-number-input" className="text-xs text-slate-700 font-medium">
-              Số thẻ thanh toán (quẹt từ đầu đọc EDC hoặc nhập tay):
+              Số thẻ thanh toán (quẹt từ đầu đọc EDC hoặc nhập tay): <span className="text-destructive font-bold">*</span>
             </Label>
             <Input
               id="card-number-input"

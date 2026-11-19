@@ -323,13 +323,21 @@ export async function api<T>(route: string, method?: string, data?: unknown): Pr
       ? {}
       : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
   });
-  const text = await response.text();
   let body: Record<string, unknown> = {};
-  if (text) {
+  if (typeof response.text === "function") {
+    const text = await response.text();
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = { message: text };
+      }
+    }
+  } else if (typeof (response as { json?: () => Promise<unknown> }).json === "function") {
     try {
-      body = JSON.parse(text);
+      body = (await (response as { json: () => Promise<Record<string, unknown>> }).json()) ?? {};
     } catch {
-      body = { message: text };
+      body = {};
     }
   }
   if (!response.ok) {

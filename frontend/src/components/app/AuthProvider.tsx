@@ -270,7 +270,7 @@ function LoginScreen({
                   {needsSetup && (
                     <div className="space-y-1.5">
                       <Label htmlFor={LoginField.Name} className="text-sm font-semibold text-slate-700">
-                        Họ tên
+                        Họ tên <span className="text-destructive font-bold">*</span>
                       </Label>
                       <Input
                         id={LoginField.Name}
@@ -287,7 +287,13 @@ function LoginScreen({
 
                   <div className="space-y-1.5">
                     <Label htmlFor={LoginField.Email} className="text-sm font-semibold text-slate-700">
-                      {needsSetup ? "Email" : "Tên đăng nhập"}
+                      {needsSetup ? (
+                        <>
+                          Email <span className="text-destructive font-bold">*</span>
+                        </>
+                      ) : (
+                        "Tên đăng nhập"
+                      )}
                     </Label>
                     <div className="relative">
                       {needsSetup ? (
@@ -320,7 +326,7 @@ function LoginScreen({
 
                   <div className="space-y-1.5">
                     <Label htmlFor={LoginField.Password} className="text-sm font-semibold text-slate-700">
-                      Mật khẩu
+                      Mật khẩu{needsSetup && <span className="text-destructive font-bold"> *</span>}
                     </Label>
                     <LoginPasswordInput
                       id={LoginField.Password}
@@ -337,7 +343,7 @@ function LoginScreen({
                   {needsSetup && (
                     <div className="space-y-1.5">
                       <Label htmlFor={LoginField.Confirm} className="text-sm font-semibold text-slate-700">
-                        Xác nhận mật khẩu
+                        Xác nhận mật khẩu <span className="text-destructive font-bold">*</span>
                       </Label>
                       <LoginPasswordInput
                         id={LoginField.Confirm}

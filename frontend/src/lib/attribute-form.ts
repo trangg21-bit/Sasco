@@ -16,8 +16,8 @@ export const attributesOf = (rows: FormValues[]): ProductAttribute[] =>
     return {
       name: String(r[AttributeField.Name]),
       values: splitValues(r[AttributeField.Values]),
-      costPrice,
-      price,
+      ...(costPrice != null ? { costPrice } : {}),
+      ...(price != null ? { price } : {}),
     };
   });
 

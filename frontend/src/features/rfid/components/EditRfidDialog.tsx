@@ -87,7 +87,7 @@ export function EditRfidDialog({
           skuId: tag.skuId,
           labelTemplateId: tag.labelTemplateId ?? "",
           status: tag.status,
-          warehouseId: tag.warehouseId ?? "",
+          warehouseId: tag.warehouseId || (warehouses[0]?.id ?? ""),
           voidReason: tag.voidReason ?? "",
         },
         fields: [
@@ -102,7 +102,10 @@ export function EditRfidDialog({
               errorMessage: "Nhập mã RFID hợp lệ (chữ và số, tối đa 64 ký tự)",
               custom: (v) => {
                 const s = String(v ?? "").trim();
-                return s.length > 0 && s.length <= 64 && EPC_REGEX.test(s);
+                if (!s || s.length > 64 || !EPC_REGEX.test(s)) {
+                  return "Nhập mã RFID hợp lệ (chữ và số, tối đa 64 ký tự)";
+                }
+                return null;
               },
             },
           },
@@ -138,21 +141,35 @@ export function EditRfidDialog({
             key: "warehouseId",
             type: "select",
             label: "Kho hiện tại",
+            required: (v) => v["status"] === RfidStatus.InStock,
+            hidden: (v) => v["status"] !== RfidStatus.InStock,
             options: warehouseOptions,
             layout: { columns: 12 },
-            hide: (v) => v["status"] !== RfidStatus.InStock,
             validation: {
-              custom: (v, all) => all["status"] !== RfidStatus.InStock || (typeof v === "string" && v.length > 0),
-              errorMessage: "Vui lòng chọn kho khi trạng thái là Trong kho",
+              custom: (v, all) => {
+                if (all["status"] === RfidStatus.InStock && (!v || String(v).trim() === "")) {
+                  return "Vui lòng chọn kho khi trạng thái là Trong kho";
+                }
+                return null;
+              },
             },
           },
           {
             key: "voidReason",
             type: "text",
             label: "Lý do ngưng sử dụng",
+            required: (v) => v["status"] === RfidStatus.Void,
+            hidden: (v) => v["status"] !== RfidStatus.Void,
             placeholder: "Nhập lý do ngưng sử dụng thẻ",
             layout: { columns: 12 },
-            hide: (v) => v["status"] !== RfidStatus.Void,
+            validation: {
+              custom: (v, all) => {
+                if (all["status"] === RfidStatus.Void && (!v || String(v).trim() === "")) {
+                  return "Nhập lý do ngưng sử dụng thẻ";
+                }
+                return null;
+              },
+            },
           },
         ],
       }}

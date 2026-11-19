@@ -102,7 +102,7 @@ describe("Quản lý sản phẩm", () => {
 
     await waitFor(() => expect(last("POST")).toBeDefined());
     expect(last("POST")?.body).toEqual({
-      code: "ao-polo", name: "Áo polo", productGroupId: "g1", unitId: "u1", description: "", attributes: [{ name: "Size", values: ["S", "M"] }], generateSkus: true,
+      code: "AO-POLO", name: "Áo polo", productGroupId: "g1", unitId: "u1", description: "", attributes: [{ name: "Size", values: ["S", "M"] }], generateSkus: true,
     });
   });
 
