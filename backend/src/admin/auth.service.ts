@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, HttpException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database.service";
 import { permissionKeys, SessionUser, UserProfile } from "./contracts";
@@ -18,8 +18,6 @@ async function matchesPassword(stored: string, password: string) {
   const [salt = "", hash = ""] = stored.split(":");
   return timingSafeEqual(await derive(password, salt), Buffer.from(hash, "hex"));
 }
-
-const PASSWORD_ATTEMPTS = { Limit: 5, Window: "15 minutes" } as const;
 
 @Injectable()
 export class AuthService {
@@ -46,12 +44,6 @@ export class AuthService {
   }
 
   async login(email: string, password: string) {
-    const attempts = await this.db.pool.query(`INSERT INTO sasco.login_attempts(email,attempts,window_start)
-      VALUES ($1,1,now()) ON CONFLICT(email) DO UPDATE SET
-      attempts = CASE WHEN sasco.login_attempts.window_start < now() - interval '15 minutes' THEN 1 ELSE sasco.login_attempts.attempts + 1 END,
-      window_start = CASE WHEN sasco.login_attempts.window_start < now() - interval '15 minutes' THEN now() ELSE sasco.login_attempts.window_start END
-      RETURNING attempts`, [email]);
-    if (attempts.rows[0].attempts > 10) throw new HttpException("Thử đăng nhập quá nhiều lần. Vui lòng chờ 15 phút.", 429);
     const result = await this.db.pool.query("SELECT id,password_hash,active FROM sasco.users WHERE lower(email)=$1", [email]);
     const user = result.rows[0];
     // Equal password work for unknown accounts; never store plaintext passwords.
@@ -108,17 +100,11 @@ export class AuthService {
   }
 
   /**
-   * Người dùng tự đổi mật khẩu: kiểm tra mật khẩu hiện tại (giới hạn số lần thử), đặt mật khẩu mới
+   * Người dùng tự đổi mật khẩu: kiểm tra mật khẩu hiện tại, đặt mật khẩu mới
    * và đăng xuất mọi phiên khác, chỉ giữ phiên đang dùng.
    */
   async changePassword(userId: string, currentToken: string, currentPassword: string, newPassword: string) {
     const key = `password:${userId}`;
-    const attempts = await this.db.pool.query(`INSERT INTO sasco.login_attempts(email,attempts,window_start)
-      VALUES ($1,1,now()) ON CONFLICT(email) DO UPDATE SET
-      attempts = CASE WHEN sasco.login_attempts.window_start < now() - interval '${PASSWORD_ATTEMPTS.Window}' THEN 1 ELSE sasco.login_attempts.attempts + 1 END,
-      window_start = CASE WHEN sasco.login_attempts.window_start < now() - interval '${PASSWORD_ATTEMPTS.Window}' THEN now() ELSE sasco.login_attempts.window_start END
-      RETURNING attempts`, [key]);
-    if (attempts.rows[0].attempts > PASSWORD_ATTEMPTS.Limit) throw new HttpException("Nhập sai mật khẩu quá nhiều lần. Vui lòng chờ 15 phút.", 429);
     const stored = (await this.db.pool.query("SELECT password_hash FROM sasco.users WHERE id=$1", [userId])).rows[0]?.password_hash as string | undefined;
     // Trả 400 (không phải 401) để giao diện không hiểu nhầm là hết phiên đăng nhập.
     if (!stored || !(await matchesPassword(stored, currentPassword))) throw new BadRequestException("Mật khẩu hiện tại không đúng.");

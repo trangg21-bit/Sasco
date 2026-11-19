@@ -49,7 +49,7 @@ Setup body: `{ name, email, password }`, mật khẩu tối thiểu 10 ký tự.
 Mật khẩu được hash bằng scrypt. Token session chỉ lưu hash trong database.
 Khóa tài khoản/đổi mật khẩu hủy các phiên hiện có; thay quyền có hiệu lực ở request tiếp theo.
 Không cho tự khóa tài khoản và luôn phải giữ một quản trị viên hệ thống hoạt động.
-Thử sai quá 10 lần/email trong 15 phút trả 429. Origin cho phép được cấu hình tại `.env`.
+Origin cho phép được cấu hình tại `.env`.
 Khi triển khai HTTPS, đặt `COOKIE_SECURE=true` và điều chỉnh `APP_ORIGINS`.
 
 ## Kiểm tra
