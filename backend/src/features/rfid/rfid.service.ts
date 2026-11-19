@@ -199,13 +199,94 @@ export class RfidService {
 
       let items: { id: string; epc: string }[];
       if (targetEpc) {
-        const existingEpc = await client.query(
-          "SELECT epc FROM sasco.rfid_tags WHERE epc = $1",
+        // 1. Kiểm tra mã RFID này đã tồn tại trong hệ thống chưa (kể cả void)
+        const existingEpcRes = await client.query(
+          `SELECT t.id, t.epc, t.sku_id, t.status, s.code AS sku_code, s.name AS sku_name
+           FROM sasco.rfid_tags t
+           JOIN sasco.skus s ON s.id = t.sku_id
+           WHERE t.epc = $1`,
           [targetEpc],
         );
-        if (existingEpc.rowCount && existingEpc.rowCount > 0) {
-          throw new ConflictException(`Mã RFID "${targetEpc}" đã tồn tại trong hệ thống.`);
+        const existingTagWithEpc = existingEpcRes.rows[0];
+
+        // 2. Kiểm tra sản phẩm (SKU) này đã có mã RFID nào chưa (Quy tắc: 1 sản phẩm chỉ gán 1 rfid)
+        const existingSkuRes = await client.query(
+          `SELECT t.id, t.epc, t.sku_id, t.status, s.code AS sku_code, s.name AS sku_name
+           FROM sasco.rfid_tags t
+           JOIN sasco.skus s ON s.id = t.sku_id
+           WHERE t.sku_id = $1 AND t.status <> 'void'
+           ORDER BY t.created_at DESC LIMIT 1`,
+          [input.skuId],
+        );
+        const existingTagForSku = existingSkuRes.rows[0];
+
+        // Trường hợp 1: Thẻ này đã được gán cho chính sản phẩm này
+        if (existingTagForSku && existingTagForSku.epc === targetEpc) {
+          return {
+            skuId: input.skuId,
+            quantity: 1,
+            labelTemplateId,
+            items: [{ id: existingTagForSku.id, epc: targetEpc }],
+          };
         }
+
+        // Trường hợp 2: Sản phẩm này đã có mã RFID khác đang hoạt động
+        if (existingTagForSku && existingTagForSku.epc !== targetEpc) {
+          if (!input.override) {
+            throw new ConflictException(
+              `Sản phẩm "${existingTagForSku.sku_name}" (${existingTagForSku.sku_code}) đã được gán mã RFID "${existingTagForSku.epc}". Bạn có muốn đổi sang mã RFID mới không?`,
+            );
+          }
+          // Khi người dùng đồng ý đổi: vô hiệu hóa thẻ cũ của sản phẩm này
+          await client.query(
+            `UPDATE sasco.rfid_tags
+             SET status = 'void', void_reason = $1, updated_at = now(), updated_by = $2
+             WHERE id = $3`,
+            [`Đổi sang mã RFID mới: ${targetEpc}`, actor.id, existingTagForSku.id],
+          );
+        }
+
+        // Trường hợp 3: Mã RFID này đã được gán cho sản phẩm khác
+        if (existingTagWithEpc && existingTagWithEpc.sku_id !== input.skuId) {
+          if (existingTagWithEpc.status !== RfidStatus.Void) {
+            if (!input.override) {
+              throw new ConflictException(
+                `Mã RFID "${targetEpc}" đã được gán cho sản phẩm "${existingTagWithEpc.sku_name}" (${existingTagWithEpc.sku_code}). Bạn có muốn chuyển mã RFID này sang sản phẩm hiện tại không?`,
+              );
+            }
+          }
+          // Khi người dùng đồng ý đổi (hoặc thẻ cũ trước đó là void): Cập nhật gán thẻ cho SKU mới
+          await client.query(
+            `UPDATE sasco.rfid_tags
+             SET sku_id = $1, status = 'created', void_reason = NULL, label_template_id = COALESCE($2, label_template_id), updated_at = now(), updated_by = $3
+             WHERE id = $4`,
+            [input.skuId, labelTemplateId, actor.id, existingTagWithEpc.id],
+          );
+          return {
+            skuId: input.skuId,
+            quantity: 1,
+            labelTemplateId,
+            items: [{ id: existingTagWithEpc.id, epc: targetEpc }],
+          };
+        }
+
+        // Trường hợp 4: Mã RFID này đã tồn tại nhưng cho chính SKU này và đang void -> Tái kích hoạt
+        if (existingTagWithEpc && existingTagWithEpc.sku_id === input.skuId) {
+          await client.query(
+            `UPDATE sasco.rfid_tags
+             SET status = 'created', void_reason = NULL, label_template_id = COALESCE($2, label_template_id), updated_at = now(), updated_by = $3
+             WHERE id = $4`,
+            [input.skuId, labelTemplateId, actor.id, existingTagWithEpc.id],
+          );
+          return {
+            skuId: input.skuId,
+            quantity: 1,
+            labelTemplateId,
+            items: [{ id: existingTagWithEpc.id, epc: targetEpc }],
+          };
+        }
+
+        // Trường hợp 5: Thẻ hoàn toàn mới -> chèn mới
         items = await this.insertCustomTags(client, {
           skuId: input.skuId,
           epcs: input.epcs?.length ? input.epcs.map(e => e.trim().toUpperCase()) : [targetEpc],
