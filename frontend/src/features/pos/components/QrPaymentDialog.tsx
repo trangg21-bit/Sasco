@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { copyToClipboard } from "@/lib/clipboard";
 
 interface QrPaymentDialogProps {
   open: boolean;
@@ -180,9 +181,9 @@ export function QrPaymentDialog({
     return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (qrData) {
-      navigator.clipboard.writeText(qrData);
+      await copyToClipboard(qrData);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
