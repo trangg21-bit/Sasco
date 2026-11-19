@@ -44,7 +44,7 @@ export class AuthService {
   }
 
   async login(email: string, password: string) {
-    const result = await this.db.pool.query("SELECT id,password_hash,active FROM sasco.users WHERE lower(email)=$1", [email]);
+    const result = await this.db.pool.query("SELECT id,password_hash,active FROM sasco.users WHERE lower(email)=$1 OR lower(name)=$1 LIMIT 1", [email]);
     const user = result.rows[0];
     // Equal password work for unknown accounts; never store plaintext passwords.
     const salt = user ? user.password_hash.split(":")[0] : "00000000000000000000000000000000";
