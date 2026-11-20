@@ -6,7 +6,6 @@ import { DataTable, Th } from "@/components/app/table-kit";
 import { EpcScanInput } from "@/components/app/EpcScanInput";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { useAssignLocation } from "@/hooks/rfid.hooks";
 import { getErrorMessage } from "@/lib/admin-api";
 import { rfidService } from "@/services/rfid.service";
@@ -75,7 +74,6 @@ function LocationWorkspace({
   const [rows, setRows] = useState<LocationRow[]>([]);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
-  const [manual, setManual] = useState("");
   const [loading, setLoading] = useState(!!receipt || !!tags?.length);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -312,31 +310,6 @@ function LocationWorkspace({
               onScan={(epc) => add(epc)}
               disabled={loading || saving || assign.isPending}
             />
-            <details className="rounded-xl border border-border px-3 py-2">
-              <summary className="cursor-pointer text-sm font-medium">Thêm danh sách EPC</summary>
-              <div className="mt-3 space-y-2">
-                <Textarea
-                  aria-label="Danh sách EPC phân khu"
-                  value={manual}
-                  onChange={(e) => setManual(e.target.value)}
-                  disabled={blocked}
-                  placeholder="Dán EPC, mỗi mã một dòng; tối đa 500 món. Barcode SKU không thay thế được EPC."
-                  rows={3}
-                />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={blocked || !manual.trim()}
-                  onClick={() => {
-                    void add(manual)
-                      .then(() => setManual(""))
-                      .catch((e) => toast.error(getErrorMessage(e)));
-                  }}
-                >
-                  Đối chiếu và thêm
-                </Button>
-              </div>
-            </details>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <StatusBadge status={`${rows.length} món đã chọn`} tone="neutral" />
               <StatusBadge status={`${ready.length} chờ xếp kệ`} tone="brand" />

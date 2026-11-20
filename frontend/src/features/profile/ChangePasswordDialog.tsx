@@ -32,7 +32,7 @@ function PasswordField({
   const [visible, setVisible] = useState(false);
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>{label}<span className="ml-0.5 text-destructive font-bold">*</span></Label>
       <div className="relative">
         <Input
           id={id}

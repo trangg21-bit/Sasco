@@ -991,9 +991,14 @@ function EntityEditor({
 }
 
 function Field({ label, id, children }: { label: string; id: string; children: ReactNode }) {
+  const isRequired = label.includes("*");
+  const cleanLabel = label.replace(/\s*\*.*$/, "").trim();
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>
+        {cleanLabel}
+        {isRequired && <span className="ml-0.5 text-destructive font-bold">*</span>}
+      </Label>
       {children}
     </div>
   );

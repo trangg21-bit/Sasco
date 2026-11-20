@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { copyToClipboard } from "@/lib/clipboard";
 import { GateReadItem } from "../types";
 
 export function RealtimeReadStream({
@@ -16,9 +17,13 @@ export function RealtimeReadStream({
   readerConnected: boolean;
   onOpenSnapshot?: (item: GateReadItem) => void;
 }) {
-  function handleCopy(text: string) {
-    void navigator.clipboard.writeText(text);
-    toast.success(`Đã sao chép mã ${text}`);
+  async function handleCopy(text: string) {
+    const success = await copyToClipboard(text);
+    if (success) {
+      toast.success(`Đã sao chép mã ${text}`);
+    } else {
+      toast.error("Không thể sao chép");
+    }
   }
 
   return (

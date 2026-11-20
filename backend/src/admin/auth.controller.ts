@@ -62,9 +62,18 @@ export class AuthController {
   }
 
   @Post(AuthRoute.Logout)
+  // Logout uses the same session for browser cookies and mobile Bearer tokens.
   async logout(@Req() req: IncomingMessage, @Res({ passthrough: true }) response: ServerResponse) {
     await this.auth.logout(sessionToken(req));
     setSessionCookie(response, "", 0);
     return { success: true };
+  }
+
+  @Post(AuthRoute.MobileLogin)
+  async mobileLogin(@Body() body: unknown, @Res({ passthrough: true }) response: ServerResponse) {
+    const input = loginSchema.parse(body);
+    const session = await this.auth.login(input.email, input.password);
+    response.setHeader("Cache-Control", "no-store");
+    return { user: session.user, token: session.token };
   }
 }

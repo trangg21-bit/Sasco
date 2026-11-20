@@ -29,9 +29,11 @@ export type FormField = {
   key: string;
   label?: string;
   type: FormFieldType;
-  required?: boolean;
+  required?: boolean | ((values: FormValues) => boolean);
   disabled?: boolean | ((values: FormValues) => boolean);
   hidden?: boolean | ((values: FormValues) => boolean);
+  /** Bí danh tương thích cho `hidden` */
+  hide?: boolean | ((values: FormValues) => boolean);
   placeholder?: string;
   /** Dòng mô tả nhỏ dưới ô nhập */
   description?: string;
@@ -52,8 +54,8 @@ export type FormField = {
   checkboxText?: string;
   validation?: {
     minLength?: number; maxLength?: number; min?: number; max?: number; pattern?: string; errorMessage?: string;
-    /** Trả về thông báo lỗi hoặc null/undefined nếu hợp lệ */
-    custom?: (value: unknown, values: FormValues) => string | null | undefined;
+    /** Trả về thông báo lỗi, boolean false nếu lỗi, hoặc null/undefined/true nếu hợp lệ */
+    custom?: (value: unknown, values: FormValues) => string | boolean | null | undefined;
   };
   fileConfig?: { accept?: string; maxSize?: number; multiple?: boolean };
   arrayConfig?: {
@@ -120,6 +122,9 @@ const WIDTH = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-2xl" } as co
 /* ───────────── Logic giá trị / kiểm tra ───────────── */
 
 const resolve = <T extends boolean | ((v: FormValues) => boolean) | undefined>(x: T, values: FormValues) => (typeof x === "function" ? x(values) : !!x);
+const isFieldHidden = (f: FormField, values: FormValues): boolean => resolve(f.hidden ?? f.hide, values);
+const isFieldRequired = (f: FormField, values: FormValues): boolean => resolve(f.required, values);
+const isFieldDisabled = (f: FormField, values: FormValues): boolean => resolve(f.disabled, values);
 
 /** Gom field "lá" (có giá trị) từ danh sách field, đi xuyên qua tabs */
 export function flattenFields(fields: FormField[], tabs?: FormTab[]): FormField[] {
@@ -158,8 +163,15 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function validateField(f: FormField, value: unknown, values: FormValues): string | null {
   const val = f.validation;
   const label = f.label ?? f.key;
-  if (f.type === "checkbox") return f.required && value !== true ? (val?.errorMessage ?? `Vui lòng xác nhận ${label.toLowerCase()}`) : (val?.custom?.(value, values) ?? null);
-  if (f.required && isEmpty(value)) return val?.errorMessage ?? `Vui lòng nhập ${label.toLowerCase()}`;
+  const req = isFieldRequired(f, values);
+  if (f.type === "checkbox") {
+    if (req && value !== true) return val?.errorMessage ?? `Vui lòng xác nhận ${label.toLowerCase()}`;
+    const customRes = val?.custom?.(value, values);
+    if (typeof customRes === "string" && customRes.length > 0) return customRes;
+    if (customRes === false) return val?.errorMessage ?? `Giá trị không hợp lệ`;
+    return null;
+  }
+  if (req && isEmpty(value)) return val?.errorMessage ?? `Vui lòng nhập ${label.toLowerCase()}`;
   if (f.type === "array") {
     const n = Array.isArray(value) ? value.length : 0;
     const a = f.arrayConfig;
@@ -178,7 +190,12 @@ export function validateField(f: FormField, value: unknown, values: FormValues):
       if (val?.max != null && value > val.max) return `Giá trị tối đa ${val.max}`;
     }
   }
-  return val?.custom?.(value, values) ?? null;
+  if (val?.custom) {
+    const res = val.custom(value, values);
+    if (typeof res === "string" && res.length > 0) return res;
+    if (res === false) return val.errorMessage ?? "Giá trị không hợp lệ";
+  }
+  return null;
 }
 
 const keptRows = (f: FormField, v: unknown): unknown =>
@@ -188,14 +205,14 @@ const keptRows = (f: FormField, v: unknown): unknown =>
 export function validateForm(fields: FormField[], values: FormValues, tabs?: FormTab[]): Record<string, string> {
   const errs: Record<string, string> = {};
   flattenFields(fields, tabs).forEach((f) => {
-    if (resolve(f.hidden, values)) return;
+    if (isFieldHidden(f, values)) return;
     const e = validateField(f, f.type === "array" ? keptRows(f, values[f.key]) : values[f.key], values);
     if (e) errs[f.key] = e;
     if (f.type === "array" && Array.isArray(values[f.key])) {
       (values[f.key] as FormValues[]).forEach((item, i) => {
         if (f.arrayConfig?.ignoreRow?.(item)) return;
         f.arrayConfig?.fields.forEach((c) => {
-          if (resolve(c.hidden, item)) return;
+          if (isFieldHidden(c, item)) return;
           const ce = validateField(c, item[c.key], item);
           if (ce) errs[`${f.key}.${i}.${c.key}`] = ce;
         });
@@ -209,7 +226,7 @@ const cleanValue = (v: unknown): unknown => (typeof v === "string" ? v.trim() : 
 export function collect(fields: FormField[], values: FormValues, tabs?: FormTab[]): FormValues {
   const out: FormValues = {};
   flattenFields(fields, tabs).forEach((f) => {
-    if (resolve(f.hidden, values)) return;
+    if (isFieldHidden(f, values)) return;
     const v = f.type === "array" ? keptRows(f, values[f.key]) : values[f.key];
     out[f.key] = f.type === "array" && Array.isArray(v)
       ? v.map((item: FormValues) => Object.fromEntries(Object.entries(item).map(([k, x]) => [k, cleanValue(x)])))
@@ -300,8 +317,9 @@ const STT_AND_ACTION_WIDTH = "7.5rem";
 const CELL_PADDING_REM = 1.25;
 
 function FieldControl({ field, value, set, error, values, id, compact = false }: { field: FormField; value: unknown; set: (v: unknown) => void; error?: string | undefined; values: FormValues; id: string; compact?: boolean }) {
-  const disabled = resolve(field.disabled, values);
+  const disabled = isFieldDisabled(field, values);
   const invalid = !!error;
+  const isReq = isFieldRequired(field, values);
   const h = compact ? "h-8" : "";
   const size = compact ? "sm" : "md";
   const isFull = isFullWidth(field);
@@ -367,7 +385,7 @@ function FieldControl({ field, value, set, error, values, id, compact = false }:
       );
     case "select": {
       const opts = typeof field.options === "function" ? field.options(values) : field.options;
-      return <ComboSelect id={id} value={value as OptionValue | null | undefined} onChange={(v) => set(v ?? "")} options={opts} loadOptions={field.loadOptions} searchable={field.searchable} clearable={!field.required} disabled={disabled} invalid={invalid} size={size} placeholder={field.placeholder ?? "Chọn…"} />;
+      return <ComboSelect id={id} value={value as OptionValue | null | undefined} onChange={(v) => set(v ?? "")} options={opts} loadOptions={field.loadOptions} searchable={field.searchable} clearable={!isReq} disabled={disabled} invalid={invalid} size={size} placeholder={field.placeholder ?? "Chọn…"} />;
     }
     case "multiselect": {
       const opts = typeof field.options === "function" ? field.options(values) : field.options;
@@ -393,7 +411,7 @@ function FieldControl({ field, value, set, error, values, id, compact = false }:
         </label>
       );
     case "date":
-      return <DateField id={id} value={value as string | undefined} onChange={(v) => set(v ?? "")} disabled={disabled} invalid={invalid} clearable={!field.required} placeholder={field.placeholder} />;
+      return <DateField id={id} value={value as string | undefined} onChange={(v) => set(v ?? "")} disabled={disabled} invalid={invalid} clearable={!isReq} placeholder={field.placeholder} />;
     case "datetime":
       return <Input id={id} type="datetime-local" value={(value as string) ?? ""} disabled={disabled} aria-invalid={invalid || undefined} onChange={(e) => set(e.target.value)} className={cn("num bg-card", invalid && "border-destructive")} />;
     case "time":
@@ -415,7 +433,12 @@ function FieldBlock({ field, value, set, error, values, idPrefix, bare = false }
   const isFull = isFullWidth(field);
   return (
     <div className={cn("min-w-0", !bare && "space-y-1.5", bare && (isFull ? "w-full" : ""), bare && field.align === "right" && "flex justify-end")} style={bare && field.width && !isFull ? { minWidth: field.width } : undefined}>
-      {showLabel && <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">{field.label}{field.required && <span className="ml-0.5 text-destructive">*</span>}</Label>}
+      {showLabel && (
+        <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+          {field.label}
+          {isFieldRequired(field, values) && <span className="ml-0.5 text-destructive font-bold">*</span>}
+        </Label>
+      )}
       <FieldControl field={field} value={value} set={set} error={error} values={values} id={id} compact={bare} />
       {field.description && !bare && !error && <p className="text-xs text-muted-foreground">{field.description}</p>}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
@@ -438,7 +461,7 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
     return (
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-sm font-semibold">{field.label}{field.required && <span className="ml-0.5 text-destructive">*</span>}</p>
+          <p className="text-sm font-semibold">{field.label}{isFieldRequired(field, {}) && <span className="ml-0.5 text-destructive font-bold">*</span>}</p>
           <div className="flex items-center gap-2">
             {a.toolbar?.({ rows: value, setRows: setValue })}
             {canAdd && <Button type="button" variant="outline" size="sm" onClick={() => setValue([...value, { ...(a.defaultItem ?? {}) }])}><Plus className="size-4" />{a.addLabel ?? "Thêm dòng"}</Button>}
@@ -450,7 +473,12 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
             <thead>
               <tr className="border-b border-border/70">
                 <Th className="w-16 text-center">STT</Th>
-                {cols.map((c) => <Th key={c.key} align={c.align ?? "left"} {...(!isFullWidth(c) && c.width ? { width: c.width } : {})}>{c.label}</Th>)}
+                {cols.map((c) => (
+                  <Th key={c.key} align={c.align ?? "left"} {...(!isFullWidth(c) && c.width ? { width: c.width } : {})}>
+                    {c.label}
+                    {isFieldRequired(c, {}) && <span className="ml-0.5 text-destructive font-bold">*</span>}
+                  </Th>
+                ))}
                 <Th className="w-14"><span className="sr-only">Thao tác</span></Th>
               </tr>
             </thead>
@@ -465,7 +493,7 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
                   <td className="num w-16 text-center text-muted-foreground">{i + 1}</td>
                   {cols.map((c) => (
                     <td key={c.key} className={cn(c.align === "right" && "text-right", isFullWidth(c) && "w-full")}>
-                      {resolve(c.hidden, item) ? null : <FieldBlock bare field={c} value={item[c.key]} set={(v) => update(i, c.key, v)} error={errors[`${field.key}.${i}.${c.key}`]} values={item} idPrefix={`${idPrefix}-${field.key}-${i}`} />}
+                      {isFieldHidden(c, item) ? null : <FieldBlock bare field={c} value={item[c.key]} set={(v) => update(i, c.key, v)} error={errors[`${field.key}.${i}.${c.key}`]} values={item} idPrefix={`${idPrefix}-${field.key}-${i}`} />}
                     </td>
                   ))}
                   <td className="w-14 text-center">
@@ -491,7 +519,7 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
   }
   return (
     <div className="space-y-3">
-      {field.label && <p className="text-sm font-medium">{field.label}{field.required && <span className="ml-0.5 text-destructive">*</span>}</p>}
+      {field.label && <p className="text-sm font-medium">{field.label}{isFieldRequired(field, {}) && <span className="ml-0.5 text-destructive font-bold">*</span>}</p>}
       {value.map((item, i) => (
         <div key={i} className="rounded-xl border border-border bg-muted/30 p-3">
           <div className="mb-2 flex items-center justify-between">
@@ -499,7 +527,7 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
             {canRemove && <button type="button" onClick={() => setValue(value.filter((_, j) => j !== i))} aria-label={`Xóa dòng ${i + 1}`} className="rounded p-1 text-muted-foreground hover:bg-danger-soft hover:text-destructive"><Trash2 className="size-4" /></button>}
           </div>
           <div className={GRID_CLASS}>
-            {sortByLayout(a.fields).filter((c) => !resolve(c.hidden, item)).map((c) => (
+            {sortByLayout(a.fields).filter((c) => !isFieldHidden(c, item)).map((c) => (
               <div key={c.key} {...gridItemProps(c.layout)}>
                 <FieldBlock field={c} value={item[c.key]} set={(v) => update(i, c.key, v)} error={errors[`${field.key}.${i}.${c.key}`]} values={item} idPrefix={`${idPrefix}-${field.key}-${i}`} />
               </div>
@@ -516,7 +544,7 @@ function ArrayField({ field, value, setValue, errors, idPrefix }: { field: FormF
 export function FieldGrid({ fields, values, errors, setValue, idPrefix, defaultColumns = 12 }: { fields: FormField[]; values: FormValues; errors: Record<string, string>; setValue: (key: string, v: unknown) => void; idPrefix: string; defaultColumns?: number }) {
   return (
     <div className={GRID_CLASS}>
-      {sortByLayout(fields).filter((f) => !resolve(f.hidden, values)).map((f) => (
+      {sortByLayout(fields).filter((f) => !isFieldHidden(f, values)).map((f) => (
         <div key={f.key} {...(f.type === "title" || f.type === "tabs" || f.type === "array" ? { className: "col-span-12" } : gridItemProps({ columns: defaultColumns, ...f.layout }))}>
           {f.type === "title" ? (
             <h3 className="border-b border-border pb-1.5 pt-2 text-sm font-semibold">{f.label}</h3>

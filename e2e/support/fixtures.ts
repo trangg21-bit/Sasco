@@ -209,9 +209,6 @@ export class Harness {
         userIds,
       ]);
       for (const user of users.rows) this.emails.add(user.email);
-      await client.query("DELETE FROM sasco.login_attempts WHERE email=ANY($1::text[])", [
-        [...this.emails],
-      ]);
       for (const resource of [
         AdminResource.Users,
         AdminResource.Groups,

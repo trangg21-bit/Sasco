@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { StatusBadge, type Tone } from "@/components/app/StatusBadge";
 import { DataTable, EmptyState, SortableHead, TablePagination, Th, type SortState } from "@/components/app/table-kit";
 import { fmtNum, fmtVnd } from "@/lib/format";
+import { copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import type { RowAction } from "./types";
 
@@ -152,9 +153,19 @@ function ImageCell({ src }: { src: string }) {
 }
 
 function CopyButton({ text }: { text: string }) {
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const success = await copyToClipboard(text);
+    if (success) {
+      toast.success("Đã sao chép");
+    } else {
+      toast.error("Không thể sao chép");
+    }
+  };
+
   return (
     <button type="button" aria-label="Sao chép" title="Sao chép"
-      onClick={(e) => { e.stopPropagation(); void navigator.clipboard?.writeText(text).then(() => toast.success("Đã sao chép")); }}
+      onClick={handleCopy}
       className="ml-1.5 inline-grid size-5 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground">
       <Copy className="size-3" />
     </button>

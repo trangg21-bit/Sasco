@@ -9,11 +9,11 @@ import { SecurityKey } from "./keys";
 
 export interface AuthRequest extends IncomingMessage { user: SessionUser }
 export function sessionToken(req: IncomingMessage) {
+  const auth = req.headers.authorization;
+  if (auth && auth.startsWith("Bearer ")) return auth.slice(7).trim();
   const prefix = `${SecurityKey.SessionCookie}=`;
   const fromCookie = req.headers.cookie?.split(";").map(v => v.trim()).find(v => v.startsWith(prefix))?.slice(prefix.length);
   if (fromCookie) return fromCookie;
-  const auth = req.headers.authorization;
-  if (auth && auth.startsWith("Bearer ")) return auth.slice(7).trim();
   return "";
 }
 export const RequirePermission = (...permissions: string[]) => SetMetadata(SecurityKey.Permission, permissions);

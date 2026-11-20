@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { apiUrl, type RfidGateAlertView } from "@/lib/admin-api";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
   GATE_STATUS_LABEL,
   GATE_STATUS_TONE,
@@ -72,11 +73,15 @@ export function GateSnapshotModal({
 
   const fullImageUrl = rawUrl.startsWith("http") ? rawUrl : apiUrl(rawUrl.replace(/^\/api/, ""));
 
-  function handleCopyEpc() {
-    void navigator.clipboard.writeText(epc);
-    setCopied(true);
-    toast.success(`Đã sao chép mã EPC: ${epc}`);
-    setTimeout(() => setCopied(false), 2000);
+  async function handleCopyEpc() {
+    const success = await copyToClipboard(epc);
+    if (success) {
+      setCopied(true);
+      toast.success(`Đã sao chép mã EPC: ${epc}`);
+      setTimeout(() => setCopied(false), 2000);
+    } else {
+      toast.error("Không thể sao chép mã EPC");
+    }
   }
 
   async function handleDownloadSnapshot() {

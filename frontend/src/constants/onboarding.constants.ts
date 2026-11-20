@@ -6,6 +6,7 @@ import {
   PanelLeftClose,
   ScanBarcode,
   ShieldCheck,
+  ShoppingCart,
   Sparkles,
   UserRound,
   type LucideIcon,
@@ -80,6 +81,15 @@ export const TOUR_STEPS: TourStep[] = [
     title: "Danh mục, sản phẩm & SKU",
     description:
       "Quản lý loại hàng, nhóm hàng, đơn vị tính, sản phẩm và các SKU của từng sản phẩm.",
+  },
+  {
+    id: "sales",
+    target: TourTarget.Sales,
+    placement: TourPlacement.Right,
+    icon: ShoppingCart,
+    title: "Bán hàng miễn thuế",
+    description:
+      "Quản lý giao dịch bán hàng POS, tiếp nhận thông tin khách và chuyến bay, thanh toán và đối soát hóa đơn.",
   },
   {
     id: "receiving",

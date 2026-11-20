@@ -3,6 +3,7 @@ import { Check, Clock, Copy, ExternalLink, QrCode, Smartphone } from "lucide-rea
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import QRCode from "qrcode";
+import { copyToClipboard } from "@/lib/clipboard";
 
 interface QrPaymentDialogProps {
   open: boolean;
@@ -66,6 +67,14 @@ export function QrPaymentDialog({ open, onClose, attemptId, orderCode, amount, q
     await navigator.clipboard.writeText(qrData);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  const handleCopy = async () => {
+    if (qrData) {
+      await copyToClipboard(qrData);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
   const timerText = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
   const isImage = Boolean(qrImage);
