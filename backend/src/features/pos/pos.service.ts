@@ -14,6 +14,8 @@ import { CreateOrderInput, PosOrderListQuery, PosPaymentListQuery, ScanEpcsInput
 import { PosPurchaseCondition, SalesOrderView, ScannedEpcResult } from "./entities/pos.entity";
 import { EpayEnvironment, EpayGateway, EpayLoopbackHosts, EpayPaymentStatus, EpayProvider } from "./epay.gateway";
 
+const EpayRuntimeConfigKey = { UatHttpReturnHosts: "EPAY_UAT_HTTP_RETURN_HOSTS" } as const;
+
 @Injectable()
 export class PosService {
   constructor(private readonly db: DatabaseService, private readonly epay: EpayGateway) {}
@@ -369,10 +371,14 @@ export class PosService {
       const url = new URL(value);
       const isLocalUatReturn = process.env.EPAY_ENV === EpayEnvironment.Uat
         && url.protocol === "http:" && EpayLoopbackHosts.has(url.hostname);
-      if (url.protocol !== "https:" && !isLocalUatReturn)
+      const uatHttpHosts = new Set((process.env[EpayRuntimeConfigKey.UatHttpReturnHosts] ?? "")
+        .split(",").map(host => host.trim().toLowerCase()).filter(Boolean));
+      const isConfiguredUatHttpReturn = process.env.EPAY_ENV === EpayEnvironment.Uat
+        && url.protocol === "http:" && uatHttpHosts.has(url.hostname.toLowerCase());
+      if (url.protocol !== "https:" && !isLocalUatReturn && !isConfiguredUatHttpReturn)
         throw new Error("invalid");
       return value;
-    } catch { throw new BadRequestException(`${name} cần là HTTPS; chỉ UAT mới được dùng localhost HTTP.`); }
+    } catch { throw new BadRequestException(`${name} cần là HTTPS; HTTP chỉ được dùng với localhost hoặc host đã cấu hình cho UAT.`); }
   }
 
   async checkEpayPayment(actor: SessionUser, orderId: string, attemptId: string): Promise<SalesOrderView> {
