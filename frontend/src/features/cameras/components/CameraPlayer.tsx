@@ -31,12 +31,14 @@ export function CameraPlayer({
   className,
   autoPlay = true,
   compact = false,
+  fit = "cover",
 }: {
   camera: CameraView;
   onEnlarge?: (cam: CameraView) => void;
   className?: string;
   autoPlay?: boolean;
   compact?: boolean;
+  fit?: "cover" | "contain";
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -115,7 +117,7 @@ export function CameraPlayer({
       </div>
 
       {/* Vùng phát Video hoặc thông báo trạng thái */}
-      <div className={cn("relative aspect-video w-full bg-slate-900 flex items-center justify-center overflow-hidden", compact && "max-h-[48vh]")}>
+      <div className={cn("relative aspect-video w-full flex items-center justify-center overflow-hidden rounded-xl", compact ? "bg-transparent max-h-[48vh]" : "bg-slate-900")}>
         {isConfigured && !hasError ? (
           camera.ipAddress ? (
             <img
@@ -124,7 +126,7 @@ export function CameraPlayer({
               alt={camera.name}
               onLoad={() => setIsPlaying(true)}
               onError={() => setHasError(true)}
-              className={cn("h-full w-full select-none", compact ? "object-contain" : "object-cover")}
+              className={cn("h-full w-full select-none rounded-xl", fit === "cover" ? "object-cover" : "object-contain")}
             />
           ) : (
             <video
@@ -137,7 +139,7 @@ export function CameraPlayer({
               loop
               onPlaying={() => setIsPlaying(true)}
               onError={() => setHasError(true)}
-              className={cn("h-full w-full", compact ? "object-contain" : "object-cover")}
+              className={cn("h-full w-full rounded-xl", fit === "cover" ? "object-cover" : "object-contain")}
             />
           )
         ) : (

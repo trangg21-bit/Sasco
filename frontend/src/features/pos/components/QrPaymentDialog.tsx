@@ -11,9 +11,9 @@ interface QrPaymentDialogProps {
   attemptId: string;
   orderCode: string;
   amount: number;
-  qrData?: string;
-  paymentUrl?: string;
-  expiresAt?: string;
+  qrData?: string | undefined;
+  paymentUrl?: string | undefined;
+  expiresAt?: string | undefined;
   onCheckStatus: (attemptId: string, silent?: boolean) => Promise<unknown>;
 }
 
@@ -62,19 +62,12 @@ export function QrPaymentDialog({ open, onClose, attemptId, orderCode, amount, q
   const checkNow = async () => {
     await checkStatus(false);
   };
+
   const copyQr = async () => {
     if (!qrData) return;
-    await navigator.clipboard.writeText(qrData);
+    await copyToClipboard(qrData);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
-  };
-
-  const handleCopy = async () => {
-    if (qrData) {
-      await copyToClipboard(qrData);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
   };
   const timerText = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
   const isImage = Boolean(qrImage);

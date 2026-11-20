@@ -5,6 +5,8 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Inbox,
   RotateCcw,
   Search,
@@ -221,9 +223,10 @@ export function Th({
   );
 }
 
-export function DataTable({ children, minWidth = 960, maxHeight, className }: { children: ReactNode; /** px, hoặc chuỗi CSS (vd `calc(...)`) */ minWidth?: number | string; /** Ghi đè kiểu của <table>, vd `[&_td]:px-2.5` để bảng gọn hơn */ className?: string; /** Chiều cao tối đa: bảng cuộn dọc và giữ cố định hàng tiêu đề */ maxHeight?: number | string }) {
+export function DataTable({ children, minWidth = 960, maxHeight, className }: { children: ReactNode; /** px, hoặc chuỗi CSS (vd `calc(...)`) */ minWidth?: number | string; /** Ghi đè kiểu của <table>, vd `[&_td]:px-2.5` để bảng gọn hơn */ className?: string; /** Chiều cao tối đa: bảng cuộn dọc và giữ cố định hàng tiêu đề */ maxHeight?: number | string | null }) {
+  const hasMaxHeight = maxHeight != null && maxHeight !== "none";
   return (
-    <div className={cn("w-full overflow-x-auto", maxHeight != null && "overflow-y-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-[#EEF4FD]")} style={maxHeight != null ? { maxHeight } : undefined}>
+    <div className={cn("w-full overflow-x-auto", hasMaxHeight && "overflow-y-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-[#EEF4FD]")} style={hasMaxHeight ? { maxHeight } : undefined}>
       <table className={cn("w-full text-left text-[13px] [&_tbody_tr]:h-11.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-slate-200/60 [&_tbody_tr]:transition-colors [&_tbody_tr]:bg-card [&_tbody_tr:nth-child(even)]:bg-[#F8FAFD] [&_tbody_tr:hover]:bg-[#EDF3FF] [&_tbody_tr:nth-child(even):hover]:bg-[#EDF3FF] [&_tbody_tr[data-state=selected]]:bg-primary-soft [&_td]:px-4 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_th]:px-4 [&_thead_th]:align-middle [&_thead_tr]:h-10.5 [&_thead_tr]:bg-[#EEF4FD] [&_thead_tr]:border-b [&_thead_tr]:border-blue-200/70 [&_tr.total]:bg-primary-soft [&_tr.total]:font-semibold", className)} style={{ minWidth }}>
         {children}
       </table>
@@ -280,34 +283,121 @@ export function pageWindow(page: number, pageCount: number): (number | "…")[] 
   return out;
 }
 
-export function TablePagination({ page, pageCount, total, pageSize, setPage, setPageSize }: {
-  page: number; pageCount: number; total: number; pageSize: number; setPage: (p: number) => void; setPageSize: (n: number) => void;
+export function TablePagination({
+  page,
+  pageCount,
+  total,
+  pageSize,
+  setPage,
+  setPageSize,
+}: {
+  page: number;
+  pageCount: number;
+  total: number;
+  pageSize: number;
+  setPage: (p: number) => void;
+  setPageSize: (n: number) => void;
 }) {
+  const safePageCount = Math.max(1, pageCount);
   return (
-    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200/80 bg-slate-50/50 px-5 py-3 text-sm text-slate-600">
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2">
-          <span>Số dòng</span>
-          <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
-            <SelectTrigger className="h-8 w-[72px] rounded-lg border border-slate-200 bg-white text-xs font-medium shadow-2xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 20, 50].map((n) => (
-                <SelectItem key={n} value={String(n)} className="text-sm">
-                  {n}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" className="size-8 rounded-lg border-slate-200 bg-white shadow-2xs" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Trang trước"><ChevronLeft className="size-4" /></Button>
-          {pageWindow(page, pageCount).map((p, i) => p === "…"
-            ? <span key={`gap-${i}`} className="grid size-8 place-items-center text-muted-foreground" aria-hidden>…</span>
-            : <Button key={p} variant={p === page ? "default" : "ghost"} size="icon" className={cn("num size-8 rounded-lg", p === page ? "font-semibold shadow-xs" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900")} onClick={() => setPage(p)}>{p}</Button>)}
-          <Button variant="outline" size="icon" className="size-8 rounded-lg border-slate-200 bg-white shadow-2xs" disabled={page >= pageCount} onClick={() => setPage(page + 1)} aria-label="Trang sau"><ChevronRight className="size-4" /></Button>
-        </div>
+    <div className="flex flex-wrap items-center justify-end gap-3.5 border-t border-slate-200/70 bg-white px-5 py-2.5 text-xs text-slate-600 select-none">
+      {/* Tổng cộng */}
+      <div className="text-[13px] text-slate-600 font-normal mr-1">
+        Tổng cộng: {total}
+      </div>
+
+      {/* Điều hướng trang */}
+      <div className="flex items-center gap-1">
+        {/* Về trang đầu << */}
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => setPage(1)}
+          className="size-7.5 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+          title="Trang đầu"
+          aria-label="Trang đầu"
+        >
+          <ChevronsLeft className="size-4" />
+        </button>
+
+        {/* Lùi 1 trang < */}
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => setPage(page - 1)}
+          className="size-7.5 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+          title="Trang trước"
+          aria-label="Trang trước"
+        >
+          <ChevronLeft className="size-4" />
+        </button>
+
+        {/* Danh sách các trang */}
+        {pageWindow(page, safePageCount).map((p, i) =>
+          p === "…" ? (
+            <span
+              key={`gap-${i}`}
+              className="grid size-7.5 place-items-center text-slate-400 text-xs"
+              aria-hidden
+            >
+              …
+            </span>
+          ) : (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPage(p)}
+              className={cn(
+                "size-7.5 rounded-full text-[13px] font-medium transition-all flex items-center justify-center cursor-pointer",
+                p === page
+                  ? "bg-[#EBF3FE] text-[#1657CB] font-semibold"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+              )}
+            >
+              {p}
+            </button>
+          )
+        )}
+
+        {/* Tiến 1 trang > */}
+        <button
+          type="button"
+          disabled={page >= safePageCount}
+          onClick={() => setPage(page + 1)}
+          className="size-7.5 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+          title="Trang sau"
+          aria-label="Trang sau"
+        >
+          <ChevronRight className="size-4" />
+        </button>
+
+        {/* Đến trang cuối >> */}
+        <button
+          type="button"
+          disabled={page >= safePageCount}
+          onClick={() => setPage(safePageCount)}
+          className="size-7.5 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+          title="Trang cuối"
+          aria-label="Trang cuối"
+        >
+          <ChevronsRight className="size-4" />
+        </button>
+      </div>
+
+      {/* Chọn số dòng */}
+      <div className="ml-1">
+        <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+          <SelectTrigger className="h-8 min-w-[68px] rounded-full border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-50 focus:ring-1 focus:ring-primary/20 cursor-pointer">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            {[10, 20, 50, 100].map((n) => (
+              <SelectItem key={n} value={String(n)} className="text-xs cursor-pointer">
+                {n}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
     </div>
   );

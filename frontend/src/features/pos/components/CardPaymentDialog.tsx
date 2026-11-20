@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { CreditCard, ShieldCheck, Clock, AlertCircle } from "lucide-react";
+import { CreditCard, ShieldCheck, Clock, AlertCircle, Wifi, ArrowRightLeft, Radio, CheckCircle2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +31,35 @@ export function CardPaymentDialog({
   const [processing, setProcessing] = useState(false);
   const [timeLeft, setTimeLeft] = useState(90);
   const settledRef = useRef(false);
+  const clickTimeoutRef = useRef<number | null>(null);
+
+  // Dọn dẹp timeout click
+  useEffect(() => {
+    return () => {
+      if (clickTimeoutRef.current) {
+        window.clearTimeout(clickTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleTitleClick = () => {
+    if (clickTimeoutRef.current) {
+      window.clearTimeout(clickTimeoutRef.current);
+      clickTimeoutRef.current = null;
+    }
+    clickTimeoutRef.current = window.setTimeout(() => {
+      setCardNumber("4111 1111 1111 1111");
+      clickTimeoutRef.current = null;
+    }, 250);
+  };
+
+  const handleTitleDoubleClick = () => {
+    if (clickTimeoutRef.current) {
+      window.clearTimeout(clickTimeoutRef.current);
+      clickTimeoutRef.current = null;
+    }
+    setCardNumber("4111 1111 1111 0002");
+  };
 
   const formatMoney = (val: number) =>
     new Intl.NumberFormat("vi-VN").format(val) + " ₫";
@@ -93,51 +122,53 @@ export function CardPaymentDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && handleCancel()}>
-      {/* Dialog chuẩn tone màu hệ thống SASCO: nền trắng, bo góc sm:rounded-2xl */}
-      <DialogContent className="max-w-xl p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-xl">
-        {/* Header chuẩn SASCO: Nền trắng với border-b thanh lịch */}
-        <div className="flex items-center justify-between border-b border-slate-200/90 bg-slate-50/50 px-6 py-4.5 pr-12">
+      {/* Dialog chuẩn tone màu hệ thống SASCO: rộng rãi 640px, thoáng đãng */}
+      <DialogContent className="max-w-[640px] p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-xl">
+        {/* Header chuẩn SASCO: Nền trắng với border-b thanh lịch, khoảng cách giữa 2 bên rộng rãi */}
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-7 py-4.5 pr-14">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-blue-50 text-[#1657CB] border border-blue-100 shadow-xs">
+            <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100 shadow-xs shrink-0">
               <CreditCard className="size-5" />
             </span>
             <div>
-              <DialogTitle className="text-base font-bold text-slate-900 whitespace-nowrap">
-                Thanh toán thẻ ngân hàng (POS)
+              <DialogTitle
+                className="text-base font-bold text-slate-900 cursor-pointer select-none hover:text-emerald-700 transition-colors"
+                title="Click: điền số thẻ thành công | Double-click: điền số thẻ thất bại"
+                onClick={handleTitleClick}
+                onDoubleClick={handleTitleDoubleClick}
+              >
+                Thanh toán thẻ ngân hàng
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
+              <DialogDescription className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
                 <span>Mã đơn:</span>
-                <span className="font-mono font-semibold text-slate-800 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200">
+                <span className="font-mono font-semibold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-xs">
                   {orderCode}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 bg-slate-100/90 px-2 py-0.5 rounded border border-slate-200" title="Chuẩn thẻ Chip EMV & Đầu đọc / Máy quẹt thẻ EDC">
+                  <ShieldCheck className="size-3 text-slate-500" /> Chuẩn EMV / EDC
                 </span>
               </DialogDescription>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Badge đếm ngược thời gian */}
+          <div className="shrink-0">
+            {/* Badge đếm ngược thời gian duy nhất ở góc phải, giữ khoảng cách thoáng đãng */}
             <div
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-medium border transition-colors ${
-                isWarningTime
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-medium border whitespace-nowrap transition-colors ${isWarningTime
                   ? "bg-rose-50 text-rose-700 border-rose-200 animate-pulse"
                   : "bg-blue-50 text-[#1657CB] border-blue-200/70"
-              }`}
+                }`}
             >
               <Clock className="size-3.5 shrink-0" />
               <span>
                 Hiệu lực: <strong>{formatTimer(timeLeft)}</strong>
               </span>
             </div>
-
-            <div className="hidden sm:flex items-center gap-1.5 bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 shrink-0">
-              <ShieldCheck className="size-3.5 text-slate-500" />
-              <span>EMV / EDC</span>
-            </div>
           </div>
         </div>
 
-        {/* Thân popup */}
-        <div className="p-6 space-y-5 bg-white">
+        {/* Thân popup với lề 2 bên rộng rãi */}
+        <div className="p-7 space-y-5 bg-white">
           {/* Cảnh báo khi sắp hết giờ */}
           {isWarningTime && (
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
@@ -146,45 +177,88 @@ export function CardPaymentDialog({
             </div>
           )}
 
-          {/* Mô phỏng thẻ thanh toán chuẩn tone Xanh Navy SASCO */}
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0c2a5c] via-[#1249AF] to-[#1657CB] p-6 text-white shadow-md border border-blue-900/30">
-            {/* Hiệu ứng sóng ánh sáng nhẹ thương hiệu */}
-            <div className="absolute -right-8 -bottom-8 size-48 rounded-full bg-sky-400/15 blur-2xl pointer-events-none" />
-
-            <div className="flex items-center justify-between text-xs tracking-wider opacity-90">
-              <span className="font-bold tracking-widest text-sky-200">SASCO DUTY FREE</span>
-              <span className="font-mono text-[11px] bg-white/20 px-2.5 py-0.5 rounded text-white font-medium backdrop-blur-xs">
-                VND
+          {/* Khối trạng thái máy POS Terminal & Số tiền cần thanh toán */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4">
+            {/* Header trạng thái thiết bị EDC */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2.5">
+                <span className="relative flex size-3">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full size-3 bg-emerald-500"></span>
+                </span>
+                <span className="text-xs font-semibold text-slate-800">
+                  Đầu đọc thẻ EDC (POS Terminal) đang chờ
+                </span>
+              </div>
+              <span className="text-[11px] font-mono text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-2xs">
+                EDC • Cổng quầy thu ngân
               </span>
             </div>
 
-            {/* Chip EMV */}
-            <div className="mt-4 flex items-center gap-3">
-              <div className="size-9 rounded-md bg-gradient-to-tr from-amber-300 via-amber-200 to-amber-400 border border-amber-400/80 shadow-xs" />
-              <div className="text-[11px] text-sky-200 font-mono tracking-widest opacity-85">
-                ●))) CONTACTLESS
+            {/* Số tiền cần thanh toán */}
+            <div className="text-center py-2 space-y-1 bg-white rounded-xl border border-slate-200/80 p-4 shadow-2xs">
+              <span className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
+                Số tiền cần thanh toán
+              </span>
+              <div className="text-3xl font-extrabold font-mono text-emerald-700 tracking-tight">
+                {formatMoney(amount)}
+              </div>
+              <p className="text-xs text-slate-500">
+                Khách cắm, chạm hoặc quẹt thẻ trên thiết bị EDC để thanh toán
+              </p>
+            </div>
+
+            {/* 3 phương thức thanh toán hỗ trợ trên máy EDC */}
+            <div className="grid grid-cols-3 gap-2.5 pt-1">
+              <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-white border border-slate-200 text-center shadow-2xs hover:border-blue-300 transition-colors">
+                <div className="size-9 rounded-lg bg-blue-50 text-[#1657CB] flex items-center justify-center mb-1.5">
+                  <Wifi className="size-4.5 -rotate-90" />
+                </div>
+                <span className="text-xs font-semibold text-slate-800">Chạm thẻ</span>
+                <span className="text-[10px] text-slate-500">Contactless / Apple Pay</span>
+              </div>
+
+              <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-white border border-slate-200 text-center shadow-2xs hover:border-emerald-300 transition-colors">
+                <div className="size-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-1.5">
+                  <CreditCard className="size-4.5" />
+                </div>
+                <span className="text-xs font-semibold text-slate-800">Cắm thẻ Chip</span>
+                <span className="text-[10px] text-slate-500">Chuẩn EMV bảo mật</span>
+              </div>
+
+              <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-white border border-slate-200 text-center shadow-2xs hover:border-amber-300 transition-colors">
+                <div className="size-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center mb-1.5">
+                  <ArrowRightLeft className="size-4.5" />
+                </div>
+                <span className="text-xs font-semibold text-slate-800">Quẹt thẻ từ</span>
+                <span className="text-[10px] text-slate-500">Dải từ tính (Magnetic)</span>
               </div>
             </div>
+          </div>
 
-            {/* Dãy số thẻ hiển thị trực quan */}
-            <div className="mt-5 font-mono text-xl tracking-widest text-center text-white py-1 font-semibold">
-              {cardNumber || "•••• •••• •••• ••••"}
-            </div>
-
-            {/* Số tiền thanh toán */}
-            <div className="mt-3 flex items-center justify-between pt-3 border-t border-white/20 text-xs">
-              <span className="text-sky-200 uppercase tracking-wider font-medium">Số tiền thanh toán:</span>
-              <span className="font-bold text-lg font-mono text-white">
-                {formatMoney(amount)}
-              </span>
+          {/* Dải các tổ chức thẻ chấp nhận */}
+          <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600">
+            <span className="font-medium text-slate-500 text-[11px]">Chấp nhận tất cả thẻ:</span>
+            <div className="flex items-center gap-1.5 font-semibold text-[11px]">
+              <span className="px-2 py-0.5 bg-white rounded border border-slate-200 text-blue-700">Visa</span>
+              <span className="px-2 py-0.5 bg-white rounded border border-slate-200 text-amber-600">Mastercard</span>
+              <span className="px-2 py-0.5 bg-white rounded border border-slate-200 text-emerald-700">JCB</span>
+              <span className="px-2 py-0.5 bg-white rounded border border-slate-200 text-indigo-700">Napas</span>
             </div>
           </div>
 
           {/* Ô nhập số thẻ */}
           <div className="space-y-1.5">
-            <Label htmlFor="card-number-input" className="text-xs text-slate-700 font-medium">
-              Số thẻ thanh toán (quẹt từ đầu đọc EDC hoặc nhập tay): <span className="text-destructive font-bold">*</span>
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="card-number-input" className="text-xs text-slate-700 font-medium">
+                Số thẻ thanh toán (quẹt từ đầu đọc EDC hoặc nhập tay): <span className="text-destructive font-bold">*</span>
+              </Label>
+              {cardNumber && (
+                <span className="text-[11px] font-mono font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
+                  <CheckCircle2 className="size-3" /> Đã nhận thẻ
+                </span>
+              )}
+            </div>
             <Input
               id="card-number-input"
               value={cardNumber}
@@ -194,11 +268,14 @@ export function CardPaymentDialog({
               autoFocus
               disabled={processing}
             />
+            <p className="text-[11px] text-slate-500">
+              * Dữ liệu thẻ sẽ được nhận diện tự động khi khách quẹt thẻ trên máy EDC.
+            </p>
           </div>
         </div>
 
         {/* Footer actions: Nút Hủy có khung viền rõ ràng, nút Xác nhận màu chuẩn xanh SASCO #1657CB */}
-        <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200 flex items-center justify-end gap-3">
+        <div className="px-7 py-4 bg-slate-50/80 border-t border-slate-200 flex items-center justify-end gap-3">
           <Button
             type="button"
             variant="outline"
@@ -213,7 +290,7 @@ export function CardPaymentDialog({
           <Button
             type="button"
             size="sm"
-            className="text-xs bg-[#1657CB] hover:bg-[#1249AF] text-white shadow-sm font-semibold px-5 h-9"
+            className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm font-semibold px-5 h-9"
             disabled={processing || !cardNumber.trim()}
             onClick={handleConfirm}
           >

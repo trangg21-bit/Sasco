@@ -1,5 +1,5 @@
 import { useRef, useState, useMemo } from "react";
-import { Receipt, Eye, Printer, Ban } from "lucide-react";
+import { Receipt, Eye, Printer, Ban, FileText } from "lucide-react";
 import { SubHeader, CommonTable, FilterBar, ConfirmDialog, type CommonTableHandle, type FilterField, type FilterValues, type RowAction, type TableColumn } from "@/components/common";
 import { Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -49,6 +49,7 @@ export function PosOrdersPage() {
   const [orderDetail, setOrderDetail] = useState<SalesOrderView | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [receiptOrder, setReceiptOrder] = useState<SalesOrderView | null>(null);
+  const [printMode, setPrintMode] = useState<"invoice" | "receipt">("receipt");
   const [cancellingOrder, setCancellingOrder] = useState<OrderItemRow | null>(null);
 
   const handleCancelOrder = async () => {
@@ -99,9 +100,10 @@ export function PosOrdersPage() {
     }
   };
 
-  const openReceipt = async (orderId: string) => {
+  const openReceipt = async (orderId: string, mode: "invoice" | "receipt" = "receipt") => {
     try {
       const data = await api<SalesOrderView>(`/pos/orders/${orderId}`);
+      setPrintMode(mode);
       setReceiptOrder(data);
     } catch (e) {
       console.error(e);
@@ -185,11 +187,18 @@ export function PosOrdersPage() {
       onClick: (r) => openDetail(r.id),
     },
     {
+      key: "invoice",
+      label: "In hóa đơn",
+      icon: <FileText />,
+      hide: (r) => r.status !== PosOrderStatus.Paid,
+      onClick: (r) => openReceipt(r.id, "invoice"),
+    },
+    {
       key: "receipt",
       label: "In biên lai",
       icon: <Printer />,
       hide: (r) => r.status !== PosOrderStatus.Paid,
-      onClick: (r) => openReceipt(r.id),
+      onClick: (r) => openReceipt(r.id, "receipt"),
     },
     {
       key: "cancel",
@@ -423,16 +432,30 @@ export function PosOrdersPage() {
               </Button>
             )}
             {orderDetail?.status === PosOrderStatus.Paid && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setReceiptOrder(orderDetail);
-                }}
-              >
-                <Printer className="size-4 mr-1.5" /> Xem / In biên lai
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setPrintMode("invoice");
+                    setReceiptOrder(orderDetail);
+                  }}
+                >
+                  <FileText className="size-4 mr-1.5" /> Xem / In hóa đơn
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setPrintMode("receipt");
+                    setReceiptOrder(orderDetail);
+                  }}
+                >
+                  <Printer className="size-4 mr-1.5" /> Xem / In biên lai
+                </Button>
+              </>
             )}
             <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedOrderId(null)}>
               Đóng
@@ -441,11 +464,12 @@ export function PosOrdersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* In biên lai */}
+      {/* In hóa đơn / biên lai */}
       {receiptOrder && (
         <ReceiptDialog
           order={receiptOrder}
           open={!!receiptOrder}
+          mode={printMode}
           onClose={() => setReceiptOrder(null)}
         />
       )}

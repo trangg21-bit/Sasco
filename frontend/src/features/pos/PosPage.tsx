@@ -19,6 +19,7 @@ export function PosPage() {
 
   const pos = usePosOrder();
   const [showReceipt, setShowReceipt] = useState(false);
+  const [receiptMode, setReceiptMode] = useState<"invoice" | "receipt">("invoice");
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [cashierCamera, setCashierCamera] = useState<CameraView | null>(null);
   const [showCameraPreview, setShowCameraPreview] = useState(false);
@@ -150,7 +151,10 @@ export function PosPage() {
             onSimulate={pos.simulatePayment}
             onCheckEpayPayment={pos.checkEpayPayment}
             onCancel={pos.cancelOrder}
-            onReceiptOpen={() => setShowReceipt(true)}
+            onReceiptOpen={(mode = "invoice") => {
+              setReceiptMode(mode);
+              setShowReceipt(true);
+            }}
             onNewOrder={handleCreateNewOrder}
           />
         </div>
@@ -161,6 +165,7 @@ export function PosPage() {
           order={pos.order}
           open={showReceipt}
           onClose={() => setShowReceipt(false)}
+          mode={receiptMode}
         />
       )}
 

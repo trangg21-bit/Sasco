@@ -6,6 +6,12 @@ const EpayApi = {
   CreateOrder: "/gw/api/paymentgateway/merchant/create_order",
   CheckStatus: "/gw/api/paymentgateway/merchant/check_status",
 } as const;
+const EpaySignatureAlgorithm = { Sha1WithRsa: "RSA-SHA1", Sha256WithRsa: "RSA-SHA256" } as const;
+const EpaySignatureAlgorithmByApi = {
+  [EpayApi.Token]: EpaySignatureAlgorithm.Sha256WithRsa,
+  [EpayApi.CreateOrder]: EpaySignatureAlgorithm.Sha256WithRsa,
+  [EpayApi.CheckStatus]: EpaySignatureAlgorithm.Sha1WithRsa,
+} as const;
 export const EpayProvider = { Name: "epay" } as const;
 const EpayMessage = { Token: "token", CreateOrder: "create_order", CheckStatus: "check_status" } as const;
 export const EpayEnvironment = { Uat: "uat", Production: "production" } as const;
@@ -15,7 +21,6 @@ const AES_SALT_BYTES = 32;
 const AES_IV_BYTES = 12;
 const AES_ITERATIONS = 65_536;
 const AES_TAG_BYTES = 16;
-const EPAY_SIGNATURE_ALGORITHM = "RSA-SHA256";
 
 type EpayEnvelope = { merchantCode: string; data: string; signature: string };
 type EpayResponse = Record<string, any>;
@@ -78,10 +83,11 @@ export class EpayGateway {
       ...fields,
     });
     const encryptedData = this.encrypt(data, cfg.secret);
+    const signatureAlgorithm = EpaySignatureAlgorithmByApi[path as keyof typeof EpaySignatureAlgorithmByApi] ?? EpaySignatureAlgorithm.Sha256WithRsa;
     const envelope: EpayEnvelope = {
       merchantCode: cfg.merchantCode,
       data: encryptedData,
-      signature: sign(EPAY_SIGNATURE_ALGORITHM, Buffer.from(encryptedData + cfg.secret), { key: keyBytes(cfg.merchantPrivateKey), format: "der", type: "pkcs8" }).toString("base64"),
+      signature: sign(signatureAlgorithm, Buffer.from(encryptedData + cfg.secret), { key: keyBytes(cfg.merchantPrivateKey), format: "der", type: "pkcs8" }).toString("base64"),
     };
     let response: Response;
     try {
@@ -108,7 +114,7 @@ export class EpayGateway {
       if (path === EpayApi.Token && raw && typeof raw === "object" && "token" in raw) return raw;
       throw new BadGatewayException("Phản hồi EPAY thiếu dữ liệu xác thực.");
     }
-    const valid = verify(EPAY_SIGNATURE_ALGORITHM, Buffer.from(raw.data + cfg.secret), { key: keyBytes(cfg.epayPublicKey), format: "der", type: "spki" }, Buffer.from(raw.signature, "base64"));
+    const valid = verify(signatureAlgorithm, Buffer.from(raw.data + cfg.secret), { key: keyBytes(cfg.epayPublicKey), format: "der", type: "spki" }, Buffer.from(raw.signature, "base64"));
     if (!valid) throw new BadGatewayException("Chữ ký phản hồi EPAY không hợp lệ.");
     try { return JSON.parse(this.decrypt(raw.data, cfg.secret)) as EpayResponse; }
     catch { throw new BadGatewayException("Không đọc được dữ liệu phản hồi EPAY."); }
@@ -161,7 +167,7 @@ export class EpayGateway {
     const cfg = this.settings();
     if (!envelope || envelope.merchantCode !== cfg.merchantCode || typeof envelope.data !== "string" || typeof envelope.signature !== "string")
       throw new BadGatewayException("Thông báo thanh toán EPAY không hợp lệ.");
-    const valid = verify(EPAY_SIGNATURE_ALGORITHM, Buffer.from(envelope.data + cfg.secret), { key: keyBytes(cfg.epayPublicKey), format: "der", type: "spki" }, Buffer.from(envelope.signature, "base64"));
+    const valid = verify(EpaySignatureAlgorithm.Sha256WithRsa, Buffer.from(envelope.data + cfg.secret), { key: keyBytes(cfg.epayPublicKey), format: "der", type: "spki" }, Buffer.from(envelope.signature, "base64"));
     if (!valid) throw new BadGatewayException("Chữ ký IPN EPAY không hợp lệ.");
     try { return JSON.parse(this.decrypt(envelope.data, cfg.secret)) as EpayResponse; }
     catch { throw new BadGatewayException("Không giải mã được thông báo EPAY."); }

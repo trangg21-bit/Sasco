@@ -68,7 +68,8 @@ export function CashierCameraPreviewDialog({
           <CameraPlayer
             camera={camera}
             compact
-            className="w-full aspect-video rounded-xl overflow-hidden shadow-inner border border-slate-800"
+            fit="cover"
+            className="w-full aspect-video rounded-xl overflow-hidden shadow-sm border-0 bg-transparent"
           />
 
           {/* Dải thông tin an ninh */}

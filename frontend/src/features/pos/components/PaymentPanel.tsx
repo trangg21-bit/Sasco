@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CreditCard, QrCode, FileText, Ban, CheckCircle2, XCircle, Clock, RefreshCw } from "lucide-react";
+import { CreditCard, QrCode, FileText, Ban, CheckCircle2, XCircle, Clock, RefreshCw, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -14,7 +14,7 @@ interface PaymentPanelProps {
   onSimulate: (attemptId: string, success: boolean, reason?: string) => Promise<unknown>;
   onCheckEpayPayment: (attemptId: string) => Promise<unknown>;
   onCancel: () => Promise<unknown>;
-  onReceiptOpen: () => void;
+  onReceiptOpen: (mode?: "invoice" | "receipt") => void;
   onNewOrder?: () => void;
 }
 
@@ -111,7 +111,7 @@ export function PaymentPanel({
 
               <Button
                 type="button"
-                className="h-10 bg-[#1657CB] hover:bg-[#1249AF] text-white flex items-center justify-center text-xs font-semibold gap-2 shadow-sm transition-all rounded-xl"
+                className="h-10 bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center text-xs font-semibold gap-2 shadow-sm transition-all rounded-xl"
                 disabled={loading || !hasItems}
                 onClick={() => handleStartPayment("card")}
               >
@@ -142,29 +142,24 @@ export function PaymentPanel({
               <div className="flex items-center gap-1.5 font-bold text-emerald-900">
                 <CheckCircle2 className="size-4 text-emerald-600" /> Đã thanh toán thành công
               </div>
-              <p className="text-[11px] text-emerald-800">
-                Tất cả mã RFID trong đơn đã được chuyển sang trạng thái <strong>Đã bán (sold)</strong> và tồn kho đã được trừ.
-              </p>
             </div>
 
             <Button
               type="button"
               className="w-full h-10 text-xs font-semibold"
-              onClick={onReceiptOpen}
+              onClick={() => onReceiptOpen?.("invoice")}
             >
-              <FileText className="size-4 mr-2" /> Xem / In biên lai bán hàng
+              <FileText className="size-4 mr-2" /> Xem/In hóa đơn bán hàng
             </Button>
 
-            {onNewOrder && (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full h-10 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                onClick={onNewOrder}
-              >
-                <RefreshCw className="size-4 mr-2" /> Tạo giao dịch mới
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full h-10 text-xs font-semibold text-slate-700 hover:bg-slate-100 border-slate-300"
+              onClick={() => onReceiptOpen?.("receipt")}
+            >
+              <ReceiptText className="size-4 mr-2" /> Xem/In biên lai
+            </Button>
           </div>
         )}
 

@@ -100,8 +100,8 @@ export type CommonTableProps<T> = {
   /** Cột STT cố định bên trái (mặc định hiện; đặt false để ẩn) */
   showIndex?: boolean;
   minWidth?: number;
-  /** Chiều cao tối đa của vùng bảng; vượt thì cuộn và cố định hàng tiêu đề */
-  maxHeight?: number | string;
+  /** Chiều cao tối đa của vùng bảng; vượt thì cuộn và cố định hàng tiêu đề. Mặc định "calc(100vh - 320px)" */
+  maxHeight?: number | string | null;
   /** Chiều cao tối thiểu của cả bảng (kể cả khi ít dòng / không có dữ liệu): bảng kéo dài gần hết màn hình, phân trang nằm cuối. Mặc định gần cao bằng màn hình; đặt 0 để co theo nội dung */
   minHeight?: number | string;
   /** Kẻ thêm đường dọc giữa các ô (mặc định không: chỉ kẻ ngang giữa các dòng như các màn hình danh sách phiếu) */
@@ -187,8 +187,8 @@ function Truncated({ text, max }: { text: string; max: number }) {
 /** Viền ô trong bảng: kẻ dọc + ngang giữa các ô, bỏ viền ở mép trái/phải/trên của bảng. */
 const BORDERED = "[&_th]:border [&_td]:border [&_th]:border-border [&_td]:border-border [&_tr>*:first-child]:border-l-0 [&_tr>*:last-child]:border-r-0 [&_thead_tr:first-child>*]:border-t-0";
 
-const stickyHead = "sticky z-[1] bg-[#EEF4FD]";
-const stickyCell = "sticky z-[1] bg-inherit";
+const stickyHead = "sticky z-20 bg-[#EEF4FD]";
+const stickyCell = "sticky z-[2] bg-inherit";
 
 /* ───────────── Component ───────────── */
 
@@ -200,7 +200,7 @@ const stickyCell = "sticky z-[1] bg-inherit";
 export function CommonTable<T>(props: CommonTableProps<T>) {
   const {
     columns, rowKey = "id" as keyof T, data, fetcher, params, enablePaging = true, defaultSort, selection = "none", isSelectable,
-    onSelectionChange, onRowClick, rowClassName, actions, actionsAsMenu = true, headerGroups, showIndex = true, minWidth = 960, maxHeight, minHeight, bordered = false, footer,
+    onSelectionChange, onRowClick, rowClassName, actions, actionsAsMenu = true, headerGroups, showIndex = true, minWidth = 960, maxHeight = "calc(100vh - 320px)", minHeight, bordered = false, footer,
     emptyText, emptyHint, onLoaded, ref,
   } = props;
 
