@@ -1,4 +1,7 @@
 # Office temporary files
+.local/
+tools/passport-reader/bin/
+tools/passport-reader/obj/
 ~$*
 *.tmp
 

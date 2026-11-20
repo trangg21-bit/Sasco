@@ -5,13 +5,19 @@ const { resolve } = require("node:path");
 const run = scenario => execFileSync(process.execPath, ["-e", `
   require("reflect-metadata");
   const assert = require("node:assert/strict");
-  const { readFileSync } = require("node:fs");
+  const { readFileSync, readdirSync } = require("node:fs");
   const { createHash } = require("node:crypto");
   const { DatabaseService } = require("./.test-build/database.service");
   const LocalMigration = "001-administration.sql";
-  const RemoteMigration = "002-other-member.sql";
+  const RemoteMigration = "999-other-member.sql";
   const localSql = readFileSync("./database/migrations/" + LocalMigration, "utf8");
   const checksum = createHash("sha256").update(localSql.replace(/\\r\\n/g, "\\n")).digest("hex");
+  const localHistory = readdirSync("./database/migrations")
+    .filter(name => /^\\d{3,}[-_].+\\.sql$/.test(name))
+    .map(name => ({
+      name,
+      checksum: createHash("sha256").update(readFileSync("./database/migrations/" + name, "utf8").replace(/\\r\\n/g, "\\n")).digest("hex"),
+    }));
   (async () => {
     const database = new DatabaseService();
     const unusedPool = database.pool;
@@ -35,7 +41,7 @@ const run = scenario => execFileSync(process.execPath, ["-e", `
 
 test("automatic startup ignores missing remote files without replaying applied local scripts", () => {
   run(`
-    history = [{ name: LocalMigration, checksum }, { name: RemoteMigration, checksum: "remote" }];
+    history = [...localHistory, { name: RemoteMigration, checksum: "remote" }];
     await database.onModuleInit();
     assert.ok(!queries.some(q => q.sql === "BEGIN"));
     assert.ok(!queries.some(q => /INSERT|DELETE|UPDATE/.test(q.sql)));
