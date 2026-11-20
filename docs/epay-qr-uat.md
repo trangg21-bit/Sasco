@@ -10,9 +10,9 @@ URL return/cancel/again của UAT có thể trỏ về giao diện SASCO trên l
 
 ```env
 EPAY_ENV=uat
-EPAY_RETURN_URL=http://localhost:8080/pos
-EPAY_CANCEL_URL=http://localhost:8080/pos
-EPAY_AGAIN_URL=http://localhost:8080/pos
+EPAY_RETURN_URL=http://localhost:5173/pos
+EPAY_CANCEL_URL=http://localhost:5173/pos
+EPAY_AGAIN_URL=http://localhost:5173/pos
 EPAY_TIME_LIMIT_MINUTES=15
 ```
 
