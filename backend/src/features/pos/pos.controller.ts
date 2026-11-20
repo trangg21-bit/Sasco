@@ -54,6 +54,11 @@ export class PosController {
     return this.service.simulatePayment(req.user, id, attemptId, simulatePaymentSchema.parse(body));
   }
 
+  @Get("orders/:id/payments/:attemptId/status") @RequirePermission(Permission.PosSell)
+  checkEpayPayment(@Req() req: AuthRequest, @Param("id") id: string, @Param("attemptId") attemptId: string) {
+    return this.service.checkEpayPayment(req.user, id, attemptId);
+  }
+
   @Post("orders/:id/cancel") @RequirePermission(Permission.PosSell)
   cancelOrder(@Req() req: AuthRequest, @Param("id") id: string) {
     return this.service.cancelOrder(req.user, id);

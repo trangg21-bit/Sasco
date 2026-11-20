@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { AlertTriangle, Check, Pencil, Trash2, X, ScanLine } from "lucide-react";
+import { AlertTriangle, Check, Pencil, Trash2, X, ScanLine, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Panel } from "@/components/app/PageHeader";
 import { PosScanStatus, RfidStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
+import { useEchonixReader } from "../hooks/useEchonixReader";
 
 interface OrderLinesProps {
   order: SalesOrderView;
   scanResults: ScannedEpcResult[];
   loading: boolean;
-  onScan?: (epcs: string[]) => void;
+  onScan?: (epcs: string[]) => void | Promise<unknown>;
   onRemove: (epc: string, tagId: string | undefined, includedInOrder: boolean) => void;
   onEdit: (oldEpc: string, newEpc: string) => void;
 }
@@ -28,6 +29,7 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
   const [editedValue, setEditedValue] = useState("");
   const [scanInput, setScanInput] = useState("");
   const [showBulk, setShowBulk] = useState(false);
+  const reader = useEchonixReader((epcs) => { if (onScan) void onScan(epcs); });
   const formatMoney = (amount: number) =>
     new Intl.NumberFormat("vi-VN").format(amount) + "\u00A0₫";
 
@@ -111,6 +113,18 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
             >
               {loading ? "Đang quét..." : "Quét sản phẩm"}
             </Button>
+            <Button
+              type="button"
+              variant={reader.connected ? "default" : "outline"}
+              size="sm"
+              className="h-9 text-xs"
+              disabled={loading || reader.connecting}
+              onClick={() => void (reader.connected ? reader.disconnect() : reader.connect())}
+            >
+              <Radio className={"size-3.5 mr-1 " + (reader.connected ? "animate-pulse" : "")} />
+              {reader.connecting ? "Đang kết nối…" : reader.connected ? "Ngắt đầu đọc" : "Kết nối RFID"}
+            </Button>
+            {reader.error && <span className="text-xs text-destructive">{reader.error}</span>}
             <Button
               type="button"
               variant="outline"

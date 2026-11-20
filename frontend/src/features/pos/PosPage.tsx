@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ShoppingCart, RefreshCw, Store } from "lucide-react";
+import { useState, useEffect } from "react";
+import { ShoppingCart, RefreshCw, Store, Video } from "lucide-react";
 import { SubHeader, ConfirmDialog } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { useWorkspace } from "@/components/app/workspace";
@@ -8,7 +8,8 @@ import { PassengerForm } from "./components/PassengerForm";
 import { OrderLines } from "./components/OrderLines";
 import { PaymentPanel } from "./components/PaymentPanel";
 import { ReceiptDialog } from "./components/ReceiptDialog";
-import { PosOrderStatus } from "@/lib/admin-api";
+import { CashierCameraPreviewDialog } from "./components/CashierCameraPreviewDialog";
+import { api, ApiRoute, CameraView, PosOrderStatus } from "@/lib/admin-api";
 
 export function PosPage() {
   const auth = useAuth();
@@ -19,6 +20,26 @@ export function PosPage() {
   const pos = usePosOrder();
   const [showReceipt, setShowReceipt] = useState(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [cashierCamera, setCashierCamera] = useState<CameraView | null>(null);
+  const [showCameraPreview, setShowCameraPreview] = useState(false);
+
+  useEffect(() => {
+    if (!activeWarehouseId) return;
+    api<CameraView[]>(`${ApiRoute.Cameras}?warehouseId=${activeWarehouseId}`)
+      .then((cams) => {
+        // Ưu tiên camera có locationType là cashier hoặc tên/mã là POS / Quầy thu ngân
+        const found =
+          cams.find((c) => c.locationType === "cashier") ||
+          cams.find(
+            (c) =>
+              c.code.toUpperCase().includes("POS") ||
+              c.name.toLowerCase().includes("thu ngân") ||
+              c.locationName?.toLowerCase().includes("thu ngân"),
+          );
+        setCashierCamera(found ?? null);
+      })
+      .catch(() => setCashierCamera(null));
+  }, [activeWarehouseId]);
 
   const handleCreateNewOrder = async () => {
     if (!pos.order) {
@@ -65,7 +86,30 @@ export function PosPage() {
         description="Tạo đơn, quét sản phẩm và thanh toán cho khách xuất cảnh, quá cảnh."
         icon={<ShoppingCart className="size-5.5 text-white" />}
         actions={subHeaderActions}
-      />
+      >
+        {cashierCamera && (
+          <button
+            type="button"
+            onClick={() => setShowCameraPreview(true)}
+            className="group flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 hover:bg-slate-50 px-3 py-2 text-xs shadow-xs transition-all cursor-pointer hover:border-blue-400"
+            title="Nhấp để xem luồng trực tiếp từ Camera quầy thu ngân"
+          >
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+              <span className="relative inline-flex size-2 rounded-full bg-rose-500" />
+            </span>
+            <div className="flex items-center gap-1.5 font-medium text-slate-700">
+              <Video className="size-3.5 text-slate-500 group-hover:text-blue-600 transition-colors" />
+              <span className="font-bold text-rose-600 tracking-tight">REC</span>
+              <span className="text-slate-300">|</span>
+              <span>Camera quầy thu ngân</span>
+            </div>
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600 border border-slate-200 group-hover:bg-blue-50 group-hover:text-blue-700 group-hover:border-blue-200 transition-colors">
+              {cashierCamera.code}
+            </span>
+          </button>
+        )}
+      </SubHeader>
 
       {!activeWarehouseId && (
         <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive flex items-center gap-2">
@@ -104,6 +148,7 @@ export function PosPage() {
             loading={pos.loading}
             onStartPayment={pos.startPayment}
             onSimulate={pos.simulatePayment}
+            onCheckEpayPayment={pos.checkEpayPayment}
             onCancel={pos.cancelOrder}
             onReceiptOpen={() => setShowReceipt(true)}
             onNewOrder={handleCreateNewOrder}
@@ -127,6 +172,12 @@ export function PosPage() {
         description={`Đơn hàng này chưa hoàn tất thanh toán (${new Intl.NumberFormat("vi-VN").format(pos.order?.totalAmount ?? 0)} ₫). Tiếp tục sẽ tự động cập nhật đơn này sang trạng thái "Đã hủy" và mở giao dịch mới.`}
         confirmLabel="Hủy đơn & Tạo mới"
         onConfirm={handleConfirmCancelAndNew}
+      />
+
+      <CashierCameraPreviewDialog
+        open={showCameraPreview}
+        onClose={() => setShowCameraPreview(false)}
+        camera={cashierCamera}
       />
     </>
   );

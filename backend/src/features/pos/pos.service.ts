@@ -12,10 +12,11 @@ import { AuditTable as Table, insertRecord } from "../inventory-audits/inventory
 import { RfidStatus, type RfidStatusValue } from "../rfid/entities/rfid-tag.entity";
 import { CreateOrderInput, PosOrderListQuery, PosPaymentListQuery, ScanEpcsInput, SimulatePaymentInput, StartPaymentInput } from "./dto/pos.dto";
 import { PosPurchaseCondition, SalesOrderView, ScannedEpcResult } from "./entities/pos.entity";
+import { EpayEnvironment, EpayGateway, EpayLoopbackHosts, EpayPaymentStatus, EpayProvider } from "./epay.gateway";
 
 @Injectable()
 export class PosService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService, private readonly epay: EpayGateway) {}
 
   private assertSell(actor: SessionUser) {
     if (!actor.permissions.includes(Permission.PosSell))
@@ -67,7 +68,7 @@ export class PosService {
        SET status = 'failed',
            failure_reason = 'Quá thời gian chờ thanh toán (Timeout)',
            updated_at = now()
-       WHERE status = 'pending' AND attempted_at < now() - interval '90 seconds'`
+       WHERE status = 'pending' AND provider IS DISTINCT FROM $1 AND attempted_at < now() - interval '90 seconds'`, [EpayProvider.Name]
     );
   }
 
@@ -299,9 +300,9 @@ export class PosService {
     });
   }
 
-  async startPayment(actor: SessionUser, orderId: string, input: StartPaymentInput): Promise<{ attemptId: string; amount: number; method: string; qrData?: string }> {
+  async startPayment(actor: SessionUser, orderId: string, input: StartPaymentInput): Promise<{ attemptId: string; amount: number; method: string; qrData?: string; paymentUrl?: string; expiresAt?: string }> {
     this.assertSell(actor);
-    return this.db.transaction(async c => {
+    const pending = await this.db.transaction(async c => {
       const order = (await c.query(`SELECT * FROM sasco.sales_orders WHERE id=$1 FOR UPDATE`, [orderId])).rows[0];
       if (!order) throw new NotFoundException("Không tìm thấy đơn hàng.");
       if (!actor.warehouseIds.includes(order.warehouse_id)) throw new ForbiddenException("Bạn không có quyền.");
@@ -325,10 +326,117 @@ export class PosService {
          VALUES ($1,$2,$3,$3,$4,'pending',$5,$5)`,
         [attemptId, orderId, input.method, amount, actor.id]
       );
-      const qrData = input.method === PosPaymentMethod.Qr
-        ? `POS:${order.code}:${amount}:VND:${attemptId}`
-        : undefined;
-      return { attemptId, amount, method: input.method, qrData };
+      return { attemptId, amount, method: input.method, order };
+    });
+    if (input.method !== PosPaymentMethod.Qr) return { attemptId: pending.attemptId, amount: pending.amount, method: pending.method };
+    try {
+      const lines = (await this.db.pool.query(
+        `SELECT sku_code, sku_name, quantity, unit_price FROM sasco.sales_order_lines WHERE order_id=$1 ORDER BY created_at`, [orderId]
+      )).rows;
+      const returnUrl = this.requiredEpayUrl("EPAY_RETURN_URL");
+      const cancelUrl = process.env.EPAY_CANCEL_URL?.trim() || returnUrl;
+      const againUrl = process.env.EPAY_AGAIN_URL?.trim() || returnUrl;
+      const providerOrderCode = `${pending.order.code}-${pending.attemptId.slice(0, 8)}`;
+      const response = await this.epay.createQrOrder({ ...pending.order, code: providerOrderCode }, lines, { returnUrl, cancelUrl, againUrl });
+      const expiryMinutes = Number(response.qrExpire || response.timeLimit || process.env.EPAY_TIME_LIMIT_MINUTES || 15);
+      const expiresAt = new Date(Date.now() + expiryMinutes * 60_000);
+      await this.db.pool.query(
+        `UPDATE sasco.sales_payment_attempts
+         SET provider=$9, provider_order_code=$2, provider_transaction_id=$3,
+             payment_url=$4, qr_code=$5, qr_expires_at=$6, provider_status=$7, reference_code=$3
+         WHERE id=$1 AND status=$8`,
+        [pending.attemptId, providerOrderCode, response.transId ?? null, response.paymentUrl ?? null,
+          response.qrCode ?? null, expiresAt, EpayPaymentStatus.Unpaid, PosPaymentStatus.Pending, EpayProvider.Name]
+      );
+      const saved = await this.db.pool.query("SELECT 1 FROM sasco.sales_payment_attempts WHERE id=$1 AND provider=$2", [pending.attemptId, EpayProvider.Name]);
+      if (!saved.rowCount) throw new ConflictException("Giao dịch đã thay đổi trước khi lưu mã QR.");
+      return { attemptId: pending.attemptId, amount: pending.amount, method: pending.method,
+        qrData: response.qrCode ?? undefined, paymentUrl: response.paymentUrl ?? undefined, expiresAt: expiresAt.toISOString() };
+    } catch (error) {
+      await this.db.transaction(async c => {
+        await c.query(`UPDATE sasco.sales_payment_attempts SET status=$2, failure_reason=$3 WHERE id=$1 AND status=$4`,
+          [pending.attemptId, PosPaymentStatus.Failed, error instanceof Error ? error.message.slice(0, 190) : "Không tạo được QR EPAY", PosPaymentStatus.Pending]);
+        await c.query(`UPDATE sasco.sales_orders SET status=$2 WHERE id=$1 AND status=$3`, [orderId, PosOrderStatus.Draft, PosOrderStatus.PendingPayment]);
+      });
+      throw error;
+    }
+  }
+
+  private requiredEpayUrl(name: string): string {
+    const value = process.env[name]?.trim();
+    if (!value) throw new BadRequestException(`Chưa cấu hình ${name}.`);
+    try {
+      const url = new URL(value);
+      const isLocalUatReturn = process.env.EPAY_ENV === EpayEnvironment.Uat
+        && url.protocol === "http:" && EpayLoopbackHosts.has(url.hostname);
+      if (url.protocol !== "https:" && !isLocalUatReturn)
+        throw new Error("invalid");
+      return value;
+    } catch { throw new BadRequestException(`${name} cần là HTTPS; chỉ UAT mới được dùng localhost HTTP.`); }
+  }
+
+  async checkEpayPayment(actor: SessionUser, orderId: string, attemptId: string): Promise<SalesOrderView> {
+    this.assertSell(actor);
+    const attempt = (await this.db.pool.query(
+      `SELECT p.provider_order_code, o.code FROM sasco.sales_payment_attempts p JOIN sasco.sales_orders o ON o.id=p.order_id
+       WHERE p.id=$1 AND p.order_id=$2 AND p.provider=$4 AND o.warehouse_id=ANY($3::uuid[])`,
+      [attemptId, orderId, actor.warehouseIds, EpayProvider.Name]
+    )).rows[0];
+    if (!attempt) throw new NotFoundException("Không tìm thấy giao dịch EPAY.");
+    const transactions = await this.epay.checkOrder(attempt.provider_order_code ?? attempt.code);
+    const transaction = transactions.find(item => item.orderCode === (attempt.provider_order_code ?? attempt.code));
+    if (transaction) await this.applyEpayResult(transaction.orderCode, transaction.transCode, Number(transaction.totalAmount), Number(transaction.transStatus));
+    return this.getOrder(actor, orderId);
+  }
+
+  async receiveEpayIpn(payload: Record<string, any>): Promise<{ accepted: true }> {
+    if (!payload.orderCode || !payload.transCode || !Number.isFinite(Number(payload.transStatus)))
+      throw new BadRequestException("Thông báo thanh toán EPAY thiếu thông tin giao dịch.");
+    // IPN v2.4 does not carry an amount. Confirm the signed notice with EPAY's status API
+    // before applying stock and payment changes.
+    const transactions = await this.epay.checkOrder(String(payload.orderCode));
+    const transaction = transactions.find(item => item.transCode === String(payload.transCode));
+    if (!transaction) throw new BadRequestException("Không tìm thấy giao dịch EPAY tương ứng với thông báo.");
+    await this.applyEpayResult(transaction.orderCode, transaction.transCode, Number(transaction.totalAmount), Number(transaction.transStatus));
+    return { accepted: true };
+  }
+
+  private async applyEpayResult(orderCode: string, transactionCode: string, amount: number, providerStatus: number) {
+    await this.db.transaction(async c => {
+      const order = (await c.query(
+        `SELECT o.* FROM sasco.sales_orders o
+         JOIN sasco.sales_payment_attempts p ON p.order_id=o.id
+         WHERE p.provider_order_code=$1 AND p.provider=$2 FOR UPDATE OF o`, [orderCode, EpayProvider.Name]
+      )).rows[0];
+      if (!order) throw new NotFoundException("Không tìm thấy đơn hàng EPAY.");
+      const attempt = (await c.query(`SELECT * FROM sasco.sales_payment_attempts WHERE order_id=$1 AND provider=$2 AND provider_order_code=$3 FOR UPDATE`, [order.id, EpayProvider.Name, orderCode])).rows[0];
+      if (!attempt) throw new NotFoundException("Không tìm thấy lần thanh toán EPAY.");
+      if (providerStatus === EpayPaymentStatus.Paid) {
+        if (Math.round(Number(attempt.amount)) !== Math.round(amount)) throw new ConflictException("Số tiền IPN không khớp với đơn POS.");
+        if (order.status === PosOrderStatus.Paid) return;
+        if (attempt.status !== PosPaymentStatus.Pending) return;
+        const epcs = (await c.query(
+          `SELECT t.epc FROM sasco.sales_order_line_tags lt JOIN sasco.rfid_tags t ON t.id=lt.tag_id
+           JOIN sasco.sales_order_lines l ON l.id=lt.line_id WHERE l.order_id=$1`, [order.id]
+        )).rows.map((row: any) => row.epc as string);
+        const existing = (await c.query(`SELECT id FROM sasco.inventory_source_events WHERE source_system=$1 AND source_id=$2`, [PosSourceSystem, order.code])).rows[0];
+        const sourceEventId = existing?.id ?? (await this._recordSaleInternal(c, { id: order.cashier_id }, {
+          warehouseId: order.warehouse_id, documentCode: order.code, effectiveAt: new Date(), epcs,
+        })).id;
+        await c.query(`UPDATE sasco.sales_payment_attempts SET status=$2, reference_code=$3, transaction_reference=$3, provider_transaction_id=$3, provider_status=$4 WHERE id=$1`,
+          [attempt.id, PosPaymentStatus.Success, transactionCode, providerStatus]);
+        await c.query(`UPDATE sasco.sales_orders SET status=$2, paid_at=COALESCE(paid_at,now()), source_event_id=$3 WHERE id=$1`,
+          [order.id, PosOrderStatus.Paid, sourceEventId]);
+        return;
+      }
+      if ([EpayPaymentStatus.Failed, EpayPaymentStatus.Cancelled].includes(providerStatus as any) && attempt.status === PosPaymentStatus.Pending) {
+        await c.query(`UPDATE sasco.sales_payment_attempts SET status=$2, provider_status=$3, failure_reason=$4 WHERE id=$1`,
+          [attempt.id, providerStatus === EpayPaymentStatus.Cancelled ? PosPaymentStatus.Cancelled : PosPaymentStatus.Failed,
+            providerStatus, providerStatus === EpayPaymentStatus.Cancelled ? "Khách đã hủy thanh toán" : "EPAY từ chối thanh toán"]);
+        await c.query(`UPDATE sasco.sales_orders SET status=$2 WHERE id=$1 AND status=$3`, [order.id, PosOrderStatus.Draft, PosOrderStatus.PendingPayment]);
+      } else {
+        await c.query(`UPDATE sasco.sales_payment_attempts SET provider_status=$2 WHERE id=$1`, [attempt.id, providerStatus]);
+      }
     });
   }
 
@@ -343,6 +451,7 @@ export class PosService {
 
       const attempt = (await c.query(`SELECT * FROM sasco.sales_payment_attempts WHERE id=$1 AND order_id=$2 FOR UPDATE`, [attemptId, orderId])).rows[0];
       if (!attempt) throw new NotFoundException("Không tìm thấy lần thử thanh toán.");
+      if (attempt.method === PosPaymentMethod.Qr) throw new ConflictException("Thanh toán QR được xác nhận từ EPAY, không thể xác nhận thủ công.");
       if (attempt.status !== PosPaymentStatus.Pending) throw new ConflictException("Lần thử này đã xử lý.");
 
       if (!input.success) {
@@ -397,7 +506,7 @@ export class PosService {
   /** Ghi nhận bán nội bộ — không check permission audits.integrate, không chặn khi đang kiểm kê. */
   private async _recordSaleInternal(
     c: PoolClient,
-    actor: SessionUser,
+    actor: Pick<SessionUser, "id">,
     input: { warehouseId: string; documentCode: string; effectiveAt: Date; epcs: string[] }
   ): Promise<{ id: string }> {
     const epcs = [...new Set(input.epcs)].sort();

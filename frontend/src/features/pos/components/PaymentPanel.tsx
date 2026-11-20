@@ -10,8 +10,9 @@ import { PosOrderStatus, type SalesOrderView } from "@/lib/admin-api";
 interface PaymentPanelProps {
   order: SalesOrderView | null;
   loading: boolean;
-  onStartPayment: (method: "qr" | "card") => Promise<{ attemptId: string; amount: number; method: string; qrData?: string } | null>;
+  onStartPayment: (method: "qr" | "card") => Promise<{ attemptId: string; amount: number; method: string; qrData?: string; paymentUrl?: string; expiresAt?: string } | null>;
   onSimulate: (attemptId: string, success: boolean, reason?: string) => Promise<unknown>;
+  onCheckEpayPayment: (attemptId: string) => Promise<unknown>;
   onCancel: () => Promise<unknown>;
   onReceiptOpen: () => void;
   onNewOrder?: () => void;
@@ -29,12 +30,13 @@ export function PaymentPanel({
   loading,
   onStartPayment,
   onSimulate,
+  onCheckEpayPayment,
   onCancel,
   onReceiptOpen,
   onNewOrder,
 }: PaymentPanelProps) {
   const [activeDialog, setActiveDialog] = useState<"qr" | "card" | null>(null);
-  const [attemptData, setAttemptData] = useState<{ attemptId: string; amount: number; method: string; qrData?: string } | null>(null);
+  const [attemptData, setAttemptData] = useState<{ attemptId: string; amount: number; method: string; qrData?: string; paymentUrl?: string; expiresAt?: string } | null>(null);
 
   const formatMoney = (val: number) =>
     new Intl.NumberFormat("vi-VN").format(val) + " ₫";
@@ -234,7 +236,9 @@ export function PaymentPanel({
           orderCode={order.code}
           amount={attemptData.amount}
           qrData={attemptData.qrData}
-          onSimulate={onSimulate}
+          paymentUrl={attemptData.paymentUrl}
+          expiresAt={attemptData.expiresAt}
+          onCheckStatus={onCheckEpayPayment}
         />
       )}
 

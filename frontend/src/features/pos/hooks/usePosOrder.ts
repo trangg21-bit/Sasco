@@ -85,7 +85,7 @@ export function usePosOrder() {
     if (!order) return null;
     setLoading(true);
     try {
-      const result = await api<{ attemptId: string; amount: number; method: string; qrData?: string }>(
+      const result = await api<{ attemptId: string; amount: number; method: string; qrData?: string; paymentUrl?: string; expiresAt?: string }>(
         `/pos/orders/${order.id}/payments`,
         "POST",
         { method },
@@ -98,6 +98,19 @@ export function usePosOrder() {
       return null;
     } finally {
       setLoading(false);
+    }
+  }, [order]);
+
+  const checkEpayPayment = useCallback(async (attemptId: string, silent = false) => {
+    if (!order) return null;
+    try {
+      const result = await api<SalesOrderView>(`/pos/orders/${order.id}/payments/${attemptId}/status`);
+      setOrder(result);
+      if (result.status === "paid") toast.success("EPAY đã xác nhận thanh toán thành công.");
+      return result;
+    } catch (e: any) {
+      if (!silent) toast.error(e.message ?? "Chưa kiểm tra được trạng thái thanh toán.");
+      return null;
     }
   }, [order]);
 
@@ -153,6 +166,7 @@ export function usePosOrder() {
     editScannedEpc,
     removeScannedItem,
     startPayment,
+    checkEpayPayment,
     simulatePayment,
     cancelOrder,
     resetOrder,
