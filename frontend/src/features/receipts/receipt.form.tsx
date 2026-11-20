@@ -60,7 +60,9 @@ export function receiptFormConfig(o: {
   return {
     title: "Tạo phiếu nhập kho",
     editTitle: "Chỉnh sửa phiếu nhập",
-    description: "Ghi nhận hàng nhập vào kho/cửa hàng. Phiếu chỉ cộng tồn kho khi được hoàn tất.",
+    description: receipt
+      ? "Lưu thay đổi sẽ xóa danh sách EPC đã quét. Cần quét lại để nhận hàng."
+      : "Ghi nhận hàng nhập vào kho/cửa hàng. Phiếu chỉ cộng tồn kho khi được hoàn tất.",
     isEdit: receipt !== null,
     defaultColumns: 6,
     ...(receipt ? {

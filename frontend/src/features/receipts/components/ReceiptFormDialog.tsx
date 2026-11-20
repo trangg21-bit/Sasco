@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FilePen, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { FormDialog, type FormValues, type Option } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { ReceiptFormAction } from "@/constants/receipt.constants";
+import { ReceiptFormAction, ReceiptQueryKey } from "@/constants/receipt.constants";
 import { useReceiptDetail, useSaveReceipt } from "@/hooks/receipt.hooks";
 import { getErrorMessage } from "@/lib/admin-api";
 import { skuLabel } from "@/hooks/sku.hooks";
@@ -13,7 +14,6 @@ import { mergeImportedLines, receiptFormConfig, toReceiptInput } from "../receip
 import { receiptService } from "@/services/receipt.service";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import type { Receipt, ReceiptInput } from "@/types/receipt.types";
-import { ReceiptBarcodeScan } from "./ReceiptBarcodeScan";
 import { ImportLinesDialog } from "./ImportLinesDialog";
 
 export type ReceiptFormMode = { kind: "create" } | { kind: "edit"; id: string };
@@ -26,6 +26,7 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone, onReceive
   onDone: () => void;
   onReceive: (receipt: Receipt) => void;
 }) {
+  const client = useQueryClient();
   const detail = useReceiptDetail(mode?.kind === "edit" ? mode.id : null);
   useEffect(() => { if (detail.error) toast.error(getErrorMessage(detail.error)); }, [detail.error]);
   const receipt = mode?.kind === "edit" ? (detail.data ?? null) : null;
@@ -35,7 +36,10 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone, onReceive
   const saveAndReceive = useApiMutation({
     mutationFn: (input: ReceiptInput) => receipt ? receiptService.update(receipt.id,input) : receiptService.create(input),
     success: "Đã lưu phiếu. Quét EPC để nhận hàng.",
-    onSuccess: saved => { finish();onReceive(saved); },
+    onSuccess: saved => {
+      client.removeQueries({ queryKey: [ReceiptQueryKey.Reads, saved.id], exact: true });
+      finish();onReceive(saved);
+    },
   });
   const [importInto, setImportInto] = useState<((lines: ImportedLine[]) => void) | null>(null);
   /** Nhãn SKU của dòng đã nhập vào form từ file import (dòng đã lưu lấy từ chi tiết phiếu) */
@@ -69,7 +73,6 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone, onReceive
           skuLabels,
           linesToolbar: ({ rows, setRows }) => (
             <div className="flex flex-wrap items-start gap-3">
-            <ReceiptBarcodeScan rows={rows} setRows={setRows} onLabel={label=>setImportedLabels(prev=>[...prev.filter(o=>o.value!==label.value),label])}/>
             <Button type="button" variant="outline" size="sm" onClick={() => setImportInto(() => (lines: ImportedLine[]) => {
               setImportedLabels((prev) => [...prev, ...lines.map((l) => ({ value: l.skuId, label: skuLabel({ code: l.skuCode, name: l.skuName }) }))]);
               setRows(mergeImportedLines(rows, lines));

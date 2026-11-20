@@ -25,10 +25,14 @@ function useAfterWrite(onSuccess?: () => void) {
 /** Lưu nháp: tạo mới (`receipt` là null) hoặc cập nhật phiếu Nháp. */
 export function useSaveReceipt(receipt: Receipt | null, onSuccess?: () => void) {
   const done = useAfterWrite(onSuccess);
+  const client = useQueryClient();
   return useApiMutation({
     mutationFn: (input: ReceiptInput) => (receipt ? receiptService.update(receipt.id, input) : receiptService.create(input)),
     success: (saved) => ({ title: receipt ? "Đã cập nhật phiếu nhập" : "Đã tạo phiếu nhập", description: saved.code }),
-    onSuccess: done,
+    onSuccess: (saved) => {
+      client.removeQueries({ queryKey: [ReceiptQueryKey.Reads, saved.id], exact: true });
+      done();
+    },
   });
 }
 
