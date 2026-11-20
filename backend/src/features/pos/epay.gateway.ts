@@ -1,10 +1,20 @@
-import { BadGatewayException, Injectable, ServiceUnavailableException } from "@nestjs/common";
+import { BadGatewayException, Injectable } from "@nestjs/common";
 import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes, sign, verify } from "node:crypto";
 
 const EpayApi = {
   Token: "/gw/api/paymentgateway/merchant/token",
   CreateOrder: "/gw/api/paymentgateway/merchant/create_order",
   CheckStatus: "/gw/api/paymentgateway/merchant/check_status",
+} as const;
+// SASCOPOC UAT values from the merchant onboarding file.
+const EpayGatewayConfig = {
+  baseUrl: "https://payment-gw-core-uat.epayservices.com.vn",
+  merchantCode: "SASCOPOC",
+  username: "SASCOPOC",
+  password: "123456",
+  secret: "0123456789ABCDEF76543210",
+  merchantPrivateKey: "MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQCjGavjBbJ5qP8xQTkmkUevtuqC3UbTP9RA5VeTzMAierpycHDzaWT7Yq0ekRamb7XTeAgX8Pfcn1Z/CGacAll6u0ToG1vvkEv5RYq/Enqa6/beaB2+WtrEQAqTQD2vouXAy4XybK12rsxiHVgpIf2NpV5I/4HF7/hAeFCReukVOH3MXimWFPtXVIoK0QuG7VJzR1xV/J1KxGfv2e1a//3HVhAvtesUGDZxb8ogxHgFHg46MXhgE3xdiNXJtj0OjkCGdy2f32QLc6lHzaPEPV5wlz9ep96ABW/zZt9WRhet8vR/KjSlNpZQQ2mleW4Qz6xFP9cnucZxVPGmFUzQWb0/AgMBAAECggEANtkQM6Ub0svhHZg4dt7OQ6n4jQ+KnMnPQA+f9uUZC79H6eokIccknWEepLPX8RqKA9ZOqnZvc/LlbIzPrNEhdCN71a41qYdV9TrMoNq+/lAx0bMjpXr6LJr4s3IcDG90YfRPVCn1336C3s/NcO+sS7D71wKNipnbWxraxUGXFnpBo5suaIjYe85YieWoFPP6zKFURO5oPQgneg2NqgsK7is6pvRI5q7MRPLn2wVF5bSzCOiSz+r78kQspvALKGSdLyap0qZ6MG3I8pkJHzu5i/kZoTMnwLrQ1yjgpWa3h5h1347Zp4Bi0ml8EbXGgfGjo3hgJAAOYRxzJWOOA9JboQKBgQDjZrloPf4DpTx/OXVYOKF6H2dCYb2BCOwZKeBVTgi5LqjGN1dPuMsvvT9+bGmu8+lUGPCDb1JJUDZ/7FQ2k7UIynMmeN24JtaMW761lljV1WZQyumqnklH1xHlrNfx7EhG7bklIZ5zn4JaOlIrKLuhsGvW02u0gCfUL9lgmi5MDwKBgQC3nMA59DbgOWh0SUP7M0ztnL1ZIRZQVlSjFAVgKQV5byAc6RV8vONzdCMjJ5rV8whqeTaBf0hWwYn226rU9O7T9SrHSQOXBUQV1/mPhOt7ftpOXnDRpgX34dyFnfYWcXuvz0yA2FSzwx14P6dzUwjcNb3C+G78Gj1uqHDf0ycL0QKBgQDLy84yHAzAW5/CLU57CBW/itFR7qKVN9fQHXWNPegXfjeHnSVEr0p5uFNlC+gTAUmFMuyp/mRyi86sCrLWTr4Z6MYWHpAmb7gsBjT+LIXk7eFKWu/bFwx5s8e4XJUTnTyRRI9/NYf5+2QpVMc7IsA1ghTDbKrEE26efVuFdeg0BQKBgQCdMsHMnE5DKENKk9N1BJXPNQtTfKVrAI6T1DdJ/bTnI4Hd3px74Afnt73Bgk3o8Jr69W357qxTQn3I8IbQriavJ06JsfQ13tdM0EykWEt3vsJOqEJ062xermurpfKjgmM/wP4hrZTPFrRrWCwX6zZBum0NuL7kbd68l8+TgWcDkQKBgQCqrJcVxVLK+IFRxmW8UNKosa4QtsA3RipftxfIdfR8do/5shUcoPTmN+jQsyg/TKFKXYN/N/lAt0LPvo0qhyWVEmRr7KpN+9VQiWTLxz/qyPCvvQGQs5srnhMr6o+gM9F6KTG+0EdgGThP90R5M72/6zELK+aveHLs5cwGyVD4qQ==",
+  epayPublicKey: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoxmr4wWyeaj/MUE5JpFHr7bqgt1G0z/UQOVXk8zAInq6cnBw82lk+2KtHpEWpm+103gIF/D33J9WfwhmnAJZertE6Btb75BL+UWKvxJ6muv23mgdvlraxEAKk0A9r6LlwMuF8mytdq7MYh1YKSH9jaVeSP+Bxe/4QHhQkXrpFTh9zF4plhT7V1SKCtELhu1Sc0dcVfydSsRn79ntWv/9x1YQL7XrFBg2cW/KIMR4BR4OOjF4YBN8XYjVybY9Do5Ahnctn99kC3OpR82jxD1ecJc/XqfegAVv82bfVkYXrfL0fyo0pTaWUENppXluEM+sRT/XJ7nGcVTxphVM0Fm9PwIDAQAB",
 } as const;
 const EpaySignatureAlgorithm = { Sha1WithRsa: "RSA-SHA1", Sha256WithRsa: "RSA-SHA256" } as const;
 const EpaySignatureAlgorithmByApi = {
@@ -33,23 +43,6 @@ function keyBytes(value: string): Buffer {
 
 @Injectable()
 export class EpayGateway {
-  private required(name: string): string {
-    const value = process.env[name]?.trim();
-    if (!value) throw new ServiceUnavailableException(`Chưa cấu hình ${name} cho thanh toán EPAY.`);
-    return value;
-  }
-
-  private settings() {
-    return {
-      baseUrl: this.required("EPAY_BASE_URL").replace(/\/$/, ""),
-      merchantCode: this.required("EPAY_MERCHANT_CODE"),
-      username: this.required("EPAY_USERNAME"),
-      password: this.required("EPAY_PASSWORD"),
-      secret: this.required("EPAY_SECRET_KEY"),
-      merchantPrivateKey: this.required("EPAY_MERCHANT_PRIVATE_KEY"),
-      epayPublicKey: this.required("EPAY_PUBLIC_KEY"),
-    };
-  }
 
   private encrypt(plain: string, secret: string): string {
     const salt = randomBytes(AES_SALT_BYTES);
@@ -74,7 +67,7 @@ export class EpayGateway {
   }
 
   private async post(path: string, messageType: string, fields: Record<string, unknown>, token?: string): Promise<EpayResponse> {
-    const cfg = this.settings();
+    const cfg = EpayGatewayConfig;
     const data = JSON.stringify({
       merchantCode: cfg.merchantCode,
       transId: `SASCO_${Date.now()}_${randomBytes(5).toString("hex")}`,
@@ -121,7 +114,7 @@ export class EpayGateway {
   }
 
   async createQrOrder(order: any, lines: any[], callbackUrls: { returnUrl: string; cancelUrl: string; againUrl: string }) {
-    const cfg = this.settings();
+    const cfg = EpayGatewayConfig;
     const tokenResponse = await this.post(EpayApi.Token, EpayMessage.Token, {
       userName: cfg.username,
       password: cfg.password,
@@ -155,7 +148,7 @@ export class EpayGateway {
   }
 
   async checkOrder(orderCode: string) {
-    const cfg = this.settings();
+    const cfg = EpayGatewayConfig;
     const tokenResponse = await this.post(EpayApi.Token, EpayMessage.Token, { userName: cfg.username, password: cfg.password });
     if (!tokenResponse.token) throw new BadGatewayException(tokenResponse.errorDesc ?? "EPAY không cấp token.");
     const response = await this.post(EpayApi.CheckStatus, EpayMessage.CheckStatus, { orderCode }, tokenResponse.token);
@@ -164,7 +157,7 @@ export class EpayGateway {
   }
 
   async decodeIpn(envelope: EpayEnvelope): Promise<EpayResponse> {
-    const cfg = this.settings();
+    const cfg = EpayGatewayConfig;
     if (!envelope || envelope.merchantCode !== cfg.merchantCode || typeof envelope.data !== "string" || typeof envelope.signature !== "string")
       throw new BadGatewayException("Thông báo thanh toán EPAY không hợp lệ.");
     const valid = verify(EpaySignatureAlgorithm.Sha256WithRsa, Buffer.from(envelope.data + cfg.secret), { key: keyBytes(cfg.epayPublicKey), format: "der", type: "spki" }, Buffer.from(envelope.signature, "base64"));
