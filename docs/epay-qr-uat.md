@@ -4,7 +4,7 @@ Backend gọi EPAY theo kênh POS `03` và phương thức Mobile Banking QR `04
 
 ## Cấu hình cục bộ
 
-Thông tin merchant UAT được nạp từ `backend/.env.local` và không được commit. Các biến `EPAY_*` cần giữ ngoài source code. Đã nạp các thông tin kết nối/khóa từ file onboard; không ghi chúng vào log hoặc tài liệu.
+URL gateway, merchant, tài khoản, secret và các khóa UAT được ghi trực tiếp tại `EpayGatewayConfig` trong `epay.gateway.ts` theo file onboard SASCOPOC UAT. Các trường này không đọc từ biến môi trường. Không ghi giá trị mật khẩu hoặc khóa vào log hay tài liệu. Các URL return/cancel/again và tùy chọn khác vẫn dùng cấu hình môi trường bên dưới.
 
 URL return/cancel/again của UAT có thể trỏ về giao diện SASCO trên localhost (tài liệu EPAY cũng có ví dụ localhost). Cấu hình hiện tại trỏ các URL này về trang POS local:
 
