@@ -5,6 +5,7 @@ interface INativeReader
     void Initialise(Action<string> onMrz, Action<int> onStatus);
     bool CameraPresent();
     void EnableFeedback();
+    bool Beep(ReaderTone tone);
     bool Start();
     void Stop();
     void Terminate();
@@ -41,7 +42,7 @@ sealed class NativeReader : INativeReader
     [DllImport(Library, CallingConvention = CallingConvention.StdCall)]
     private static extern void voSetSounder(bool enabled);
     [DllImport(Library, CallingConvention = CallingConvention.StdCall)]
-    private static extern bool voEnableComservSounder(bool enabled);
+    private static extern bool voSounderDirect(byte value);
     [DllImport(Library, CallingConvention = CallingConvention.StdCall)]
     private static extern void voSetAirportMode(bool enabled);
 
@@ -69,12 +70,12 @@ sealed class NativeReader : INativeReader
     public bool CameraPresent() => voQueryReaderState(readerState) && readerState[0] != 0;
     public void EnableFeedback()
     {
-        // VIDEOOCR API 2.5.1/2.5.2: success = one beep, failed decode = two beeps.
-        if (!voEnableComservSounder(false))
-            throw new ReaderException(ReaderCode.Initialisation, "Không thiết lập được âm báo của đầu đọc.");
-        voSetSounder(true);
+        // Disable automatic feedback, which waits for the full capture pipeline.
+        // VIDEOOCR API 2.5.3 allows direct sound commands after camera initialisation.
+        voSetSounder(false);
         voSetAirportMode(true); // Only report a good read for decoded MRZ/barcode, not an arbitrary page.
     }
+    public bool Beep(ReaderTone tone) => voSounderDirect((byte)tone);
     public bool Start() => voStartRead();
     public void Stop() => voStopRead();
     public void Terminate()
@@ -84,3 +85,5 @@ sealed class NativeReader : INativeReader
         GC.KeepAlive(status);
     }
 }
+
+enum ReaderTone : byte { Success = 1, Failed = 2 }

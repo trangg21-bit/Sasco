@@ -12,6 +12,7 @@ sealed class AccessIsReader : IDisposable
     private bool initialised;
     private TaskCompletionSource<string>? pendingMrz;
     private int processingComplete;
+    private int badDecode;
     private ScanTiming? lastTiming;
     public bool IsBusy => gate.CurrentCount == 0;
     public ScanTiming? LastTiming => Volatile.Read(ref lastTiming);
@@ -49,6 +50,8 @@ sealed class AccessIsReader : IDisposable
         }, status =>
         {
             if (status == ReaderStatus.ProcessingComplete) Interlocked.Exchange(ref processingComplete, 1);
+            if (status == ReaderStatus.BadDecode && Volatile.Read(ref pendingMrz) is not null)
+                Interlocked.Exchange(ref badDecode, 1);
         });
         initialised = true;
     }
@@ -99,6 +102,8 @@ sealed class AccessIsReader : IDisposable
         var timer = Stopwatch.StartNew();
         bool started = false;
         long readyMs = 0, mrzMs = 0;
+        long soundMs = 0;
+        bool? soundAccepted = null;
         var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
@@ -111,11 +116,15 @@ sealed class AccessIsReader : IDisposable
             native.EnableFeedback();
             readyMs = timer.ElapsedMilliseconds;
             Interlocked.Exchange(ref processingComplete, 0);
+            Interlocked.Exchange(ref badDecode, 0);
             Volatile.Write(ref pendingMrz, result);
             started = native.Start();
             if (!started) throw new ReaderException(ReaderCode.Initialisation, "Đầu đọc chưa sẵn sàng quét.");
             while (!result.Task.IsCompleted)
             {
+                cancellation.ThrowIfCancellationRequested();
+                if (Interlocked.Exchange(ref badDecode, 0) != 0 && !result.Task.IsCompleted)
+                    SendBeep(ReaderTone.Failed);
                 if (timer.ElapsedMilliseconds - readyMs >= 60000)
                     throw new ReaderException(ReaderCode.Timeout, "Chưa đọc được hộ chiếu. Đặt lại trang thông tin và quét lại.");
                 if (!native.CameraPresent()) throw new ReaderException(ReaderCode.NotConnected, "Đầu đọc đã mất kết nối USB.");
@@ -124,6 +133,9 @@ sealed class AccessIsReader : IDisposable
             var raw = result.Task.GetAwaiter().GetResult();
             mrzMs = timer.ElapsedMilliseconds - readyMs;
             cancellation.ThrowIfCancellationRequested();
+            var soundStarted = timer.ElapsedMilliseconds;
+            soundAccepted = SendBeep(ReaderTone.Success);
+            soundMs = timer.ElapsedMilliseconds - soundStarted;
             // Deliver data before capture cleanup; do not make the browser wait for native shutdown.
             completion.TrySetResult(new ScanResult(raw, readyMs, mrzMs));
         }
@@ -133,7 +145,7 @@ sealed class AccessIsReader : IDisposable
             var cleanupStarted = timer.ElapsedMilliseconds;
             try
             {
-                // Let the SDK finish good/bad feedback before stopping capture, keeping DLL/camera warm.
+                // Finish capture processing before stopping; audio has already been sent before the response.
                 // Bounded wait prevents a missing ProcessingComplete event from blocking subsequent scans.
                 if (started && result.Task.IsCompletedSuccessfully)
                     while (Volatile.Read(ref processingComplete) == 0 && timer.ElapsedMilliseconds - cleanupStarted < 3000 && !stopping.IsCancellationRequested)
@@ -143,10 +155,17 @@ sealed class AccessIsReader : IDisposable
             finally
             {
                 if (started) native.Stop();
-                Volatile.Write(ref lastTiming, new ScanTiming(readyMs, mrzMs, timer.ElapsedMilliseconds - cleanupStarted));
-                Console.WriteLine($"scan_ready_ms={readyMs} scan_mrz_ms={mrzMs} scan_cleanup_ms={timer.ElapsedMilliseconds - cleanupStarted}");
+                Volatile.Write(ref lastTiming, new ScanTiming(readyMs, mrzMs, timer.ElapsedMilliseconds - cleanupStarted, soundMs, soundAccepted));
+                Console.WriteLine($"scan_ready_ms={readyMs} scan_mrz_ms={mrzMs} scan_cleanup_ms={timer.ElapsedMilliseconds - cleanupStarted} sound_ms={soundMs} sound_accepted={soundAccepted}");
             }
         }
+    }
+
+    private bool SendBeep(ReaderTone tone)
+    {
+        var accepted = native.Beep(tone);
+        if (!accepted) Console.Error.WriteLine("Reader did not accept sounder command.");
+        return accepted;
     }
 
     public void Dispose()
@@ -158,8 +177,8 @@ sealed class AccessIsReader : IDisposable
 }
 
 record ScanResult(string Mrz, long ReadyMs, long MrzMs);
-record ScanTiming(long ReadyMs, long MrzMs, long CleanupMs);
-static class ReaderStatus { public const int ProcessingComplete = 4; }
+record ScanTiming(long ReadyMs, long MrzMs, long CleanupMs, long SoundMs, bool? SoundAccepted);
+static class ReaderStatus { public const int BadDecode = 3, ProcessingComplete = 4; }
 static class ReaderCode
 {
     public const string Busy = "READER_BUSY", Decode = "MRZ_DECODE_FAILED",
