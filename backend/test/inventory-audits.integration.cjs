@@ -48,10 +48,17 @@ test("inventory audit schema: EPC counts, scope, approval and handover invariant
     }
     const insertAudit = `INSERT INTO sasco.inventory_audits
       (id,code,warehouse_id,area_id,shift_id,business_date,started_at,cutoff_at,opening_source,giver_id,created_by,updated_by)
-      VALUES ($1,$2,$3,$4,$5,'2026-11-13','2026-11-13T01:00Z','2026-11-13T09:00Z',$6,$7,$7,$7)`;
+      VALUES ($1,$2,$3,$4,$5,'2026-11-13',NULL,NULL,CASE WHEN $6::text IS NOT NULL THEN NULL END,$7,$7,$7)`;
     await client.query(insertAudit, [audit, `KK_${suffix}`, warehouse, null, shift, Opening.InitialSnapshot, actor]);
+    await client.query(`UPDATE sasco.inventory_audits SET status=$2,started_at='2026-11-13T01:00Z',opened_at=now(),opening_source=$3 WHERE id=$1`, [audit,Status.Working,Opening.InitialSnapshot]);
+    await client.query(`UPDATE sasco.inventory_audits SET status=$2,cutoff_at='2026-11-13T09:00Z',snapshot_at=now() WHERE id=$1`, [audit,Status.Draft]);
     await t.test("whole-warehouse session blocks overlapping area sessions and foreign areas", async () => {
-      await expectConstraint(insertAudit, [randomUUID(), `OVER_${suffix}`, warehouse, area, shift, Opening.InitialSnapshot, actor]);
+      await client.query("SAVEPOINT overlapping_schedule");
+      const scheduled = randomUUID();
+      await client.query(insertAudit, [scheduled, `OVER_${suffix}`, warehouse, area, shift, Opening.InitialSnapshot, actor]);
+      await expectConstraint(`UPDATE sasco.inventory_audits SET status=$2,started_at=now(),opened_at=now(),opening_source=$3 WHERE id=$1`, [scheduled,Status.Working,Opening.InitialSnapshot]);
+      await client.query("ROLLBACK TO SAVEPOINT overlapping_schedule");
+      await client.query("RELEASE SAVEPOINT overlapping_schedule");
       await expectConstraint(insertAudit, [randomUUID(), `FOREIGN_${suffix}`, otherWarehouse, area, shift, Opening.InitialSnapshot, actor], ConstraintError.ForeignKey);
       await expectConstraint("UPDATE sasco.inventory_audits SET status=$2 WHERE id=$1", [audit, Status.Closed]);
     });
@@ -74,7 +81,7 @@ test("inventory audit schema: EPC counts, scope, approval and handover invariant
         (id,audit_id,sku_id,tag_id,epc,snapshot_kind,tag_status,created_by,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8)`,
         [randomUUID(), audit, sku, tags[i], epcs[i], kind, RfidStatus.InStock, actor]);
     }
-    await client.query("UPDATE sasco.inventory_audits SET status=$2,snapshot_at=now() WHERE id=$1", [audit, Status.Counting]);
+    await client.query("UPDATE sasco.inventory_audits SET status=$2 WHERE id=$1", [audit, Status.Counting]);
     await client.query(`INSERT INTO sasco.inventory_audit_scan_runs(id,audit_id,run_no,device_code,started_at,created_by,updated_by)
       VALUES ($1,$2,1,'M9200N',now(),$3,$3)`, [run, audit, actor]);
     const insertRead = `INSERT INTO sasco.inventory_audit_scan_reads
@@ -166,10 +173,12 @@ test("inventory audit schema: EPC counts, scope, approval and handover invariant
       await expectConstraint("UPDATE sasco.inventory_audit_lines SET actual_quantity=2 WHERE audit_id=$1", [audit]);
       await expectConstraint("DELETE FROM sasco.inventory_audit_scan_reads WHERE audit_id=$1", [audit]);
       await expectConstraint("UPDATE sasco.inventory_audits SET note='changed' WHERE id=$1", [audit]);
+      const next = randomUUID();
       await client.query(`INSERT INTO sasco.inventory_audits
-        (id,code,warehouse_id,shift_id,business_date,started_at,cutoff_at,opening_source,previous_audit_id,giver_id,created_by,updated_by)
-        VALUES ($1,$2,$3,$4,'2026-11-13','2026-11-13T09:00Z','2026-11-13T17:00Z',$5,$6,$7,$7,$7)`,
-        [randomUUID(), `NEXT_${suffix}`, warehouse, shift, Opening.PreviousHandover, audit, actor]);
+        (id,code,warehouse_id,shift_id,business_date,giver_id,created_by,updated_by)
+        VALUES ($1,$2,$3,$4,'2026-11-14',$5,$5,$5)`, [next,`NEXT_${suffix}`,warehouse,shift,actor]);
+      await client.query(`UPDATE sasco.inventory_audits SET status=$2,started_at='2026-11-13T09:00Z',
+        opened_at=now(),opening_source=$3,previous_audit_id=$4 WHERE id=$1`, [next,Status.Working,Opening.PreviousHandover,audit]);
       const event = randomUUID();
       await client.query("INSERT INTO sasco.inventory_audit_events(id,audit_id,event_type,created_by,updated_by) VALUES ($1,$2,$3,$4,$4)", [event, audit, Event.Closed, actor]);
       await expectConstraint("DELETE FROM sasco.inventory_audit_events WHERE id=$1", [event]);

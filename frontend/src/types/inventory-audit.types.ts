@@ -20,10 +20,11 @@ export interface AuditSession {
   shiftId: string;
   shiftName: string;
   businessDate: string;
-  startedAt: string;
-  cutoffAt: string;
+  startedAt: string | null;
+  openedAt?: string | null;
+  cutoffAt: string | null;
   snapshotAt: string | null;
-  openingSource: string;
+  openingSource: string | null;
   previousAuditId: string | null;
   selectedRunId: string | null;
   status: Value<typeof AuditStatus>;
@@ -161,6 +162,9 @@ export interface AuditOptions {
   users: { id: string; name: string; warehouseIds: string[] }[];
 }
 export interface CreateAuditInput {
+  businessDate: string;
+  endDate?: string;
+  giverId: string;
   warehouseId: string;
   areaId: string | null;
   shiftId: string;

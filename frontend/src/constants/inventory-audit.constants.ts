@@ -2,6 +2,8 @@ import type { Tone } from "@/components/app/StatusBadge";
 import { AppRoute } from "@/lib/admin-api";
 
 export const AuditStatus = {
+  Scheduled: "scheduled",
+  Working: "working",
   Draft: "draft",
   Counting: "counting",
   Reconciling: "reconciling",
@@ -106,6 +108,8 @@ export const AuditApi = {
   Locations: "locations",
 } as const;
 export const AuditAction = {
+  StartShift: "start-shift",
+  Snapshot: "snapshot",
   StartScan: "scan-runs",
   Reads: "reads",
   Complete: "complete-scan",
@@ -137,7 +141,9 @@ export const AuditDialog = {
 
 const status = (label: string, tone: Tone) => ({ label, tone });
 export const AUDIT_STATUS_MAP = {
-  [AuditStatus.Draft]: status("Chưa quét", "neutral"),
+  [AuditStatus.Scheduled]: status("Chưa bắt đầu", "neutral"),
+  [AuditStatus.Working]: status("Đang làm việc", "brand"),
+  [AuditStatus.Draft]: status("Đã chụp tồn · Chưa quét", "neutral"),
   [AuditStatus.Counting]: status("Đang quét", "brand"),
   [AuditStatus.Reconciling]: status("Đang đối chiếu", "warning"),
   [AuditStatus.Counted]: status("Đã kiểm đếm", "brand"),
@@ -180,6 +186,7 @@ export const AUDIT_REASON_LABEL = {
   [AuditReason.Other]: "Nguyên nhân khác",
 };
 export const AuditEventType = {
+  ShiftStarted: "shift_started",
   Created: "created",
   SnapshotTaken: "snapshot_taken",
   ScanStarted: "scan_started",
@@ -194,6 +201,7 @@ export const AuditEventType = {
   HandoverConfirmed: "handover_confirmed",
 } as const;
 export const AUDIT_EVENT_LABEL: Record<string, string> = {
+  [AuditEventType.ShiftStarted]: "Bắt đầu ca và nhận tồn đầu ca",
   [AuditEventType.Created]: "Tạo phiên",
   [AuditEventType.SnapshotTaken]: "Chụp tồn hệ thống",
   [AuditEventType.ScanStarted]: "Bắt đầu lượt quét",

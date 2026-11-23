@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Panel } from "@/components/app/PageHeader";
 import { PosScanStatus, RfidStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
-import { useEchonixReader } from "../hooks/useEchonixReader";
+import { useDeviceManager } from "@/features/devices";
+import { cn } from "@/lib/utils";
 
 interface OrderLinesProps {
   order: SalesOrderView;
@@ -14,6 +15,7 @@ interface OrderLinesProps {
   onScan?: (epcs: string[]) => void | Promise<unknown>;
   onRemove: (epc: string, tagId: string | undefined, includedInOrder: boolean) => void;
   onEdit: (oldEpc: string, newEpc: string) => void;
+  reader?: { connected: boolean; connecting?: boolean; error?: string | null };
 }
 
 const rfidStatusLabels: Record<string, string> = {
@@ -24,12 +26,13 @@ const rfidStatusLabels: Record<string, string> = {
   [RfidStatus.Void]: "Ngưng sử dụng",
 };
 
-export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEdit }: OrderLinesProps) {
+export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEdit, reader: readerProp }: OrderLinesProps) {
   const [editingEpc, setEditingEpc] = useState<string | null>(null);
   const [editedValue, setEditedValue] = useState("");
   const [scanInput, setScanInput] = useState("");
   const [showBulk, setShowBulk] = useState(false);
-  const reader = useEchonixReader((epcs) => { if (onScan) void onScan(epcs); });
+  const { rfidDesktop, openDeviceManager } = useDeviceManager();
+  const reader = readerProp ?? rfidDesktop;
   const formatMoney = (amount: number) =>
     new Intl.NumberFormat("vi-VN").format(amount) + "\u00A0₫";
 
@@ -63,7 +66,7 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
           skuId: line.skuId,
           skuCode: line.skuCode,
           skuName: line.skuName,
-          unit: line.unit ?? undefined,
+          unit: line.unit ?? null,
           unitPrice: line.unitPrice,
           tagId: tag.tagId,
         });
@@ -115,16 +118,20 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
             </Button>
             <Button
               type="button"
-              variant={reader.connected ? "default" : "outline"}
+              variant="outline"
               size="sm"
-              className="h-9 text-xs"
-              disabled={loading || reader.connecting}
-              onClick={() => void (reader.connected ? reader.disconnect() : reader.connect())}
+              className={cn(
+                "h-9 text-xs transition-colors",
+                reader.connected
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:border-emerald-800 dark:text-emerald-300"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              onClick={() => openDeviceManager("rfid-desktop")}
+              title="Quản lý kết nối đầu đọc RFID tại màn hình thiết bị"
             >
-              <Radio className={"size-3.5 mr-1 " + (reader.connected ? "animate-pulse" : "")} />
-              {reader.connecting ? "Đang kết nối…" : reader.connected ? "Ngắt đầu đọc" : "Kết nối RFID"}
+              <Radio className={cn("size-3.5 mr-1.5", reader.connected ? "text-emerald-600 animate-pulse" : "text-muted-foreground")} />
+              {reader.connected ? "RFID: Đang sẵn sàng" : "Quản lý RFID..."}
             </Button>
-            {reader.error && <span className="text-xs text-destructive">{reader.error}</span>}
             <Button
               type="button"
               variant="outline"

@@ -36,9 +36,12 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
     a.status === AuditStatus.Counting && currentRun?.status === AuditScanStatus.Scanning;
   const canWrite =
     auth.can(Permission.AuditsWrite) &&
-    ![AuditStatus.Closed, AuditStatus.Cancelled].includes(
-      a.status as typeof AuditStatus.Closed | typeof AuditStatus.Cancelled,
-    );
+    ![
+      AuditStatus.Scheduled,
+      AuditStatus.Working,
+      AuditStatus.Closed,
+      AuditStatus.Cancelled,
+    ].includes(a.status as typeof AuditStatus.Closed | typeof AuditStatus.Cancelled);
   const reads = detail.reads.filter((r) => r.runId === run?.id);
   const valid = reads.filter((r) => r.classification === AuditRead.Valid).length;
   const expected = detail.lines.reduce((n, l) => n + l.expectedQuantity, 0);
@@ -103,7 +106,13 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
             )}
             {canWrite && counting && (
               <>
-                <CarinaReader onEpc={(epc) => setEpcs((current) => [...new Set([...current.split(/[\s,;]+/).filter(Boolean), epc])].join("\n"))} />
+                <CarinaReader
+                  onEpc={(epc) =>
+                    setEpcs((current) =>
+                      [...new Set([...current.split(/[\s,;]+/).filter(Boolean), epc])].join("\n"),
+                    )
+                  }
+                />
                 <div className="space-y-2">
                   <Label htmlFor="audit-epcs">EPC nhận được</Label>
                   <Textarea

@@ -225,9 +225,17 @@ function useGateMonitorState() {
   });
 
   function connect() {
-    if (!canRead || !selectedWarehouseId || !gateName.trim()) {
-      toast.error("Chọn cửa hàng/kho và nhập tên cổng trước khi kết nối.");
+    if (!canRead) {
+      toast.error("Tài khoản chưa có quyền đọc RFID cổng an ninh.");
       return;
+    }
+    const warehouseId = selectedWarehouseId || warehouses[0]?.id;
+    if (!warehouseId) {
+      toast.error("Không tìm thấy kho/cửa hàng được phân quyền để kết nối cổng.");
+      return;
+    }
+    if (!selectedWarehouseId) {
+      setSelectedWarehouseId(warehouseId);
     }
     void openSerial();
   }

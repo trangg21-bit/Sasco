@@ -36,3 +36,10 @@ inventory-audits/
 - Form thêm mới/thao tác dùng `FormDialog`; chỉ xem chi tiết dùng `ViewSidebar`.
 - Hook, service, type, business key tiếp tục nằm tại các thư mục chung tương ứng của frontend,
   theo convention các feature RFID/mẫu tem. Không nhân bản API hoặc dữ liệu phiên theo từng màn.
+
+## Vòng đời phiên
+
+- Tạo lịch theo ngày hoặc khoảng tối đa 31 ngày, cùng ca và người giao/nhận; mỗi ngày một phiên `scheduled`.
+- Mở phiên, **Bắt đầu ca**: `working`, nhận tồn đầu. Trong ca nhập/bán bình thường; Làm mới để xem biến động.
+- **Bắt đầu kiểm kê cuối ca**: chụp tồn, `draft`, khóa ghi biến động toàn kho; sau đó quét/đối chiếu/chốt như trước.
+- Trước khi bắt đầu ca, không hiển thị số 0 như một kết quả tồn đã xác lập.

@@ -26,25 +26,37 @@ Không dùng mock data trong luồng nghiệp vụ.
 1. Gán người dùng vào kho và cấp các quyền kiểm kê phù hợp. Nhóm quản trị hệ thống nhận quyền qua migration 008.
 2. Khai báo ca làm việc. Nếu kiểm theo khu vực, thêm khu vực rồi dùng **Phân khu RFID** gán EPC đang tồn;
    có thể kiểm toàn kho mà không cần phân khu.
-3. Tạo phiên, chọn kho, khu vực, ca và người nhận. Người tạo là người giao.
-   Hệ thống chụp số liệu tại thời điểm tạo phiên.
-4. Xem ba màn tra cứu: tồn đầu, giao dịch bán đã thành công và tồn dự kiến. Có tìm kiếm và xuất CSV mở được bằng Excel.
+3. Tạo lịch phiên: chọn ngày nghiệp vụ, kho/khu vực, ca, người giao/phụ trách và người nhận.
+   Có thể chọn đến ngày để tạo cùng ca/phân công cho nhiều ngày liên tiếp (tối đa 31 ngày), ví dụ cả tuần.
+   Mỗi ngày có một phiên riêng; trùng ngày/ca/phạm vi thì toàn bộ đợt tạo bị từ chối, không tạo một phần.
+   Phiên ở trạng thái **Chưa bắt đầu**, chưa có tồn đầu ca, chưa chụp tồn và không khóa nhập/bán.
+4. Đến ngày nghiệp vụ, mở phiên và bấm **Bắt đầu ca**. Không được bắt đầu ngày tương lai hoặc bỏ qua phiên trước
+   trong cùng phạm vi chưa được xử lý. Tồn đầu ca lấy bàn giao gần nhất cùng phạm vi, hoặc tồn hiện tại nếu là phiên đầu.
+   Trạng thái **Đang làm việc** cho phép nhập/bán. Ba màn tra cứu cập nhật số liệu dự kiến khi bấm Làm mới.
+   Đầu kỳ biến động nối tiếp cutoff phiên trước để không bỏ sót phát sinh giữa hai ca; opened_at lưu giờ bắt đầu thực tế.
+5. Cuối ca, đồng bộ đủ giao dịch rồi bấm **Bắt đầu kiểm kê cuối ca** và xác nhận popup.
+   Hệ thống chụp tồn, cố định cutoff và khóa ghi biến động toàn kho đến khi chốt/hủy kiểm kê.
+   Từ đây mới cho bắt đầu lượt quét. Các phiên đã lên lịch khác không bị coi là đang kiểm kê.
+6. Xem ba màn tra cứu: tồn đầu, giao dịch bán đã thành công và tồn dự kiến. Có tìm kiếm và xuất CSV mở được bằng Excel.
    Bấm dòng SKU để xem EPC tại mốc tương ứng.
-5. Màn quét: nhập tên thiết bị, bắt đầu lượt, nhận EPC từ đầu đọc dạng bàn phím hoặc dán danh sách;
+7. Màn quét: nhập tên thiết bị, bắt đầu lượt, nhận EPC từ đầu đọc dạng bàn phím hoặc dán danh sách;
    tối đa 500 mã mỗi batch. Bấm **Ghi nhận EPC** để lưu. EPC lặp tăng số lần đọc, không tăng tồn.
-6. Kết thúc lượt để đối chiếu. Hàng đã bán được liệt kê riêng và không tính tồn. Có đếm tay đối chứng tùy chọn.
+8. Kết thúc lượt để đối chiếu. Hàng đã bán được liệt kê riêng và không tính tồn. Có đếm tay đối chứng tùy chọn.
    Quét lại toàn bộ tạo lượt mới; giữ lịch sử và thay kết quả được chọn, không cộng gộp hai lần kiểm toàn bộ.
-7. Màn xử lý sai lệch: xem EPC thiếu/thừa/ngoại lệ, lần đọc cuối; ghi nguyên nhân, thêm tham chiếu chứng cứ POS/cổng.
+9. Màn xử lý sai lệch: xem EPC thiếu/thừa/ngoại lệ, lần đọc cuối; ghi nguyên nhân, thêm tham chiếu chứng cứ POS/cổng.
    Có thể chấp nhận chênh lệch vào biên bản hoặc lập đề nghị điều chỉnh EPC thiếu/thừa hợp lệ.
-8. Người có quyền duyệt chọn **Duyệt & áp dụng** hoặc **Từ chối**. Áp dụng ghi sổ biến động, cập nhật số dư và RFID
+10. Người có quyền duyệt chọn **Duyệt & áp dụng** hoặc **Từ chối**. Áp dụng ghi sổ biến động, cập nhật số dư và RFID
    trong một transaction; không được duyệt lặp. Sau khi đã áp dụng điều chỉnh không hủy hoặc quét lại phiên.
-9. Màn chốt tồn & giao ca: xác nhận kiểm đếm, người giao/nhận đăng nhập bằng tài khoản được chỉ định và xác nhận phần mình.
+11. Màn chốt tồn & giao ca: xác nhận kiểm đếm, người giao/nhận đăng nhập bằng tài khoản được chỉ định và xác nhận phần mình.
    Người có quyền chốt chọn chính sách bàn giao, xác nhận chốt. Biên bản đã chốt khóa sửa.
-10. Phiên tiếp theo cùng phạm vi lấy EPC bàn giao ca trước và các biến động từ lần cutoff trước.
+12. Phiên tiếp theo cùng phạm vi lấy EPC bàn giao ca trước và các biến động từ lần cutoff trước.
 
-Phiên đầu tiên là **khởi tạo tồn**: mở đầu kỳ bằng chính tồn hiện tại tại thời điểm tạo, không tự suy diễn tồn lịch sử
-khi chưa có bàn giao hoặc lịch sử EPC đầy đủ. Nếu cần demo 38 → bán 14 → kiểm còn 24 thì phải chốt phiên khởi tạo
-38 trước, đồng bộ giao dịch bán 14, rồi tạo phiên tiếp theo.
+Phiên đầu tiên xác lập tồn tại lúc **Bắt đầu ca**, không phải lúc tạo lịch. Ví dụ tạo lịch trước một tuần,
+nhập kho 38 sản phẩm rồi bắt đầu ca: tồn đầu là 38. Trong ca bán 14, bấm chụp tồn cuối ca: dự kiến còn 24.
+Không cần tạo và chốt một phiên baseline riêng trước khi bán như luồng cũ.
+
+Trạng thái mới: `scheduled → working → draft → counting → reconciling → counted → closed`.
+`draft` là đã chụp tồn và chờ quét; dữ liệu các phiên cũ đã chụp được giữ nguyên.
 
 Màn Quản lý phiên giao ca hỗ trợ tạo mới bằng popup, danh sách lịch sử có tìm kiếm/phân trang/lọc kho và trạng thái. Bấm dòng hoặc “Xem chi tiết” mở sidebar chỉ đọc: thông tin phiên, các mốc xác nhận/chốt, số liệu tổng hợp và lịch sử thao tác. Nút “Mở tồn đầu ca” trong sidebar chuyển sang màn nghiệp vụ với cùng phiên.
 
@@ -81,7 +93,7 @@ Mọi ID dùng UUID. Payload không chấp nhận trường ngoài schema; danh 
 | --- | --- |
 | GET `/` | `q`, `warehouseId`, `status`, `page`, `pageSize`, `sorting`; trả Page |
 | GET `/options` | Kho được gán, khu vực, ca, người nhận hợp lệ |
-| POST `/` | `warehouseId`, `areaId` nullable, `shiftId`, `receiverId`, `note`; trả ID phiên |
+| POST `/` | `businessDate`, `endDate` tùy chọn, `warehouseId`, `areaId` nullable, `shiftId`, `giverId`, `receiverId`, `note`; trả `id`, `ids` |
 | GET `/:id` | Snapshot nhất quán của header, SKU/EPC, biến động, lượt đọc, chênh lệch, chứng cứ, điều chỉnh, events |
 | POST `/areas` | `warehouseId`, `code`, `name` |
 | POST `/locations` | `warehouseId`, `areaId`, `epcs[]`; chỉ gán RFID đang tồn trước kiểm kê |
@@ -94,6 +106,8 @@ Mọi ID dùng UUID. Payload không chấp nhận trường ngoài schema; danh 
 | POST `/:id/review-adjustment` | `adjustmentId`, `decision`: approve/reject; duyệt áp dụng ngay trong transaction |
 | POST `/:id/count` | Xác nhận kiểm đếm sau khi hết hồ sơ chưa xử lý/đề nghị chờ duyệt |
 | POST `/:id/confirm` | `role`: giver/receiver; phải đúng người được chỉ định |
+| POST `/:id/start-shift` | Bắt đầu ca, nhận tồn đầu |
+| POST `/:id/snapshot` | Chụp tồn cuối ca, khóa biến động để kiểm kê |
 | POST `/:id/close` | `basis`: system/adjusted_actual |
 | POST `/:id/cancel` | `reason`; cấm hủy khi đã áp dụng điều chỉnh |
 | POST `/source-events` | Biên tích hợp nguồn tồn đã hoàn tất, mô tả bên dưới |
@@ -122,7 +136,7 @@ Mọi ID dùng UUID. Payload không chấp nhận trường ngoài schema; danh 
 - Khóa giao dịch nguồn duy nhất `(sourceSystem, sourceId)`. Gửi lại cùng payload (không phụ thuộc thứ tự EPC) trả duplicate;
   đổi nội dung của mã cũ trả conflict. Số dư và RFID không đổi lần nữa.
 - Transaction ghi sự kiện, bút toán, EPC tương ứng, số dư và trạng thái RFID; từ chối khi số dư hiện tại không khớp EPC.
-- Trong POC, dừng đồng bộ giao dịch mới cho toàn kho đang có phiên mở để tránh kiểm kê đồng thời bán/nhập.
+- Chỉ khóa biến động toàn kho khi đã chụp tồn cuối ca (draft/counting/reconciling/counted). Phiên scheduled/working vẫn cho nhập/bán; trigger sổ biến động bảo vệ cả phiếu nhập, POS và API nguồn.
   Sự kiện lặp đã xử lý vẫn nhận idempotently. Giao dịch đến muộn trước cutoff đã đóng bị từ chối, cần đối soát riêng.
 - Thiếu ánh xạ EPC cho biến động cũ: từ chối tạo phiên kế tiếp, không tạo snapshot sai.
 - Điều chỉnh được chốt trong bàn giao trước không bị tính trừ thêm ở ca kế tiếp.

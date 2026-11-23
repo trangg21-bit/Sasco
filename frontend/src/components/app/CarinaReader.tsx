@@ -5,7 +5,13 @@ import {
   CarinaReportStream,
   parseCarinaReport,
   type CarinaSerial,
+  type CarinaSerialPort,
 } from "@/lib/carina-reader";
+import {
+  GateStorageKey,
+  readGatePreference,
+  saveGatePreference,
+} from "@/features/rfid-gate/gate-preferences";
 
 export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
   const [connected, setConnected] = useState(false);
@@ -42,14 +48,29 @@ export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
     session.current = current;
     setBusy(true);
     setError("");
-    let port;
+    let port: CarinaSerialPort | null = null;
     let opened = false;
     try {
-      port = await serial.requestPort();
+      const saved = readGatePreference(GateStorageKey.Device);
+      const info = saved && typeof saved === "object" ? (saved as { usbVendorId?: number; usbProductId?: number }) : null;
+      if (info) {
+        const ports = await serial.getPorts();
+        const matches = ports.filter((candidate) => {
+          const actual = candidate.getInfo?.() ?? {};
+          return actual.usbVendorId === info.usbVendorId && actual.usbProductId === info.usbProductId;
+        });
+        if (matches.length === 1) {
+          port = matches[0]!;
+        }
+      }
+      if (!port) {
+        port = await serial.requestPort();
+      }
       if (current.stop) return;
       await port.open(CARINA_SERIAL_OPTIONS);
       opened = true;
       if (current.stop) return;
+      saveGatePreference(GateStorageKey.Device, port.getInfo?.() ?? {});
       if (!port.readable) throw new Error("Cổng serial không có luồng dữ liệu đọc.");
       current.reader = port.readable.getReader();
       setConnected(true);

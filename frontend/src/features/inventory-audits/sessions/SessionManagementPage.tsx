@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Eye, Plus } from "lucide-react";
+import { ArrowRight, Ban, Eye, Plus } from "lucide-react";
 import {
   CommonTable,
   FilterBar,
+  FormDialog,
   SubHeader,
   type CommonTableHandle,
   type FilterValues,
@@ -14,7 +15,7 @@ import { AppRoute, FilterValue, Permission } from "@/lib/admin-api";
 import { pageOf } from "@/lib/paged";
 import { useAuditMutation } from "@/hooks/inventory-audit.hooks";
 import { inventoryAuditService } from "@/services/inventory-audit.service";
-import { AUDIT_STATUS_MAP, AuditDialog } from "@/constants/inventory-audit.constants";
+import { AUDIT_STATUS_MAP, AuditAction, AuditDialog, AuditStatus } from "@/constants/inventory-audit.constants";
 import type { AuditOptions, AuditSession } from "@/types/inventory-audit.types";
 import { AuditPageBoundary } from "../shared/AuditPageBoundary";
 import { CreateAuditForm } from "./components/CreateAuditForm";
@@ -41,6 +42,7 @@ function SessionManagementContent({
   const chooseSession = (auditId?: string) =>
     void navigate({ to: AppRoute.InventoryAuditOpening, search: { auditId } });
   const [dialog, setDialog] = useState<typeof AuditDialog.Create | null>(null);
+  const [cancellingSession, setCancellingSession] = useState<{ id: string; code: string } | null>(null);
   const selectedWarehouse = options.warehouses.find(
     (w) => w.code === warehouse || w.id === warehouse,
   );
@@ -50,7 +52,7 @@ function SessionManagementContent({
     <>
       <SubHeader
         title="Quản lý phiên giao ca"
-        description="Tạo phiên và tra cứu lịch sử kiểm kê, bàn giao hàng hóa theo ca."
+        description="Lên lịch phiên theo ngày, phân công và theo dõi kiểm kê, bàn giao hàng hóa theo ca."
         actions={
           auth.can(Permission.AuditsWrite)
             ? [
@@ -114,12 +116,24 @@ function SessionManagementContent({
             onRowClick={(a) => setSelectedId(a.id)}
             actions={[
               { label: "Xem chi tiết", icon: <Eye />, onClick: (a) => setSelectedId(a.id) },
+              { label: "Mở phiên", icon: <ArrowRight />, onClick: (a) => chooseSession(a.id) },
+              {
+                label: "Hủy phiên",
+                icon: <Ban />,
+                variant: "destructive",
+                hide: (a) =>
+                  a.status === AuditStatus.Closed ||
+                  a.status === AuditStatus.Cancelled ||
+                  !auth.can(Permission.AuditsWrite),
+                onClick: (a) => setCancellingSession({ id: a.id, code: a.code }),
+              },
             ]}
             columns={[
               { key: "code", title: "Phiên giao ca", primary: true, allowCopy: true },
               { key: "warehouseName", title: "Kho / cửa hàng" },
               { key: "areaName", title: "Khu vực", render: (a) => a.areaName ?? "Toàn kho" },
               { key: "shiftName", title: "Ca" },
+              { key: "businessDate", title: "Ngày nghiệp vụ", type: "date" },
               { key: "cutoffAt", title: "Thời điểm chốt", type: "datetime" },
               { key: "giverName", title: "Người giao" },
               { key: "status", title: "Trạng thái", type: "status", statusMap: AUDIT_STATUS_MAP },
@@ -133,7 +147,7 @@ function SessionManagementContent({
               });
               return { items: result.items, totalCount: result.total };
             }}
-            emptyText="Chưa có phiên giao ca. Tạo phiên để bắt đầu chụp số liệu và kiểm đếm."
+            emptyText="Chưa có phiên giao ca. Tạo lịch phiên theo ngày và ca làm việc."
           />
         </Panel>
       )}
@@ -146,15 +160,51 @@ function SessionManagementContent({
         onSave={(input) =>
           mutation.mutate({
             run: () => inventoryAuditService.create(input),
-            message: "Đã tạo phiên giao ca và chụp số liệu tồn",
+            message: "Đã tạo lịch phiên giao ca",
             done: () => setDialog(null),
           })
         }
+      />
+      <FormDialog
+        open={!!cancellingSession}
+        onOpenChange={(open) => !open && setCancellingSession(null)}
+        saving={mutation.isPending}
+        config={{
+          defaultColumns: 12,
+          title: `Hủy phiên kiểm kê ${cancellingSession?.code ?? ""}`,
+          description: "Giữ lại lịch sử phiên. Không được hủy phiên đã áp dụng điều chỉnh tồn.",
+          submitLabel: "Hủy phiên",
+          fields: [
+            {
+              key: "reason",
+              label: "Lý do hủy",
+              type: "textarea",
+              required: true,
+              placeholder: "Nhập lý do hủy phiên (ví dụ: tạo nhầm ngày/ca, đổi kế hoạch...)",
+              validation: { maxLength: 500 },
+            },
+          ],
+        }}
+        onSubmit={(values) => {
+          if (!cancellingSession) return;
+          mutation.mutate({
+            run: () =>
+              inventoryAuditService.action(cancellingSession.id, AuditAction.Cancel, {
+                reason: values["reason"],
+              }),
+            message: "Đã hủy phiên kiểm kê",
+            done: () => {
+              setCancellingSession(null);
+              setSelectedId(null);
+            },
+          });
+        }}
       />
       <SessionDetailSidebar
         sessionId={selectedId}
         onClose={() => setSelectedId(null)}
         onOpenInventory={chooseSession}
+        onCancel={(session) => setCancellingSession(session)}
       />
     </>
   );

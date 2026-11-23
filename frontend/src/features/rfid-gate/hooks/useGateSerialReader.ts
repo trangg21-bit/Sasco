@@ -42,10 +42,12 @@ export function useGateSerialReader({
     (typeof window !== "undefined" ? window.isSecureContext : false);
 
   const stopSession = useCallback(async () => {
-    if (sessionRef.current) {
-      sessionRef.current.stop = true;
+    const session = sessionRef.current;
+    sessionRef.current = null;
+    if (session) {
+      session.stop = true;
       try {
-        await sessionRef.current.reader?.cancel();
+        await session.reader?.cancel();
       } catch {}
     }
     if (mountedRef.current) {
@@ -60,7 +62,10 @@ export function useGateSerialReader({
   }, [preferenceKey, stopSession]);
 
   const connect = useCallback(async (restore = false) => {
-    if (sessionRef.current) return;
+    if (connected && sessionRef.current) return;
+    if (sessionRef.current) {
+      await stopSession();
+    }
     if (!enabled) return;
     if (!isSupported) {
       setError("Trình duyệt không hỗ trợ Web Serial hoặc trang chưa mở qua HTTPS/localhost.");

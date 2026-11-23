@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { useAuth } from "@/components/app/AuthProvider";
 import {
   ECHONIX_INVENTORY_COMMAND,
   ECHONIX_SERIAL_OPTIONS,
   EchonixFrameStream,
   parseEchonixInventoryFrame,
+  type EchonixSerial,
   type EchonixSerialPort,
 } from "@/lib/echonix-reader";
+import {
+  PosStorageKey,
+  posPreferenceKey,
+  savePosPreference,
+  forgetPosPreference,
+} from "../pos-preferences";
 
 interface EchonixSession {
   stop: boolean;
   port: EchonixSerialPort | null;
   reader: ReadableStreamDefaultReader<Uint8Array> | null;
   writer: WritableStreamDefaultWriter<Uint8Array> | null;
-}
-
-interface EchonixSerial {
-  requestPort(): Promise<EchonixSerialPort>;
 }
 
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -25,30 +30,69 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sessionRef = useRef<EchonixSession | null>(null);
+  const mountedRef = useRef(true);
   const onEpcsRef = useRef(onEpcs);
   onEpcsRef.current = onEpcs;
 
-  const disconnect = useCallback(async () => {
+  const auth = useAuth();
+  const preferenceKey = posPreferenceKey(PosStorageKey.RfidDevice, auth.user?.id);
+
+  const isSupported =
+    typeof navigator !== "undefined" &&
+    "serial" in navigator &&
+    (typeof window !== "undefined" ? window.isSecureContext : false);
+
+  const stopSession = useCallback(async () => {
     const session = sessionRef.current;
-    if (!session) return;
-    session.stop = true;
-    try {
-      await session.reader?.cancel();
-    } catch {
-      // The read loop can already have released its lock.
+    sessionRef.current = null;
+    if (session) {
+      session.stop = true;
+      try {
+        await session.reader?.cancel();
+      } catch {
+        // Read loop can already have released its lock
+      }
+    }
+    if (mountedRef.current) {
+      setConnected(false);
+      setConnecting(false);
     }
   }, []);
 
+  const disconnect = useCallback(
+    async (forget = true, manual = false) => {
+      if (forget) {
+        forgetPosPreference(preferenceKey);
+      }
+      await stopSession();
+      if (manual) {
+        toast.info("Đã ngắt kết nối đầu đọc RFID tại bàn.");
+      }
+    },
+    [preferenceKey, stopSession],
+  );
+
   const connect = useCallback(async () => {
-    if (sessionRef.current) return;
-    if (typeof navigator === "undefined" || !("serial" in navigator) || !window.isSecureContext) {
-      setError("Cần dùng Chrome hoặc Edge tại localhost để kết nối đầu đọc RFID.");
+    // Nếu đang kết nối hoạt động thì không làm gì
+    if (connected && sessionRef.current) return;
+
+    // Dọn dẹp session cũ nếu có
+    if (sessionRef.current) {
+      await stopSession();
+    }
+
+    if (!isSupported) {
+      const msg = "Cần dùng Chrome hoặc Edge tại localhost/HTTPS để kết nối đầu đọc RFID.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     const serial = (navigator as Navigator & { serial?: EchonixSerial }).serial;
     if (!serial) {
-      setError("Trình duyệt không cung cấp Web Serial.");
+      const msg = "Trình duyệt không cung cấp Web Serial API.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -57,20 +101,38 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
     setConnecting(true);
     setError(null);
 
+    let port: EchonixSerialPort | null = null;
+    let opened = false;
+
     try {
-      session.port = await serial.requestPort();
+      // Khi người dùng chủ động bấm kết nối: luôn mở trực tiếp hộp thoại chọn cổng của trình duyệt
+      port = await serial.requestPort();
+
+      session.port = port;
       if (session.stop) return;
-      await session.port.open(ECHONIX_SERIAL_OPTIONS);
-      if (!session.port.readable || !session.port.writable) {
+
+      await port.open(ECHONIX_SERIAL_OPTIONS);
+      opened = true;
+      if (session.stop) return;
+
+      // Lưu thông tin thiết bị vào localStorage
+      savePosPreference(preferenceKey, port.getInfo?.() ?? {});
+
+      if (!port.readable || !port.writable) {
         throw new Error("Cổng RFID không hỗ trợ đọc/ghi serial.");
       }
-      session.reader = session.port.readable.getReader();
-      session.writer = session.port.writable.getWriter();
-      setConnected(true);
-      setConnecting(false);
+      session.reader = port.readable.getReader();
+      session.writer = port.writable.getWriter();
+      if (mountedRef.current) {
+        setConnected(true);
+        setConnecting(false);
+        setError(null);
+        toast.success("Đã kết nối đầu đọc RFID tại bàn (Echonix) thành công!");
+      }
 
       const frames = new EchonixFrameStream();
       const seen = new Map<string, number>();
+
       void (async () => {
         try {
           while (!session.stop) {
@@ -103,7 +165,7 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
             await sleep(80);
           }
         } catch (cause) {
-          if (!session.stop) {
+          if (!session.stop && mountedRef.current) {
             setError(cause instanceof Error ? cause.message : "Lỗi đọc dữ liệu từ đầu đọc RFID.");
           }
         } finally {
@@ -111,35 +173,49 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
           session.reader?.releaseLock();
           session.writer?.releaseLock();
           try {
-            await session.port?.close();
+            if (opened) await session.port?.close();
           } catch {
             // The browser may have already closed a disconnected USB serial port.
           }
           if (sessionRef.current === session) sessionRef.current = null;
-          setConnected(false);
-          setConnecting(false);
+          if (mountedRef.current) {
+            setConnected(false);
+            setConnecting(false);
+          }
         }
       })();
     } catch (cause) {
       session.stop = true;
       try {
-        await session.port?.close();
+        if (opened) await session.port?.close();
       } catch {
-        // Ignore cleanup errors after an unsuccessful open.
+        // Ignore cleanup errors
       }
-      if (sessionRef.current === session) sessionRef.current = null;
-      setConnected(false);
-      setConnecting(false);
-      if (!(cause instanceof DOMException && cause.name === "NotFoundError")) {
-        setError(
-          (cause instanceof Error ? cause.message : "Không kết nối được đầu đọc.") +
-            " Đóng demo Echonix hoặc tab khác đang giữ COM3 rồi thử lại.",
-        );
+      sessionRef.current = null;
+      if (mountedRef.current) {
+        setConnected(false);
+        setConnecting(false);
+      }
+      if (cause instanceof DOMException && cause.name === "NotFoundError") {
+        toast.info("Đã đóng hộp thoại chọn cổng hoặc chưa chọn thiết bị.");
+      } else {
+        const message = cause instanceof Error ? cause.message : "Không kết nối được đầu đọc.";
+        const fullMsg = `${message} (Hãy kiểm tra cáp USB hoặc tắt ứng dụng/tab khác đang giữ cổng COM)`;
+        if (mountedRef.current) {
+          setError(fullMsg);
+        }
+        toast.error(fullMsg);
       }
     }
-  }, []);
+  }, [isSupported, preferenceKey, connected, stopSession]);
 
-  useEffect(() => () => { void disconnect(); }, [disconnect]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      // Không tự ngắt khi re-render/chuyển trang
+    };
+  }, []);
 
   return { connected, connecting, error, connect, disconnect };
 }

@@ -28,7 +28,7 @@ export class InventorySourceService {
       }
       if (!(await c.query("SELECT 1 FROM sasco.warehouses WHERE id=$1 AND active FOR UPDATE", [input.warehouseId])).rowCount)
         throw new BadRequestException("Kho không hoạt động.");
-      if ((await c.query("SELECT 1 FROM sasco.inventory_audits WHERE warehouse_id=$1 AND status<>ALL($2::text[])", [input.warehouseId, [Status.Closed, Status.Cancelled]])).rowCount)
+      if ((await c.query("SELECT 1 FROM sasco.inventory_audits WHERE warehouse_id=$1 AND status<>ALL($2::text[])", [input.warehouseId, [Status.Scheduled, Status.Working, Status.Closed, Status.Cancelled]])).rowCount)
         throw new ConflictException("Kho đang kiểm kê. Hoàn tất/hủy kiểm kê trước khi đồng bộ giao dịch mới.");
       const lastCutoff = (await c.query("SELECT max(cutoff_at) AS cutoff FROM sasco.inventory_audits WHERE warehouse_id=$1 AND status=$2", [input.warehouseId, Status.Closed])).rows[0].cutoff;
       if (lastCutoff && effective < lastCutoff) throw new ConflictException("Giao dịch đến muộn thuộc ca đã chốt; cần xử lý điều chỉnh riêng.");

@@ -53,6 +53,7 @@ export const ApiRoute = {
   Cameras: "/cameras",
   CamerasByGate: "/cameras/by-gate",
   CameraPlayback: "/cameras/playback",
+  Devices: "/devices",
 } as const;
 export const QueryKey = { Auth: "auth-status", Admin: "admin-data" } as const;
 export const AppEvent = { SessionExpired: "sasco:session-expired" } as const;
@@ -257,6 +258,66 @@ export interface GateCameraMapping {
   cameraId: string;
   isDefault: boolean;
   camera?: CameraView;
+}
+
+export const DeviceType = {
+  RfidDesktop: "rfid_desktop",
+  RfidGate: "rfid_gate",
+  PassportReader: "passport_reader",
+  BarcodeScanner: "barcode_scanner",
+  ThermalPrinter: "thermal_printer",
+  ElectronicScale: "electronic_scale",
+  PosEdc: "pos_edc",
+  NetworkCamera: "network_camera",
+  Other: "other",
+} as const;
+
+export const DeviceConnectionType = {
+  Serial: "serial",
+  UsbHid: "usb_hid",
+  LocalAgent: "local_agent",
+  NetworkIp: "network_ip",
+  Bluetooth: "bluetooth",
+} as const;
+
+export interface DeviceView {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  connectionType: string;
+  warehouseId: string | null;
+  warehouseName?: string | null;
+  locationName: string;
+  config: Record<string, unknown>;
+  isActive: boolean;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateDeviceRequest {
+  code: string;
+  name: string;
+  type: string;
+  connectionType: string;
+  warehouseId?: string | null;
+  locationName?: string;
+  config?: Record<string, unknown>;
+  description?: string;
+  isActive?: boolean;
+}
+
+export interface UpdateDeviceRequest {
+  code?: string;
+  name?: string;
+  type?: string;
+  connectionType?: string;
+  warehouseId?: string | null;
+  locationName?: string;
+  config?: Record<string, unknown>;
+  description?: string;
+  isActive?: boolean;
 }
 
 export interface CameraLiveStreamResult {

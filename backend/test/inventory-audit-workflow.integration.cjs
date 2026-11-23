@@ -68,10 +68,18 @@ test("live inventory audit workflow across shifts and EPC source synchronization
       },
     };
     const audits = new InventoryAuditService(db), sources = new InventorySourceService(db);
-    const input = { warehouseId: warehouse, areaId: null, shiftId: shift, receiverId, note: "Workflow test" };
+    const businessDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+    const input = { businessDate, giverId, warehouseId: warehouse, areaId: null, shiftId: shift, receiverId, note: "Workflow test" };
     const source = (bucket, sourceId, ids, areaId = null) => ({ warehouseId: warehouse, areaId, sourceSystem: Source.System,
       sourceId, bucket, documentCode: sourceId, effectiveAt: new Date().toISOString(), counterCode: null, epcs: ids });
-    const create = async () => (await audits.create(actor, input)).id;
+    const create = async (override = {}) => {
+      const shiftId = randomUUID();
+      await client.query("INSERT INTO sasco.shifts(id,code,name,start_time,end_time) VALUES ($1,$2,'Test shift','08:00','16:00')", [shiftId, shiftId.slice(0,24)]);
+      const { id } = await audits.create(actor, { ...input, shiftId, ...override });
+      await audits.startShift(actor, id);
+      await audits.snapshot(actor, id);
+      return id;
+    };
     const finish = async (id, basis) => {
       await audits.count(actor, id);
       await audits.confirm(actor, id, Role.Giver);
@@ -86,6 +94,49 @@ test("live inventory audit workflow across shifts and EPC source synchronization
       assert.equal((await sources.record(actor, { ...receipt, epcs: [...receipt.epcs].reverse() })).duplicate, true);
       await assert.rejects(sources.record(actor, { ...receipt, epcs: receipt.epcs.slice(0, 1) }), error => error.getStatus() === 409);
       assert.equal(sourceSchema.safeParse({ ...receipt, paymentStatus: "failed" }).success, false);
+    });
+    await t.test("weekly schedules defer opening, allow trading and freeze only at end-of-shift counting", async () => {
+      const endDate = new Date(Date.parse(businessDate) + 6 * 86400000).toISOString().slice(0,10);
+      const batch = await audits.create(actor, { ...input, endDate });
+      assert.equal(batch.ids.length, 7);
+      const initial = await audits.detail(actor, batch.ids[0]);
+      assert.equal(initial.audit.status, Status.Scheduled);
+      assert.equal(initial.audit.businessDate, businessDate);
+      assert.equal(initial.audit.startedAt, null);
+      assert.equal(initial.audit.cutoffAt, null);
+      assert.equal(initial.audit.snapshotAt, null);
+      assert.equal(initial.lines.length, 0);
+      assert.equal(initial.tags.length, 0);
+      await assert.rejects(audits.startShift(actor, batch.ids[1]), /Chưa đến ngày/);
+      await assert.rejects(audits.startScan(actor, batch.ids[0], "TEST"), error => error.getStatus() === 409);
+      await assert.rejects(audits.snapshot(actor, batch.ids[0]), error => error.getStatus() === 409);
+      await assert.rejects(audits.create(actor, { ...input, endDate }), error => error.getStatus() === 409);
+      await sources.record(actor, source(Bucket.Sale, "scheduled-sale", [epcs[0]]));
+      await sources.record(actor, source(Bucket.Return, "scheduled-return", [epcs[0]]));
+      await assert.rejects(audits.startShift(viewer, batch.ids[0]), error => error.getStatus() === 403);
+      await audits.startShift(actor, batch.ids[0]);
+      const opened = await audits.detail(actor, batch.ids[0]);
+      assert.equal(opened.audit.status, Status.Working);
+      assert.equal(opened.audit.snapshotAt, null);
+      assert.equal(opened.lines[0].openingQuantity, 3);
+      await sources.record(actor, source(Bucket.Sale, "working-sale", [epcs[0]]));
+      const live = await audits.detail(actor, batch.ids[0]);
+      assert.equal(live.lines[0].openingQuantity, 3);
+      assert.equal(live.lines[0].soldQuantity, 1);
+      assert.equal(live.lines[0].expectedQuantity, 2);
+      assert.equal(live.audit.snapshotAt, null, "read projection must not take a final snapshot");
+      await sources.record(actor, source(Bucket.Return, "working-return", [epcs[0]]));
+      await audits.snapshot(actor, batch.ids[0]);
+      const frozen = await audits.detail(actor, batch.ids[0]);
+      assert.equal(frozen.audit.status, Status.Draft);
+      assert.ok(frozen.audit.snapshotAt);
+      assert.equal(frozen.lines[0].expectedQuantity, 3);
+      await assert.rejects(sources.record(actor, source(Bucket.Sale, "frozen-sale", [epcs[0]])), error => error.getStatus() === 409);
+      await assert.rejects(db.transaction(c => c.query(`INSERT INTO sasco.inventory_movements
+        (id,warehouse_id,sku_id,type,quantity_change,quantity_after,ref_type,ref_id,created_by,updated_by)
+        VALUES ($1,$2,$3,'receipt',1,4,'receipt',$1,$4,$4)`, [randomUUID(),warehouse,sku,giverId])),
+        error => error.code === "23514", "all stock writers must respect the snapshot freeze");
+      for (const id of batch.ids) await audits.cancel(actor, id, "Schedule regression cleanup");
     });
     const first = await create();
     await t.test("first audit snapshots current stock and prevents transactions during counting", async () => {
@@ -187,7 +238,7 @@ test("live inventory audit workflow across shifts and EPC source synchronization
       await audits.assignLocations(actor, { warehouseId: warehouse, areaId: areaB.id, epcs: [epcs[5]] });
       assert.equal((await client.query("SELECT quantity FROM sasco.inventory_balances WHERE warehouse_id=$1 AND sku_id=$2", [warehouse,sku])).rows[0].quantity,balanceBefore,"shelving must not add or remove stock");
       await audits.assignLocations(actor, { warehouseId: warehouse, areaId: areaA.id, epcs: [epcs[4]] });
-      const areaAudit = (await audits.create(actor, { ...input, areaId: areaA.id })).id;
+      const areaAudit = await create({ areaId: areaA.id });
       assert.equal((await audits.detail(actor, areaAudit)).lines[0].expectedQuantity, 1);
       await assert.rejects(audits.assignLocations(actor, { warehouseId: warehouse, areaId: areaA.id, epcs: [epcs[5]] }), error => error.getStatus() === 409);
       const run = await audits.startScan(actor, areaAudit, "TEST");
@@ -200,7 +251,7 @@ test("live inventory audit workflow across shifts and EPC source synchronization
       await finish(areaAudit, Basis.System);
       const list = await audits.list(actor, { page: 1, pageSize: 2, warehouseId: warehouse });
       assert.equal(list.items.length, 2);
-      assert.equal(list.total, 6);
+      assert.equal(list.total, 13);
       const empty = await audits.list({ ...actor, warehouseIds: [] }, { page: 1, pageSize: 20 });
       assert.equal(empty.total, 0);
     });

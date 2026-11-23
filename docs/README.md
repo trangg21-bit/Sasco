@@ -1,5 +1,41 @@
 # Tài liệu dự án SASCO WMS
 
+## Tra cứu mã nguồn hiện tại
+
+Chọn phân hệ, tìm symbol bằng `rg -n` trong thư mục tương ứng rồi đọc đoạn mã liên quan. Chỉ mở tài liệu nghiệp vụ cần cho yêu cầu.
+
+Đường dẫn tính từ gốc repo. Với module `<module>`, frontend ở `frontend/src/features/<module>/`, backend ở `backend/src/features/<module>/`. Bắt đầu từ trang chính hoặc `index.ts` phía frontend, `*.controller.ts` / `*.service.ts` phía backend. Module backend được đăng ký tại [app.module.ts](../backend/src/app.module.ts).
+
+| Phân hệ | Module / điểm bắt đầu | Tài liệu hoặc test liên quan |
+| --- | --- | --- |
+| Kiểm kê, giao ca | `inventory-audits`; FE `sessions/SessionManagementPage.tsx`; BE `inventory-audit.service.ts` | [Chức năng](kiem-ke-chuc-nang.md), [database](kiem-ke-co-so-du-lieu.md), [README module](../frontend/src/features/inventory-audits/README.md); FE `inventory-audits.test.tsx`; BE `inventory-audits.integration.cjs`, `inventory-audit-workflow.integration.cjs` |
+| Phiếu nhập | `receipts`; hook `frontend/src/hooks/receipt.hooks.ts` | [Nhận hàng và in tem](poc-label-receiving.md); FE `receipts-feature.test.tsx`; BE `receipts-reverse.integration.cjs`, `label-print-receiving.integration.cjs` |
+| Tồn kho | `inventory`; FE `InventoryPage.tsx` | FE `inventory-feature.test.tsx`; [quy tắc liên quan kiểm kê](kiem-ke-chuc-nang.md) |
+| Danh mục, sản phẩm, SKU | `categories`, `products`, `skus` | [Danh mục](danh-muc.md), [sản phẩm](san-pham.md); FE `category-feature.test.tsx`, `product-feature.test.tsx`, `sku-feature.test.tsx` |
+| RFID, mẫu tem | `rfid`, `label-templates` | [Nhận hàng và in tem](poc-label-receiving.md); FE `rfid-features.test.tsx`, `rfid-location.test.tsx`; BE `label-print-receiving.integration.cjs` |
+| Cổng RFID, camera | `rfid-gate`, `cameras` | FE `rfid-gate.test.tsx`, `gate-monitoring-global.test.tsx`, `cameras.test.tsx` |
+| Bán hàng, thanh toán | `pos`; FE `PosPage.tsx`, `hooks/usePosOrder.ts`; BE `pos.service.ts`, `epay.gateway.ts` | [Kế hoạch POS](plan-ban-hang-mien-thue.md), [EPAY UAT](epay-qr-uat.md); FE `passport-reader*.test.*` kiểm tra phần đọc hộ chiếu |
+| Thiết bị, đầu đọc | `devices`; FE `DeviceManagerModal.tsx`; BE `devices.service.ts`; thư viện FE `frontend/src/lib/echonix-reader.ts`, `carina-reader.ts`; công cụ trong `tools/` | FE `carina-reader.test.ts`; xem thêm nơi dùng đầu đọc trong POS, kiểm kê và cổng RFID |
+| Tổng quan | `dashboard`; hook `frontend/src/hooks/dashboard.hooks.ts` | [Tổng quan](tong-quan.md); BE `dashboard.integration.cjs` |
+| Quản trị, đăng nhập | BE `backend/src/admin/`; FE `frontend/src/components/app/AdminPage.tsx`, `AuthProvider.tsx` | BE `admin.integration.cjs`; FE `auth-retry.test.tsx`; E2E `auth.spec.ts`, `users.spec.ts`, `groups.spec.ts`, `warehouses.spec.ts`, `shifts.spec.ts` |
+| Hồ sơ, hướng dẫn ban đầu | FE `profile`, `onboarding`; hook `frontend/src/hooks/profile.hooks.ts` | FE `onboarding-tour.test.tsx` |
+
+Hạ tầng dùng chung: API frontend ở [admin-api.ts](../frontend/src/lib/admin-api.ts), hooks ở `frontend/src/hooks/`, constants/types ở `frontend/src/constants/` và `frontend/src/types/`; PostgreSQL và migration startup ở [database.service.ts](../backend/src/database.service.ts). Quy tắc sửa mã và migration: [AGENTS.md](../AGENTS.md).
+
+## Kiểm tra theo phạm vi
+
+Tên test FE trong bảng thuộc `frontend/src/test/`, BE thuộc `backend/test/`, E2E thuộc `e2e/tests/`. Đây là điểm bắt đầu, không khẳng định bao phủ toàn bộ module.
+
+- FE, từ gốc repo: `npm --prefix frontend test -- src/test/inventory-audits.test.tsx` (thay tên file; thêm `-t "tên test"` để lọc).
+- BE, kiểm tra kiểu: `npm --prefix backend run typecheck`.
+- BE, chạy một integration test: từ `backend/`, biên dịch bằng `npx tsc -p tsconfig.build.json --outDir .test-build --tsBuildInfoFile .test-build/tsconfig.tsbuildinfo`, sau đó `node --test test/inventory-audits.integration.cjs` (thay tên file). Kiểm tra cấu hình database và điều kiện của test trước khi chạy; không mặc định chạy toàn bộ suite.
+- E2E: đọc [hướng dẫn](../e2e/README.md), dùng dịch vụ đang chạy. Khởi động server phải được người dùng xác nhận theo `AGENTS.md`.
+- Chỉ sửa tài liệu: kiểm tra đường dẫn/liên kết và `git diff --check`; không cần build ứng dụng.
+
+## Tài liệu nghiệp vụ và thiết kế ban đầu
+
+Phần phân công, giả định và trạng thái phụ thuộc bên dưới ghi lại thiết kế ban đầu. Các dòng “chưa có database” hoặc “chưa làm” không mô tả trạng thái hiện tại: SKU và kiểm kê đã có module backend và migration. Khi sửa chức năng, đối chiếu mã nguồn, migration và tài liệu phân hệ ở bảng trên.
+
 ### Phân hệ Kiểm kê & Giao ca bằng RFID:
 - **Tài liệu Đặc tả Yêu cầu Phần mềm (SRS):**
   - Bản Word (.docx): [SRS_KIEM_KE_GIAO_CA.docx](SRS_KIEM_KE_GIAO_CA.docx)

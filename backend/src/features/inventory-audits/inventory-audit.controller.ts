@@ -16,6 +16,10 @@ export class InventoryAuditController {
   options(@Req() r: AuthRequest) { return this.service.options(r.user); }
   @Post() @RequirePermission(Permission.AuditsWrite)
   create(@Req() r: AuthRequest, @Body() b: unknown) { return this.service.create(r.user, dto.createAudit.parse(b)); }
+  @Post(Route.StartShift) @RequirePermission(Permission.AuditsWrite)
+  startShift(@Req() r: AuthRequest, @Param("id") id: string) { return this.service.startShift(r.user, dto.auditId.parse(id)); }
+  @Post(Route.Snapshot) @RequirePermission(Permission.AuditsWrite)
+  snapshot(@Req() r: AuthRequest, @Param("id") id: string) { return this.service.snapshot(r.user, dto.auditId.parse(id)); }
   @Post(Route.Areas) @RequirePermission(Permission.AuditsWrite)
   area(@Req() r: AuthRequest, @Body() b: unknown) { return this.service.createArea(r.user, dto.createArea.parse(b)); }
   @Post(Route.Locations) @RequirePermission(Permission.AuditsWrite, Permission.RfidWrite)

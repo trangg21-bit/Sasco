@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createRootRoute,
@@ -170,6 +170,16 @@ beforeEach(() => {
       }
       const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
       calls.push({ path, body });
+      if (path.endsWith(`/${AuditAction.StartShift}`)) {
+        detail.audit.status = AuditStatus.Working;
+        detail.audit.startedAt = "2026-11-13T01:00Z";
+        detail.audit.openedAt = "2026-11-13T01:00Z";
+      }
+      if (path.endsWith(`/${AuditAction.Snapshot}`)) {
+        detail.audit.status = AuditStatus.Draft;
+        detail.audit.cutoffAt = "2026-11-13T09:00Z";
+        detail.audit.snapshotAt = "2026-11-13T09:00Z";
+      }
       if (path.endsWith(`/${AuditAction.StartScan}`)) {
         detail.audit.status = AuditStatus.Counting;
         detail.audit.selectedRunId = "r1";
@@ -297,6 +307,30 @@ async function visit(label: string) {
 }
 
 describe("Kiểm kê và giao ca", () => {
+  it("starts a scheduled shift before taking the final stock snapshot", async () => {
+    detail.audit.status = AuditStatus.Scheduled;
+    detail.audit.startedAt = null;
+    detail.audit.cutoffAt = null;
+    detail.audit.snapshotAt = null;
+    detail.audit.openingSource = null;
+    detail.lines = [];
+    detail.tags = [];
+    mount(`${AppRoute.InventoryAuditOpening}?auditId=a1`);
+    const start = await screen.findByRole("button", { name: "Bắt đầu ca" });
+    expect(
+      screen.queryByRole("button", { name: "Bắt đầu kiểm kê cuối ca" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(start);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Bắt đầu ca" }));
+    const snapshot = await screen.findByRole("button", { name: "Bắt đầu kiểm kê cuối ca" });
+    expect(calls.some((c) => c.path.endsWith(`/${AuditAction.StartShift}`))).toBe(true);
+    expect(calls.some((c) => c.path.endsWith(`/${AuditAction.Snapshot}`))).toBe(false);
+    fireEvent.click(snapshot);
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Bắt đầu kiểm kê cuối ca" }));
+    await waitFor(() =>
+      expect(calls.some((c) => c.path.endsWith(`/${AuditAction.Snapshot}`))).toBe(true),
+    );
+  });
   it("opens read-only session details in a sidebar and stays on the session list", async () => {
     const router = mount();
     fireEvent.click(await screen.findByText("KK-TEST"));
@@ -367,8 +401,12 @@ describe("Kiểm kê và giao ca", () => {
   });
   it("renders a static section heading with peer navigation links", async () => {
     await openSession();
-    expect(screen.getByText(NAV_SECTION_LABEL[NavSection.Stocktake], { selector: "p" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: NAV_SECTION_LABEL[NavSection.Stocktake] })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(NAV_SECTION_LABEL[NavSection.Stocktake], { selector: "p" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: NAV_SECTION_LABEL[NavSection.Stocktake] }),
+    ).not.toBeInTheDocument();
     const sessionLink = screen.getByRole("link", { name: "Quản lý phiên giao ca" });
     for (const item of AUDIT_SCREENS) {
       const link = screen.getByRole("link", { name: item.label });

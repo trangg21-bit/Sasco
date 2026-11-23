@@ -7,7 +7,9 @@ import {
   Search,
   Warehouse as WhIcon,
   AlertTriangle,
+  Cpu,
 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
@@ -34,6 +36,7 @@ import { TOUR_ATTRIBUTE, TourTarget } from "@/constants/onboarding.constants";
 import { useOnboarding } from "@/features/onboarding/OnboardingProvider";
 import { ChangePasswordDialog } from "@/features/profile/ChangePasswordDialog";
 import { ProfileDialog } from "@/features/profile/ProfileDialog";
+import { useDeviceManager } from "@/features/devices";
 import { pageTitle } from "./nav";
 import { useWorkspace } from "./workspace";
 
@@ -46,6 +49,7 @@ export function AppHeader() {
   };
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { warehouse, setWarehouse } = useWorkspace();
+  const { openDeviceManager, connectedCount, totalDevices } = useDeviceManager();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -92,6 +96,35 @@ export function AppHeader() {
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={() => openDeviceManager()}
+              className="relative grid size-10 place-items-center rounded-full border border-border/60 bg-muted/20 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`Quản lý thiết bị ngoại vi, ${connectedCount}/${totalDevices} thiết bị đang hoạt động`}
+            >
+              <Cpu className="size-[18px]" />
+              {connectedCount > 0 ? (
+                <span className="absolute -right-0.5 -top-0.5 flex size-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex size-3 rounded-full bg-emerald-500 border-2 border-background" />
+                </span>
+              ) : (
+                <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-slate-300 dark:bg-slate-600 border-2 border-background" />
+              )}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-center">
+            <p className="font-semibold text-xs">Quản lý thiết bị ngoại vi</p>
+            <p className="text-[11px] text-muted-foreground">
+              {connectedCount > 0
+                ? `${connectedCount}/${totalDevices} thiết bị sẵn sàng`
+                : "Chưa kết nối thiết bị nào"}
+            </p>
+          </TooltipContent>
+        </Tooltip>
+
         <Popover>
           <PopoverTrigger asChild>
             <button

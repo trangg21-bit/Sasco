@@ -1,3 +1,4 @@
+
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type { PoolClient } from "pg";
 import { SessionUser } from "../../admin/contracts";
@@ -46,7 +47,7 @@ export class ReceiptsService {
     private readonly inventory: InventoryService,
     private readonly rfid: RfidService,
     private readonly skus: SkusService,
-  ) {}
+  ) { }
 
   /* ───────────── Đọc ───────────── */
 
@@ -148,7 +149,7 @@ export class ReceiptsService {
   }
 
   async reads(actor: SessionUser, id: string, client: Pick<PoolClient, "query"> = this.db.pool) {
-    await this.get(actor,id,client);
+    await this.get(actor, id, client);
     return (await client.query(`SELECT r.tag_id AS "tagId", r.line_id AS "lineId", t.epc, k.code AS "skuCode", k.name AS "skuName", r.scanned_at AS "scannedAt"
       FROM sasco.receipt_tag_reads r JOIN sasco.rfid_tags t ON t.id=r.tag_id JOIN sasco.skus k ON k.id=t.sku_id
       WHERE r.receipt_id=$1 ORDER BY r.scanned_at DESC`, [id])).rows;
@@ -156,61 +157,63 @@ export class ReceiptsService {
 
   async receive(actor: SessionUser, id: string, epc: string) {
     return this.db.transaction(async client => {
-      await this.lockDraft(client,actor,id,"Chỉ quét nhận hàng cho phiếu nháp.");
+      await this.lockDraft(client, actor, id, "Chỉ quét nhận hàng cho phiếu nháp.");
       const tag = (await client.query("SELECT id,sku_id,status FROM sasco.rfid_tags WHERE epc=$1 FOR UPDATE", [epc])).rows[0];
       if (!tag) throw new BadRequestException("EPC chưa được gán cho SKU. Tạo đợt tem và gán EPC trước khi nhận hàng.");
-      if ((await client.query("SELECT 1 FROM sasco.receipt_tag_reads WHERE receipt_id=$1 AND tag_id=$2",[id,tag.id])).rowCount) return this.reads(actor,id,client);
+      if ((await client.query("SELECT 1 FROM sasco.receipt_tag_reads WHERE receipt_id=$1 AND tag_id=$2", [id, tag.id])).rowCount) return this.reads(actor, id, client);
       if (tag.status !== RfidStatus.Created) throw new ConflictException("Tem đã nhập kho, đã bán, thất lạc hoặc bị hủy; không thể nhận lại.");
-      const line = (await client.query("SELECT id FROM sasco.receipt_lines WHERE receipt_id=$1 AND sku_id=$2", [id,tag.sku_id])).rows[0];
+      const line = (await client.query("SELECT id FROM sasco.receipt_lines WHERE receipt_id=$1 AND sku_id=$2", [id, tag.sku_id])).rows[0];
       if (!line) throw new BadRequestException("SKU của EPC không nằm trong phiếu nhập. Thẻ không được tính vào số lượng nhận.");
-      if ((await client.query("SELECT 1 FROM sasco.receipt_tag_reads WHERE tag_id=$1 AND reserved",[tag.id])).rowCount) throw new ConflictException("EPC đang được nhận ở phiếu khác.");
-      await client.query(`INSERT INTO sasco.receipt_tag_reads(receipt_id,tag_id,line_id,scanned_by) VALUES($1,$2,$3,$4)`,[id,tag.id,line.id,actor.id]);
+      if ((await client.query("SELECT 1 FROM sasco.receipt_tag_reads WHERE tag_id=$1 AND reserved", [tag.id])).rowCount) throw new ConflictException("EPC đang được nhận ở phiếu khác.");
+      await client.query(`INSERT INTO sasco.receipt_tag_reads(receipt_id,tag_id,line_id,scanned_by) VALUES($1,$2,$3,$4)`, [id, tag.id, line.id, actor.id]);
       // Đọc được EPC là bằng chứng xác minh thẻ, không phải bằng chứng đã in hoặc ghi chip.
-      await client.query("UPDATE sasco.label_print_items SET verified_at=COALESCE(verified_at,now()),verified_by=$2 WHERE tag_id=$1",[tag.id,actor.id]);
-      return this.reads(actor,id,client);
+      await client.query("UPDATE sasco.label_print_items SET verified_at=COALESCE(verified_at,now()),verified_by=$2 WHERE tag_id=$1", [tag.id, actor.id]);
+      return this.reads(actor, id, client);
     });
   }
 
   async removeRead(actor: SessionUser, id: string, tagId: string) {
     return this.db.transaction(async client => {
-      await this.lockDraft(client,actor,id,"Chỉ gỡ thẻ khỏi phiếu nháp.");
-      await client.query("DELETE FROM sasco.receipt_tag_reads WHERE receipt_id=$1 AND tag_id=$2",[id,tagId]);
-      return this.reads(actor,id,client);
+      await this.lockDraft(client, actor, id, "Chỉ gỡ thẻ khỏi phiếu nháp.");
+      await client.query("DELETE FROM sasco.receipt_tag_reads WHERE receipt_id=$1 AND tag_id=$2", [id, tagId]);
+      return this.reads(actor, id, client);
     });
   }
 
   /** Chốt đúng EPC đã nhận; khóa phiếu và thẻ, cộng tồn và lưu liên kết trong cùng giao dịch. */
   async complete(actor: SessionUser, id: string, discrepancyReason?: string): Promise<ReceiptView> {
     return this.db.transaction(async client => {
-      const locked = (await client.query(`SELECT status,warehouse_id FROM sasco.receipts WHERE id=$1 AND ${notDeleted()} FOR UPDATE`,[id])).rows[0];
+      const locked = (await client.query(`SELECT status,warehouse_id FROM sasco.receipts WHERE id=$1 AND ${notDeleted()} FOR UPDATE`, [id])).rows[0];
       if (!locked || !actor.warehouseIds.includes(locked.warehouse_id)) throw new NotFoundException("Không tìm thấy phiếu nhập.");
-      if (locked.status === ReceiptStatus.Completed) return this.get(actor,id,client);
+      if (locked.status === ReceiptStatus.Completed) return this.get(actor, id, client);
       const receipt = await this.lockDraft(client, actor, id, "Phiếu đã hủy, không thể hoàn tất.");
       await this.assertWarehouse(client, actor, receipt.warehouseId);
-      const lines = (await client.query(`SELECT id,sku_id AS "skuId",quantity,unit_cost::float8 AS "unitCost" FROM sasco.receipt_lines WHERE receipt_id=$1 ORDER BY line_no`,[id])).rows;
+      const lines = (await client.query(`SELECT id,sku_id AS "skuId",quantity,unit_cost::float8 AS "unitCost" FROM sasco.receipt_lines WHERE receipt_id=$1 ORDER BY line_no`, [id])).rows;
       const tags = (await client.query(`SELECT t.id,t.status,t.sku_id,r.line_id FROM sasco.receipt_tag_reads r JOIN sasco.rfid_tags t ON t.id=r.tag_id
-        WHERE r.receipt_id=$1 AND r.reserved ORDER BY t.id FOR UPDATE OF t`,[id])).rows;
+        WHERE r.receipt_id=$1 AND r.reserved ORDER BY t.id FOR UPDATE OF t`, [id])).rows;
       if (!tags.length || tags.length > MAX_UNITS_PER_RECEIPT) throw new BadRequestException("Cần quét ít nhất một EPC hợp lệ, tối đa 50.000 thẻ mỗi phiếu.");
-      if (tags.some(t => t.status !== RfidStatus.Created || !lines.some(l => l.id===t.line_id && l.skuId===t.sku_id))) throw new ConflictException("Trạng thái thẻ đã thay đổi. Gỡ thẻ không hợp lệ rồi quét lại.");
-      const mismatch = lines.some(l => tags.filter(t => t.line_id===l.id).length !== l.quantity);
+      if (tags.some(t => t.status !== RfidStatus.Created || !lines.some(l => l.id === t.line_id && l.skuId === t.sku_id))) throw new ConflictException("Trạng thái thẻ đã thay đổi. Gỡ thẻ không hợp lệ rồi quét lại.");
+      const mismatch = lines.some(l => tags.filter(t => t.line_id === l.id).length !== l.quantity);
       if (mismatch && !discrepancyReason?.trim()) throw new BadRequestException("Số lượng thực nhận lệch phiếu. Cần nhập lý do chênh lệch.");
-      let amount=0;
+      let amount = 0;
       for (const line of lines) {
-        const actual = tags.filter(t => t.line_id===line.id);
-        await client.query("UPDATE sasco.receipt_lines SET received_quantity=$2::int,line_amount=unit_cost*$2::int WHERE id=$1",[line.id,actual.length]);
+        const actual = tags.filter(t => t.line_id === line.id);
+        await client.query("UPDATE sasco.receipt_lines SET received_quantity=$2::int,line_amount=unit_cost*$2::int WHERE id=$1", [line.id, actual.length]);
         amount += actual.length * (line.unitCost ?? 0);
         if (!actual.length) continue;
         const movementId = newEntityId();
-        await this.inventory.apply(client, { warehouseId:receipt.warehouseId,skuId:line.skuId,quantityChange:actual.length,type:MovementType.Receipt,
-          refType:ReceiptReference.Type,refId:id,note:`Nhập kho theo phiếu ${receipt.code}`,actorId:actor.id,movementId });
+        await this.inventory.apply(client, {
+          warehouseId: receipt.warehouseId, skuId: line.skuId, quantityChange: actual.length, type: MovementType.Receipt,
+          refType: ReceiptReference.Type, refId: id, note: `Nhập kho theo phiếu ${receipt.code}`, actorId: actor.id, movementId
+        });
         await client.query(`UPDATE sasco.rfid_tags SET status=$2,warehouse_id=$3,receipt_line_id=$4,stocked_at=now(),${updateAudit(5)} WHERE id=ANY($1::uuid[])`,
-          [actual.map(t=>t.id),RfidStatus.InStock,receipt.warehouseId,line.id,actor.id]);
-        await client.query(`INSERT INTO sasco.inventory_movement_tag_links(movement_id,tag_id,area_id) SELECT $1,unnest($2::uuid[]),NULL`,[movementId,actual.map(t=>t.id)]);
+          [actual.map(t => t.id), RfidStatus.InStock, receipt.warehouseId, line.id, actor.id]);
+        await client.query(`INSERT INTO sasco.inventory_movement_tag_links(movement_id,tag_id,area_id) SELECT $1,unnest($2::uuid[]),NULL`, [movementId, actual.map(t => t.id)]);
       }
-      await client.query("UPDATE sasco.receipt_tag_reads SET reserved=false WHERE receipt_id=$1",[id]);
+      await client.query("UPDATE sasco.receipt_tag_reads SET reserved=false WHERE receipt_id=$1", [id]);
       await client.query(`UPDATE sasco.receipts SET status=$2,completed_at=now(),completed_by=$3,total_quantity=$4,total_amount=$5,discrepancy_reason=$6,${updateAudit(3)} WHERE id=$1`,
-        [id,ReceiptStatus.Completed,actor.id,tags.length,amount,mismatch ? discrepancyReason!.trim() : null]);
-      return this.get(actor,id,client);
+        [id, ReceiptStatus.Completed, actor.id, tags.length, amount, mismatch ? discrepancyReason!.trim() : null]);
+      return this.get(actor, id, client);
     });
   }
 
@@ -224,7 +227,7 @@ export class ReceiptsService {
       const receipt = await this.lockReceipt(client, actor, id, ReceiptStatus.Completed, "Chỉ hủy theo cách này được phiếu đã hoàn tất.");
       const counting = await client.query(
         "SELECT 1 FROM sasco.inventory_audits WHERE warehouse_id = $1 AND status <> ALL($2::text[]) LIMIT 1",
-        [receipt.warehouseId, [AuditStatus.Closed, AuditStatus.Cancelled]]);
+        [receipt.warehouseId, [AuditStatus.Scheduled, AuditStatus.Working, AuditStatus.Closed, AuditStatus.Cancelled]]);
       if (counting.rowCount) throw new ConflictException("Kho đang có phiên kiểm kê chưa chốt. Hoàn tất hoặc hủy phiên kiểm kê trước khi hủy phiếu nhập.");
 
       const lines = (await client.query(

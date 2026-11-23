@@ -9,10 +9,16 @@ export const ECHONIX_SERIAL_OPTIONS = {
 export const ECHONIX_INVENTORY_COMMAND = new Uint8Array([0xaa, 0x06, 0x01, 0x05, 0x01, 0xee]);
 
 export interface EchonixSerialPort {
+  getInfo?(): { usbVendorId?: number; usbProductId?: number };
   readable: ReadableStream<Uint8Array> | null;
   writable: WritableStream<Uint8Array> | null;
   open(options: typeof ECHONIX_SERIAL_OPTIONS): Promise<void>;
   close(): Promise<void>;
+}
+
+export interface EchonixSerial {
+  getPorts(): Promise<EchonixSerialPort[]>;
+  requestPort(options?: unknown): Promise<EchonixSerialPort>;
 }
 
 /** Collects complete BB/length/.../FF response frames from fragmented serial reads. */

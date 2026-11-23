@@ -1,5 +1,6 @@
 /** Business keys shared by the database contract and future inventory audit APIs. */
 export const InventoryAuditStatus = {
+  Scheduled: "scheduled", Working: "working",
   Draft: "draft", Counting: "counting", Reconciling: "reconciling",
   Counted: "counted", Closed: "closed", Cancelled: "cancelled",
 } as const;
@@ -28,12 +29,14 @@ export const InventoryAuditReason = {
 export const InventoryAuditAdjustmentStatus = { Pending: "pending", Approved: "approved", Rejected: "rejected", Applied: "applied" } as const;
 export const InventoryAuditEvidenceType = { GateAlert: "gate_alert", Sale: "sale", Receipt: "receipt", Note: "note" } as const;
 export const InventoryAuditEventType = {
+  ShiftStarted: "shift_started",
   Created: "created", SnapshotTaken: "snapshot_taken", ScanStarted: "scan_started", ScanCompleted: "scan_completed",
   Reconciled: "reconciled", DiscrepancyResolved: "discrepancy_resolved", AdjustmentReviewed: "adjustment_reviewed",
   AdjustmentApplied: "adjustment_applied", Counted: "counted", Closed: "closed", Cancelled: "cancelled", HandoverConfirmed: "handover_confirmed",
 } as const;
 export const InventoryAuditReferenceType = { Audit: "inventory_audit" } as const;
 export const InventoryAuditRoute = {
+  StartShift: ":id/start-shift", Snapshot: ":id/snapshot",
   Root: "inventory-audits", Options: "options", SourceEvents: "source-events", Areas: "areas", Locations: "locations",
   Id: ":id", StartScan: ":id/scan-runs", Reads: ":id/reads", Complete: ":id/complete-scan",
   Resolve: ":id/resolve", Evidence: ":id/evidence", Adjust: ":id/adjustments", Review: ":id/review-adjustment",

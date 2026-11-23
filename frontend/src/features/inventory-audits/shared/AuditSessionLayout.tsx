@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { ArrowLeft, Boxes, ClipboardCheck, RefreshCw, ScanLine, TriangleAlert } from "lucide-react";
-import { ComboSelect, FormDialog, SubHeader } from "@/components/common";
+import { ComboSelect, ConfirmDialog, FormDialog, SubHeader } from "@/components/common";
 import { Panel } from "@/components/app/PageHeader";
 import { KpiCard, KpiRow } from "@/components/app/KpiCard";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -28,7 +28,7 @@ export function AuditSessionLayout({
   id: string;
   back: () => void;
   title: string;
-  children: (detail: AuditDetail) => ReactNode;
+  children: (detail: AuditDetail | undefined) => ReactNode;
   warehouseId: string | undefined;
   chooseSession: (id?: string) => void;
 }) {
@@ -45,6 +45,7 @@ export function AuditSessionLayout({
     [warehouseId],
   );
   const [cancelling, setCancelling] = useState(false);
+  const [lifecycleOpen, setLifecycleOpen] = useState(false);
   const mutation = useAuditMutation();
   if (query.isPending)
     return <p className="p-8 text-sm text-muted-foreground">Đang tải phiên kiểm kê…</p>;
@@ -64,12 +65,16 @@ export function AuditSessionLayout({
   const a = detail.audit;
   const terminal = a.status === AuditStatus.Closed || a.status === AuditStatus.Cancelled;
   const status = AUDIT_STATUS_MAP[a.status];
+  const scheduled = a.status === AuditStatus.Scheduled;
+  const working = a.status === AuditStatus.Working;
+  const lifecycleLabel = scheduled ? "Bắt đầu ca" : "Bắt đầu kiểm kê cuối ca";
+  const wrongWarehouse = !!warehouseId && warehouseId !== a.warehouseId;
   const expected = detail.lines.reduce((n, l) => n + l.expectedQuantity, 0);
   const actual =
     a.status === AuditStatus.Counting
       ? detail.reads.filter(
-        (r) => r.runId === a.selectedRunId && r.classification === AuditRead.Valid,
-      ).length
+          (r) => r.runId === a.selectedRunId && r.classification === AuditRead.Valid,
+        ).length
       : detail.lines.reduce((n, l) => n + (l.actualQuantity ?? 0), 0);
   return (
     <>
@@ -87,12 +92,12 @@ export function AuditSessionLayout({
           },
           ...(auth.can(Permission.AuditsWrite) && !terminal
             ? [
-              {
-                label: "Hủy phiên",
-                variant: "outline" as const,
-                onClick: () => setCancelling(true),
-              },
-            ]
+                {
+                  label: "Hủy phiên",
+                  variant: "outline" as const,
+                  onClick: () => setCancelling(true),
+                },
+              ]
             : []),
         ]}
       >
@@ -115,16 +120,39 @@ export function AuditSessionLayout({
           />
         </div>
       </Panel>
+      {(scheduled || working) && !wrongWarehouse && (
+        <Panel className="mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div className="text-sm">
+              <p className="font-medium">Ngày nghiệp vụ: {a.businessDate.slice(0, 10)}</p>
+              <p className="text-muted-foreground">
+                {scheduled
+                  ? "Phiên đã lên lịch, chưa có tồn đầu ca. Bắt đầu ca để nhận bàn giao hoặc xác lập tồn khởi tạo."
+                  : "Ca đang hoạt động: nhập/bán vẫn được ghi nhận. Số liệu dự kiến cập nhật khi làm mới; bắt đầu kiểm kê để chụp tồn và khóa biến động."}
+              </p>
+            </div>
+            {auth.can(Permission.AuditsWrite) && (
+              <Button disabled={mutation.isPending} onClick={() => setLifecycleOpen(true)}>
+                {lifecycleLabel}
+              </Button>
+            )}
+          </div>
+        </Panel>
+      )}
       <KpiRow>
         <KpiCard
           icon={Boxes}
           label="Tồn đầu ca"
-          value={detail.lines.reduce((n, l) => n + l.openingQuantity, 0).toLocaleString("vi-VN")}
+          value={
+            scheduled
+              ? "Chưa bắt đầu"
+              : detail.lines.reduce((n, l) => n + l.openingQuantity, 0).toLocaleString("vi-VN")
+          }
         />
         <KpiCard
           icon={ClipboardCheck}
           label="Tồn dự kiến"
-          value={expected.toLocaleString("vi-VN")}
+          value={scheduled ? "Chưa bắt đầu" : expected.toLocaleString("vi-VN")}
         />
         <KpiCard
           icon={ScanLine}
@@ -148,14 +176,37 @@ export function AuditSessionLayout({
           </p>
         </Panel>
       ) : (
-        children(detail)
+        children(scheduled ? undefined : detail)
       )}
+      <ConfirmDialog
+        open={lifecycleOpen}
+        onOpenChange={setLifecycleOpen}
+        title={lifecycleLabel}
+        confirmLabel={lifecycleLabel}
+        description={
+          scheduled
+            ? "Nhận tồn bàn giao của phiên trước cùng phạm vi. Phiên đầu tiên lấy tồn hiện tại. Ngày nghiệp vụ đã lên lịch được giữ nguyên."
+            : "Đảm bảo đã ghi nhận đầy đủ nhập, bán và các biến động. Hệ thống sẽ chụp tồn và khóa thay đổi tồn của kho cho đến khi chốt hoặc hủy kiểm kê."
+        }
+        onConfirm={() =>
+          mutation.mutate({
+            run: () =>
+              inventoryAuditService.action(
+                id,
+                scheduled ? AuditAction.StartShift : AuditAction.Snapshot,
+                {},
+              ),
+            message: scheduled
+              ? "Đã bắt đầu ca và nhận tồn đầu ca"
+              : "Đã chụp tồn để kiểm kê cuối ca",
+          })
+        }
+      />
 
       <FormDialog
         open={cancelling}
         onOpenChange={setCancelling}
         saving={mutation.isPending}
-        width="lg"
         config={{
           defaultColumns: 12,
           title: "Hủy phiên kiểm kê",

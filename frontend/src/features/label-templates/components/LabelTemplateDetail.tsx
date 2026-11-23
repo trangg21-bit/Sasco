@@ -19,7 +19,7 @@ export function LabelTemplateDetail({ template, onClose, actions }: {
     { key: "active", label: "Trạng thái", type: "toggle", toggleLabels: ["Đang dùng", "Ngưng dùng"] },
     { key: "isDefault", label: "Mặc định", render: ({ value }) => (value ? <StatusBadge status="Mặc định" tone="brand" /> : <span className="text-muted-foreground">—</span>) },
     { key: "description", label: "Mô tả", layout: { columns: 12 } },
-    { key: "preview", label: "Xem trước", type: "template", layout: { columns: 12 },
+    { key: "preview", type: "template", layout: { columns: 12 },
       render: () => <LabelPreview widthMm={template.widthMm} heightMm={template.heightMm} layout={template.layout} /> },
     { key: "elements", label: "Thành phần trên tem", type: "array", layout: { columns: 12 }, value: () => template.layout.elements,
       columns: [

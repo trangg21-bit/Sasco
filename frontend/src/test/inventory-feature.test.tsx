@@ -30,7 +30,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const renderPage = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><InventoryPage /></QueryClientProvider>);
 
-describe("Cập nhật tồn kho", () => {
+describe("Theo dõi tồn kho", () => {
   it("hiện tồn hiện tại theo kho và SKU", async () => {
     renderPage();
     expect(await screen.findByText("Kho A")).toBeInTheDocument();

@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { ShoppingCart, RefreshCw, Store, Video } from "lucide-react";
+import { ShoppingCart, RefreshCw, Store, Video, Radio } from "lucide-react";
 import { SubHeader, ConfirmDialog } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { useWorkspace } from "@/components/app/workspace";
+import { useDeviceManager } from "@/features/devices";
 import { usePosOrder } from "./hooks/usePosOrder";
 import { PassengerForm } from "./components/PassengerForm";
 import { OrderLines } from "./components/OrderLines";
@@ -10,6 +11,7 @@ import { PaymentPanel } from "./components/PaymentPanel";
 import { ReceiptDialog } from "./components/ReceiptDialog";
 import { CashierCameraPreviewDialog } from "./components/CashierCameraPreviewDialog";
 import { api, ApiRoute, CameraView, PosOrderStatus } from "@/lib/admin-api";
+import { cn } from "@/lib/utils";
 
 export function PosPage() {
   const auth = useAuth();
@@ -18,6 +20,13 @@ export function PosPage() {
     warehouse !== "all" ? warehouse : (auth.user?.warehouseIds[0] ?? "");
 
   const pos = usePosOrder();
+  const { rfidDesktop, openDeviceManager, subscribeEpcs } = useDeviceManager();
+
+  useEffect(() => {
+    return subscribeEpcs((epcs) => {
+      if (pos.order && pos.scanEpcs) void pos.scanEpcs(epcs);
+    });
+  }, [subscribeEpcs, pos.order, pos.scanEpcs]);
   const [showReceipt, setShowReceipt] = useState(false);
   const [receiptMode, setReceiptMode] = useState<"invoice" | "receipt">("invoice");
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
@@ -88,6 +97,27 @@ export function PosPage() {
         icon={<ShoppingCart className="size-5.5 text-white" />}
         actions={subHeaderActions}
       >
+        <button
+          type="button"
+          onClick={() => openDeviceManager("rfid-desktop")}
+          className={cn(
+            "flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium shadow-xs transition-colors cursor-pointer hover:border-blue-400",
+            rfidDesktop.connected
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              : "border-slate-200 bg-white/95 text-slate-600 hover:bg-slate-50",
+          )}
+          title="Nhấp để mở Quản lý thiết bị ngoại vi"
+        >
+          <Radio
+            className={cn(
+              "size-3.5",
+              rfidDesktop.connected
+                ? "text-emerald-600 animate-pulse"
+                : "text-slate-400",
+            )}
+          />
+          <span>{rfidDesktop.connected ? "RFID: Đã kết nối" : "RFID: Chưa kết nối"}</span>
+        </button>
         {cashierCamera && (
           <button
             type="button"
@@ -138,6 +168,7 @@ export function PosPage() {
               onScan={pos.scanEpcs}
               onRemove={pos.removeScannedItem}
               onEdit={pos.editScannedEpc}
+              reader={rfidDesktop}
             />
           )}
         </div>

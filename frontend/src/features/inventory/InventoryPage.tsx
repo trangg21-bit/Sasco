@@ -9,7 +9,7 @@ import { Permission } from "@/lib/admin-api";
 import { BalancePanel } from "./components/BalancePanel";
 import { MovementPanel } from "./components/MovementPanel";
 
-/** Màn hình Cập nhật tồn kho: tồn hiện tại theo kho/SKU và lịch sử biến động (tồn tự cộng khi hoàn tất phiếu nhập). */
+/** Theo dõi tồn hiện tại theo kho/SKU và lịch sử biến động. */
 export function InventoryPage() {
   const auth = useAuth();
   const canRead = auth.can(Permission.InventoryRead);
@@ -19,7 +19,7 @@ export function InventoryPage() {
 
   return (
     <>
-      <SubHeader title="Cập nhật tồn kho" description="Tồn kho tự cập nhật khi phiếu nhập được hoàn tất; mỗi thay đổi đều được ghi lại để truy vết." />
+      <SubHeader title="Theo dõi tồn kho" description="Tra cứu tồn hiện tại và lịch sử biến động hàng hóa tại từng kho/cửa hàng." />
       <Tabs defaultValue={InventoryTab.Balances}>
         <TabsList className="mb-4">
           {Object.values(InventoryTab).map((tab) => <TabsTrigger key={tab} value={tab}>{INVENTORY_TAB_LABEL[tab]}</TabsTrigger>)}

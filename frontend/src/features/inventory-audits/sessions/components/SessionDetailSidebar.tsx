@@ -1,8 +1,9 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Ban } from "lucide-react";
 import { CommonTable, ViewSidebar, type ViewField } from "@/components/common";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { getErrorMessage } from "@/lib/admin-api";
+import { getErrorMessage, Permission } from "@/lib/admin-api";
+import { useAuth } from "@/components/app/AuthProvider";
 import { useAuditDetail } from "@/hooks/inventory-audit.hooks";
 import {
   AUDIT_EVENT_LABEL,
@@ -16,11 +17,14 @@ export function SessionDetailSidebar({
   sessionId,
   onClose,
   onOpenInventory,
+  onCancel,
 }: {
   sessionId: string | null;
   onClose: () => void;
   onOpenInventory: (id: string) => void;
+  onCancel?: (session: { id: string; code: string }) => void;
 }) {
+  const auth = useAuth();
   const query = useAuditDetail(sessionId ?? "");
   const detail = query.data;
   const a = detail?.audit;
@@ -38,6 +42,7 @@ export function SessionDetailSidebar({
     { key: "giverName", label: "Người giao" },
     { key: "receiverName", label: "Người nhận" },
     { key: "startedAt", label: "Bắt đầu kỳ số liệu", type: "datetime" },
+    { key: "openedAt", label: "Thực tế bắt đầu ca", type: "datetime" },
     { key: "cutoffAt", label: "Thời điểm chốt số liệu", type: "datetime" },
     { key: "createdAt", label: "Ngày tạo", type: "datetime" },
     { key: "snapshotAt", label: "Thời điểm chụp tồn", type: "datetime" },
@@ -73,7 +78,7 @@ export function SessionDetailSidebar({
     ].map((field) => ({
       ...field,
       type: "number" as const,
-      value: () => sum(field.key as keyof AuditLine),
+      value: () => (a?.status === AuditStatus.Scheduled ? null : sum(field.key as keyof AuditLine)),
     })),
     {
       key: "actualQuantity",
@@ -127,7 +132,6 @@ export function SessionDetailSidebar({
     <ViewSidebar
       open={!!sessionId}
       onOpenChange={(open) => !open && onClose()}
-      width="xl"
       config={{
         title: "Chi tiết phiên giao ca",
         subtitle: a?.code ?? "",
@@ -152,6 +156,21 @@ export function SessionDetailSidebar({
         actions:
           detail && sessionId
             ? [
+                ...(onCancel &&
+                a &&
+                a.status !== AuditStatus.Closed &&
+                a.status !== AuditStatus.Cancelled &&
+                auth.can(Permission.AuditsWrite)
+                  ? [
+                      {
+                        key: "cancel",
+                        label: "Hủy phiên",
+                        icon: <Ban />,
+                        variant: "destructive" as const,
+                        onClick: () => onCancel({ id: sessionId, code: a.code }),
+                      },
+                    ]
+                  : []),
                 {
                   key: "inventory",
                   label: "Mở tồn đầu ca",
