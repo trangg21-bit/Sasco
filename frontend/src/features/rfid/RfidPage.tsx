@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowRightLeft, Eye, MapPin, Pencil, Plus, Printer, Tag, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, Eye, Pencil, Plus, Printer, Tag, Trash2, X } from "lucide-react";
 import { ConfirmDialog, SubHeader, type CommonTableHandle, type FilterValues, type RowAction, type ViewAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
@@ -8,7 +8,6 @@ import { useActiveLabelTemplates } from "@/hooks/label-template.hooks";
 import { useActiveRecord } from "@/hooks/use-active-record";
 import { Permission } from "@/lib/admin-api";
 import { AssignLabelDialog } from "./components/AssignLabelDialog";
-import { AssignLocationDialog } from "./components/AssignLocationDialog";
 import { ChangeStatusDialog } from "./components/ChangeStatusDialog";
 import { EditRfidDialog } from "./components/EditRfidDialog";
 import { GenerateRfidDialog } from "./components/GenerateRfidDialog";
@@ -17,13 +16,13 @@ import { RfidDetail } from "./components/RfidDetail";
 import { RfidFilter } from "./components/RfidFilter";
 import { RfidTable } from "./components/RfidTable";
 import { RFID_TRANSITIONS } from "@/constants/rfid.constants";
-import { useDeleteBatchRfid, useDeleteRfid, useMyAreas, useMyWarehouses } from "@/hooks/rfid.hooks";
+import { useDeleteBatchRfid, useDeleteRfid, useMyWarehouses } from "@/hooks/rfid.hooks";
 import { RfidStatus, type RfidTag } from "@/types/rfid.types";
 
 const canChangeStatus = (t: RfidTag) => RFID_TRANSITIONS[t.status].length > 0;
 const canAssignLabel = (t: RfidTag) => t.status !== RfidStatus.Void;
 
-/** Màn hình Quản lý RFID: danh sách + lọc, xem chi tiết, tạo mới, đổi trạng thái, gán mẫu tem, tra cứu, phân khu. */
+/** Màn hình Quản lý RFID: danh sách + lọc, xem chi tiết, tạo mới, đổi trạng thái, gán mẫu tem, tra cứu. */
 export function RfidPage() {
   const auth = useAuth();
   const canRead = auth.can(Permission.RfidRead, Permission.RfidWrite);
@@ -41,14 +40,10 @@ export function RfidPage() {
   const [deletingBatch, setDeletingBatch] = useState(false);
   const [statusTag, setStatusTag] = useState<RfidTag | null>(null);
   const [assignTags, setAssignTags] = useState<RfidTag[] | null>(null);
-  const [zoning, setZoning] = useState(false);
-  const [locationTags, setLocationTags] = useState<RfidTag[] | null>(null);
   const detail = useActiveRecord(rows);
 
   const warehouseOptions = useMyWarehouses(canRead);
-  const areaOptions = useMyAreas(canRead);
   const warehouses = warehouseOptions.data ?? [];
-  const areas = areaOptions.data ?? [];
   const templates = useActiveLabelTemplates(canRead && auth.can(Permission.LabelsRead, Permission.LabelsWrite)).data ?? [];
 
   const deleteRfid = useDeleteRfid(() => {
@@ -86,7 +81,6 @@ export function RfidPage() {
       { key: "edit", label: "Sửa", icon: <Pencil />, onClick: setEditingTag },
       { key: "status", label: "Đổi trạng thái", icon: <ArrowRightLeft />, hide: (r: RfidTag) => !canChangeStatus(r), onClick: setStatusTag },
       { key: "label", label: "Gán mẫu tem", icon: <Tag />, hide: (r: RfidTag) => !canAssignLabel(r), onClick: (r: RfidTag) => setAssignTags([r]) },
-      { key: "location", label: "Phân khu", icon: <MapPin />, hide: (r: RfidTag) => r.status !== RfidStatus.InStock, onClick: (r: RfidTag) => setLocationTags([r]) },
       { key: "delete", label: "Xóa", icon: <Trash2 />, onClick: setDeletingTag },
     ] : []),
   ];
@@ -97,14 +91,12 @@ export function RfidPage() {
   ] : [];
 
   const assignable = selected.filter(canAssignLabel);
-  const locatable = selected.filter(tag => tag.status === RfidStatus.InStock);
 
   return (
     <>
       <SubHeader title="Quản lý RFID" description="In tem, gán EPC cho từng sản phẩm và theo dõi trạng thái RFID."
         actions={[
           ...(canWrite ? [
-            { label: "Phân khu RFID", icon: <MapPin />, variant: "outline" as const, onClick: () => setZoning(true) },
             { label: "Tạo mới", icon: <Plus />, onClick: () => setCreating(true) },
           ] : []),
         ]} />
@@ -131,7 +123,6 @@ export function RfidPage() {
               In tem ({selected.length})
             </Button>
             <Button size="sm" variant="outline" disabled={assignable.length === 0} onClick={() => setAssignTags(assignable)}><Tag />Gán mẫu tem</Button>
-            <Button size="sm" variant="outline" disabled={locatable.length === 0} onClick={() => setLocationTags(locatable)}><MapPin />Phân khu ({locatable.length})</Button>
             <Button size="sm" variant="destructive" disabled={deleteBatchRfid.isPending} onClick={() => setDeletingBatch(true)}><Trash2 />Xóa ({selected.length})</Button>
             <Button size="sm" variant="ghost" onClick={() => table.current?.clearSelection()}><X />Bỏ chọn</Button>
           </div>
@@ -146,7 +137,6 @@ export function RfidPage() {
       <EditRfidDialog tag={editingTag} onClose={() => setEditingTag(null)} templates={templates} warehouses={warehouses} onDone={refresh} />
       <ChangeStatusDialog tag={statusTag} onClose={() => setStatusTag(null)} warehouses={warehouses} onDone={refresh} />
       <AssignLabelDialog tags={assignTags} onClose={() => setAssignTags(null)} templates={templates} onDone={() => { table.current?.clearSelection(); refresh(); }} />
-      <AssignLocationDialog optionsLoading={warehouseOptions.isPending || areaOptions.isPending} optionsError={warehouseOptions.error ?? areaOptions.error} open={zoning} tags={locationTags} onClose={() => { setZoning(false); setLocationTags(null); }} warehouses={warehouses} areas={areas} onDone={() => { table.current?.clearSelection(); refresh(); }} />
       <ConfirmDialog
         open={!!deletingTag}
         onOpenChange={(o) => !o && setDeletingTag(null)}
