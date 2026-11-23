@@ -110,15 +110,16 @@ export class ReceiptsService {
   async update(actor: SessionUser, id: string, input: ReceiptInput): Promise<ReceiptView> {
     return this.db.transaction(async client => {
       await this.lockDraft(client, actor, id, "Chỉ sửa được phiếu ở trạng thái Nháp.");
-      if ((await client.query("SELECT 1 FROM sasco.receipt_tag_reads WHERE receipt_id=$1 LIMIT 1", [id])).rowCount) throw new ConflictException("Phiếu đã có EPC nhận hàng. Gỡ các EPC trước khi sửa nội dung phiếu.");
       await this.assertWarehouse(client, actor, input.warehouseId);
       await this.skus.assertUsable(client, input.lines.map(l => l.skuId));
       const totals = totalsOf(input.lines);
       await client.query(
         `UPDATE sasco.receipts SET warehouse_id = $2, supplier_name = $3, receipt_date = $4::date, invoice_no = $5, note = $6,
-           total_quantity = $7, total_amount = $8, ${updateAudit(9)} WHERE id = $1`,
+           total_quantity = $7, total_amount = $8, discrepancy_reason = NULL, ${updateAudit(9)} WHERE id = $1`,
         [id, input.warehouseId, input.supplierName, input.receiptDate, input.invoiceNo, input.note, totals.quantity, totals.amount, actor.id],
       );
+      // Editing a draft restarts receiving. Remove reservations before replacing their referenced lines.
+      await client.query("DELETE FROM sasco.receipt_tag_reads WHERE receipt_id = $1", [id]);
       await client.query("DELETE FROM sasco.receipt_lines WHERE receipt_id = $1", [id]);
       await this.writeLines(client, actor, id, input.lines);
       return this.get(actor, id, client);

@@ -14,7 +14,6 @@ const formatVND = (v: number | null | undefined) =>
 const attributeColumns: ViewField[] = [
   { key: "name", label: "Đặc tính" },
   { key: "valuesText", label: "Các giá trị" },
-  { key: "costPriceText", label: "Giá nhập" },
   { key: "priceText", label: "Giá bán" },
 ];
 
@@ -23,7 +22,6 @@ const skuColumns: ViewField[] = [
   { key: "name", label: "Tên SKU" },
   { key: "attributesText", label: "Đặc tính" },
   { key: "barcode", label: "Mã vạch" },
-  { key: "costPriceText", label: "Giá nhập" },
   { key: "priceText", label: "Giá bán" },
   { key: "active", label: "Trạng thái", type: "toggle", toggleLabels: SKU_ACTIVE_LABELS },
 ];
@@ -54,7 +52,6 @@ export function ProductDetail({ product, onClose, actions }: {
   const skus = (current.skus ?? []).map((s) => ({
     ...s,
     attributesText: describe(s.attributes),
-    costPriceText: formatVND(s.costPrice),
     priceText: formatVND(s.price),
   }));
   const data = {
@@ -62,7 +59,6 @@ export function ProductDetail({ product, onClose, actions }: {
     attributes: current.attributes.map((a) => ({
       name: a.name,
       valuesText: a.values.join(`${ATTRIBUTE_VALUE_SEPARATOR} `),
-      costPriceText: formatVND(a.costPrice),
       priceText: formatVND(a.price),
     })),
     skus,

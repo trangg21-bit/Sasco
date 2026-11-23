@@ -11,7 +11,7 @@ vi.mock("@/components/app/AuthProvider", () => ({ useAuth: () => ({ can: () => t
 
 const product = {
   id: "p1", code: "AO-THUN", name: "Áo thun SASCO", unitName: "Cái", unitId: "u1", productTypeId: "t1", productTypeName: "Hàng miễn thuế",
-  productGroupId: "g1", productGroupName: "Rượu", description: "Áo cotton", attributes: [{ name: "Size", values: ["S", "M"] }],
+  productGroupId: "g1", productGroupName: "Rượu", description: "Áo cotton", attributes: [{ name: "Size", values: ["S", "M"], costPrice: 150000 }],
   status: ProductStatus.Active, skuCount: 2, createdAt: "2026-11-12T03:00:00.000Z", updatedAt: "2026-11-12T03:00:00.000Z",
 };
 const sku = (code: string, size: string) => ({ id: code, code, name: `Áo thun - ${size}`, attributes: { Size: size }, barcode: null, active: true });
@@ -82,6 +82,8 @@ describe("Quản lý sản phẩm", () => {
     await screen.findByText("AO-THUN");
     fireEvent.click(screen.getByRole("button", { name: /Thêm sản phẩm/ }));
     const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText(/Giá nhập/)).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/Giá bán/)).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Thêm sản phẩm" }));
     expect(calls.some((c) => c.method === "POST")).toBe(false);
@@ -111,6 +113,7 @@ describe("Quản lý sản phẩm", () => {
     await screen.findByText("AO-THUN");
     await openRowMenu(/Chỉnh sửa/);
     const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText(/Giá nhập/)).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText(/Tên sản phẩm/)).toHaveValue("Áo thun SASCO");
     fireEvent.change(within(dialog).getByLabelText(/Tên sản phẩm/), { target: { value: "Áo thun mới" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu thay đổi" }));
