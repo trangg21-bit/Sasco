@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FilePen, FileSpreadsheet } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { FormDialog, type FormValues, type Option } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { ReceiptFormAction, ReceiptQueryKey } from "@/constants/receipt.constants";
-import { useReceiptDetail, useSaveReceipt } from "@/hooks/receipt.hooks";
+import { useReceiptDetail } from "@/hooks/receipt.hooks";
 import { getErrorMessage } from "@/lib/admin-api";
 import { skuLabel } from "@/hooks/sku.hooks";
 import type { ImportedLine } from "@/types/receipt.types";
@@ -32,7 +32,6 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone, onReceive
   const receipt = mode?.kind === "edit" ? (detail.data ?? null) : null;
 
   const finish = () => { onClose(); onDone(); };
-  const save = useSaveReceipt(receipt, finish);
   const saveAndReceive = useApiMutation({
     mutationFn: (input: ReceiptInput) => receipt ? receiptService.update(receipt.id,input) : receiptService.create(input),
     success: "Đã lưu phiếu. Quét EPC để nhận hàng.",
@@ -57,16 +56,11 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone, onReceive
         open
         className="max-w-6xl"
         onOpenChange={(o) => !o && onClose()}
-        saving={save.isPending || saveAndReceive.isPending}
+        saving={saveAndReceive.isPending}
         actions={[
-          { key: ReceiptFormAction.SaveDraft, label: "Lưu nháp", icon: <FilePen /> },
-          { key: ReceiptFormAction.SaveAndComplete, label: "Lưu và nhận hàng", icon: <CheckCircle2 /> },
+          { key: ReceiptFormAction.SaveAndComplete, label: "Lưu phiếu nhập", icon: <CheckCircle2 /> },
         ]}
-        onSubmit={(values: FormValues, action) => {
-          const input = toReceiptInput(values);
-          if (action === ReceiptFormAction.SaveAndComplete) saveAndReceive.mutate(input);
-          else save.mutate(input);
-        }}
+        onSubmit={(values: FormValues) => saveAndReceive.mutate(toReceiptInput(values))}
         config={receiptFormConfig({
           receipt,
           warehouses,

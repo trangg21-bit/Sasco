@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ReceiptApi, receiptPath, ReceiptAction, ReceiptQueryKey } from "@/constants/receipt.constants";
+import { ReceiptApi, receiptPath, ReceiptAction } from "@/constants/receipt.constants";
 import { SkuOptionsRoute } from "@/constants/sku.constants";
 import { WarehouseRoute } from "@/constants/warehouse.constants";
 import { ReceiptPage } from "@/features/receipts";
@@ -99,8 +99,8 @@ describe("Quản lý phiếu nhập", () => {
     await waitFor(()=>expect(calls.find(c=>c.path===receiptPath("r1",ReceiptAction.Complete)&&c.method==="POST")?.body).toEqual({discrepancyReason:"Thiếu hàng, đã kiểm tra"}));
   });
 
-  it.each(["Lưu nháp", "Lưu và nhận hàng"])("%s sau sửa không sử dụng lại danh sách EPC đã quét", async (action) => {
-    const { client } = renderPage();
+  it("Lưu phiếu nhập sau sửa không sử dụng lại danh sách EPC đã quét", async () => {
+    renderPage();
     await screen.findByText("PN-2611-0001");
     await openRowMenu(0);
     fireEvent.click(await screen.findByRole("menuitem", { name: /Quét nhận hàng/ }));
@@ -112,14 +112,8 @@ describe("Quản lý phiếu nhập", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: /Chỉnh sửa/ }));
     dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/Lưu thay đổi sẽ xóa danh sách EPC/)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: action }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu phiếu nhập" }));
     await waitFor(() => expect(calls.some((c) => c.path === receiptPath("r1") && c.method === "PUT")).toBe(true));
-    if (action === "Lưu nháp") {
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      expect(client.getQueryData([ReceiptQueryKey.Reads, "r1"])).toBeUndefined();
-      await openRowMenu(0);
-      fireEvent.click(await screen.findByRole("menuitem", { name: /Quét nhận hàng/ }));
-    }
     expect(await screen.findByText(/EPC đã nhận \(0\)/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Xác nhận nhập kho" })).toBeDisabled();
   });
@@ -129,7 +123,7 @@ describe("Quản lý phiếu nhập", () => {
     await screen.findByText("PN-2611-0001");
     fireEvent.click(screen.getByRole("button", { name: /Tạo phiếu nhập/ }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu nháp" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu phiếu nhập" }));
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     expect(within(dialog).getAllByRole("alert").length).toBeGreaterThan(0);
   });
@@ -153,7 +147,7 @@ describe("Quản lý phiếu nhập", () => {
     const unitCost = within(row).getByPlaceholderText("0") as HTMLInputElement;
     fireEvent.change(unitCost, { target: { value: "150000" } });
     expect(unitCost.value).toBe("150.000");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu nháp" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu phiếu nhập" }));
 
     await waitFor(() => expect(calls.find((c) => c.method === "POST")).toBeDefined());
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
