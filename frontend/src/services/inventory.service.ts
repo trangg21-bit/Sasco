@@ -13,9 +13,7 @@ interface ListParams {
   pageSize?: number;
 }
 
-export interface BalanceListParams extends ListParams {
-  inStock?: unknown;
-}
+export type BalanceListParams = ListParams;
 
 export interface MovementListParams extends ListParams {
   type?: unknown;
@@ -27,7 +25,6 @@ export interface MovementListParams extends ListParams {
 export const toBalanceListParams = (filters: FilterValues): BalanceListParams => ({
   warehouseId: filters[BalanceFilterKey.Warehouse],
   skuId: filters[BalanceFilterKey.SkuId],
-  inStock: filters[BalanceFilterKey.InStock],
 });
 
 /** Giá trị của FilterBar → tham số API (khoảng ngày `min…/max…` → `dateFrom/dateTo`). */

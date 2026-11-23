@@ -20,7 +20,6 @@ export const INVENTORY_TAB_LABEL: Record<InventoryTab, string> = {
 export enum BalanceFilterKey {
   Warehouse = "warehouseId",
   SkuId = "skuId",
-  InStock = "inStock",
 }
 
 /** Khóa ô lọc lịch sử biến động. `Date` là khoảng ngày nên FilterBar lưu ở `min…` / `max…`. */

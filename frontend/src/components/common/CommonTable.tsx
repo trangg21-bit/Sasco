@@ -15,7 +15,7 @@ import type { RowAction } from "./types";
 
 /* ───────────── Kiểu dữ liệu ───────────── */
 
-export type ColumnType = "text" | "number" | "money" | "date" | "datetime" | "status" | "image" | "custom";
+export type ColumnType = "text" | "number" | "money" | "date" | "datetime" | "datetimesec" | "status" | "image" | "custom";
 
 export type TableColumn<T> = {
   /** Khóa cột, đồng thời là đường dẫn giá trị mặc định (hỗ trợ lồng: "account.name") */
@@ -125,11 +125,11 @@ const toDate = (v: unknown): Date | undefined => {
   if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) { const d = parseISO(v); return isValid(d) ? d : undefined; }
   return undefined;
 };
-/** Ngày/giờ ISO hoặc Date → "dd/MM/yyyy [HH:mm]"; chuỗi đã định dạng sẵn giữ nguyên */
-export const formatDateValue = (v: unknown, withTime = false): string => {
+/** Ngày/giờ ISO hoặc Date → "dd/MM/yyyy [HH:mm[:ss]]"; chuỗi đã định dạng sẵn giữ nguyên */
+export const formatDateValue = (v: unknown, withTime = false, withSeconds = false): string => {
   if (v == null || v === "") return "";
   const d = toDate(v);
-  return d ? format(d, withTime ? "dd/MM/yyyy HH:mm" : "dd/MM/yyyy") : String(v);
+  return d ? format(d, withSeconds ? "dd/MM/yyyy HH:mm:ss" : withTime ? "dd/MM/yyyy HH:mm" : "dd/MM/yyyy") : String(v);
 };
 
 const isVisible = <T,>(c: TableColumn<T>) => !(typeof c.hide === "function" ? c.hide() : c.hide);
@@ -141,6 +141,7 @@ const cellText = <T,>(c: TableColumn<T>, row: T): string => {
     case "money": return typeof raw === "number" ? fmtVnd(raw) : String(raw);
     case "date": return formatDateValue(raw);
     case "datetime": return formatDateValue(raw, true);
+    case "datetimesec": return formatDateValue(raw, true, true);
     default: return c.valueMap?.[String(raw)] ?? String(raw);
   }
 };

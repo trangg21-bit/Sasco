@@ -18,7 +18,7 @@ const columns: TableColumn<InventoryBalance>[] = [
   { key: key("skuCode"), title: "SKU", allowCopy: true },
   { key: key("skuName"), title: "Tên hàng", maxLength: 30 },
   { key: key("quantity"), title: "Tồn hiện tại", type: "number" },
-  { key: key("lastMovementAt"), title: "Biến động gần nhất", type: "datetime" },
+  { key: key("lastMovementAt"), title: "Biến động gần nhất", type: "datetimesec" },
 ];
 
 /** Tồn hiện tại theo (kho, SKU), tự cập nhật khi hoàn tất phiếu nhập. */
@@ -27,7 +27,6 @@ export function BalancePanel({ warehouses }: { warehouses: AssignedWarehouse[] }
   const fields: FilterField[] = [
     { key: BalanceFilterKey.Warehouse, label: "Kho", type: "select", options: warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })) },
     { key: BalanceFilterKey.SkuId, label: "SKU", type: "select", loadOptions: loadSkus, className: "w-64" },
-    { key: BalanceFilterKey.InStock, label: "Chỉ hiện còn tồn", type: "checkbox" },
   ];
   return (
     <Panel>
