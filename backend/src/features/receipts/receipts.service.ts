@@ -31,7 +31,7 @@ const SELECT = `SELECT r.id, r.code, r.warehouse_id AS "warehouseId", w.name AS 
 /** Cột client được phép sắp xếp → biểu thức SQL. */
 const SORTABLE = {
   code: "r.code", warehouseName: "w.name", supplierName: "r.supplier_name", receiptDate: "r.receipt_date", status: "r.status",
-  totalQuantity: "r.total_quantity", totalAmount: "r.total_amount", createdByName: "uc.name", createdAt: "r.created_at", updatedAt: "r.updated_at",
+  totalQuantity: "r.total_quantity", totalAmount: "r.total_amount", createdByName: "uc.name", createdAt: "r.created_at", completedAt: "r.completed_at", updatedAt: "r.updated_at",
 };
 
 /** Chặn giao dịch nhận hàng quá lớn. */

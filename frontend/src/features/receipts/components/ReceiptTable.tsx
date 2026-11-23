@@ -14,6 +14,8 @@ const columns: TableColumn<Receipt>[] = [
   { key: key("supplierName"), title: "Nhà cung cấp", maxLength: 40 },
   { key: key("warehouseName"), title: "Kho nhận" },
   { key: key("receiptDate"), title: "Ngày chứng từ", type: "date" },
+  { key: key("createdAt"), title: "Ngày nhập", type: "date" },
+  { key: key("completedAt"), title: "Nhập kho lúc", type: "datetime" },
   { key: key("createdByName"), title: "Người tạo" },
   { key: key("totalQuantity"), title: "Tổng số lượng", type: "number" },
   { key: key("totalAmount"), title: "Giá trị", type: "money" },
@@ -34,7 +36,7 @@ export function ReceiptTable({ tableRef, params, actions, onRowClick, onLoaded }
       rowKey="id"
       columns={columns}
       params={params}
-      minWidth={1040}
+      minWidth={1280}
       actions={actions}
       onRowClick={onRowClick}
       onLoaded={onLoaded}
