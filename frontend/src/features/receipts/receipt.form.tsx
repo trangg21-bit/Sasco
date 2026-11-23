@@ -83,7 +83,7 @@ export function receiptFormConfig(o: {
       { key: ReceiptField.ReceiptDate, type: "date", label: "Ngày chứng từ", required: true, placeholder: "Chọn ngày chứng từ", defaultValue: toISODate(new Date()) },
       { key: ReceiptField.InvoiceNo, type: "text", label: "Số hóa đơn / tờ khai", placeholder: "VD: HD-00123", validation: { maxLength: INVOICE_MAX_LENGTH } },
       { key: ReceiptField.Note, type: "textarea", label: "Ghi chú", placeholder: "Nhập ghi chú (nếu có)", rows: 2, layout: { columns: 12 }, validation: { maxLength: NOTE_MAX_LENGTH } },
-      { key: ReceiptField.Lines, type: "array", label: "Chi tiết sản phẩm", validation: { custom: checkLines },
+      { key: ReceiptField.Lines, type: "array", label: "Chi tiết sản phẩm", required: true, validation: { custom: checkLines, errorMessage: "Thêm ít nhất một dòng sản phẩm" },
         arrayConfig: {
           variant: "table", maxItems: MAX_RECEIPT_LINES, addLabel: "Thêm dòng", toolbar: o.linesToolbar,
           defaultItem: {
