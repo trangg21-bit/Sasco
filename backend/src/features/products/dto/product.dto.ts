@@ -14,8 +14,9 @@ export const productSchema = z.object({
   name: z.string().trim().min(1, "Nhập tên sản phẩm").max(150, "Tên sản phẩm tối đa 150 ký tự"),
   productGroupId: id,
   unitId: id,
+  image: z.string().max(300_000, "Ảnh không hợp lệ hoặc quá lớn").nullable().optional(),
   description: z.string().trim().max(500, "Mô tả tối đa 500 ký tự").default(""),
-  attributes: attributesSchema.default([]),
+  attributes: attributesSchema,
   /** Tạo luôn các SKU từ đặc tính */
   generateSkus: z.boolean().default(false),
 }).strict();

@@ -15,6 +15,7 @@ export interface ProductRow {
   unitName: string;
   description: string;
   attributes: ProductAttribute[];
+  image?: string | null;
 }
 
 /** Nhóm và đơn vị tính phải còn dùng; loại hàng hóa suy ra từ nhóm (và cũng phải còn dùng). */
@@ -38,11 +39,11 @@ export async function findProductIdByCode(client: Pick<PoolClient, "query">, cod
 
 export async function insertProduct(client: Pick<PoolClient, "query">, actor: SessionUser, p: ProductRow): Promise<string> {
   const id = newEntityId();
-  const audit = insertAudit(10);
+  const audit = insertAudit(11);
   await client.query(
-    `INSERT INTO sasco.products (id, code, name, unit, unit_id, product_type_id, product_group_id, description, attributes, ${audit.columns})
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, ${audit.values})`,
-    [id, p.code, p.name, p.unitName, p.unitId, p.productTypeId, p.productGroupId, p.description, JSON.stringify(p.attributes), actor.id],
+    `INSERT INTO sasco.products (id, code, name, unit, unit_id, product_type_id, product_group_id, description, attributes, image, ${audit.columns})
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, ${audit.values})`,
+    [id, p.code, p.name, p.unitName, p.unitId, p.productTypeId, p.productGroupId, p.description, JSON.stringify(p.attributes), p.image ?? null, actor.id],
   );
   return id;
 }
@@ -50,8 +51,8 @@ export async function insertProduct(client: Pick<PoolClient, "query">, actor: Se
 /** Cập nhật mọi trường của sản phẩm trừ mã. */
 export async function updateProduct(client: Pick<PoolClient, "query">, actor: SessionUser, id: string, p: Omit<ProductRow, "code">): Promise<void> {
   await client.query(
-    `UPDATE sasco.products SET name = $2, unit = $3, unit_id = $4, product_type_id = $5, product_group_id = $6, description = $7, attributes = $8::jsonb, ${updateAudit(9)}
+    `UPDATE sasco.products SET name = $2, unit = $3, unit_id = $4, product_type_id = $5, product_group_id = $6, description = $7, attributes = $8::jsonb, image = $9, ${updateAudit(10)}
      WHERE id = $1`,
-    [id, p.name, p.unitName, p.unitId, p.productTypeId, p.productGroupId, p.description, JSON.stringify(p.attributes), actor.id],
+    [id, p.name, p.unitName, p.unitId, p.productTypeId, p.productGroupId, p.description, JSON.stringify(p.attributes), p.image ?? null, actor.id],
   );
 }

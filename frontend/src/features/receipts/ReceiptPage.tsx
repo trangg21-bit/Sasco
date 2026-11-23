@@ -60,7 +60,7 @@ export function ReceiptPage() {
     ] : []),
     ...(canLocate ? [{ key: LocationAction.Shelf, label: "Đưa hàng lên kệ", icon: <MapPin />, hide: (r: Receipt) => r.status !== ReceiptStatus.Completed, onClick: setShelving }] : []),
     ...(canReverse ? [
-      { key: "reverse", label: "Hủy phiếu (đảo tồn kho)", icon: <Undo2 />, variant: "destructive" as const, hide: (r: Receipt) => r.status !== ReceiptStatus.Completed, onClick: setCancelling },
+      { key: "reverse", label: "Hủy phiếu", icon: <Undo2 />, variant: "destructive" as const, hide: (r: Receipt) => r.status !== ReceiptStatus.Completed, onClick: setCancelling },
     ] : []),
   ];
 
@@ -86,7 +86,7 @@ export function ReceiptPage() {
       />
       <ReceiptFormDialog mode={formMode} onClose={() => setFormMode(null)} warehouses={warehouses ?? []} onDone={refresh} onReceive={setCompleting} />
       <CancelReceiptDialog receipt={cancelling} onClose={() => setCancelling(null)} onDone={refresh} />
-      <AssignLocationDialog optionsLoading={warehouseOptions.isPending || areaOptions.isPending} optionsError={warehouseOptions.error ?? areaOptions.error} open={!!shelving} receipt={shelving} warehouses={warehouses ?? []} areas={areas} onClose={() => setShelving(null)} onDone={refresh}/>
+      <AssignLocationDialog optionsLoading={warehouseOptions.isPending || areaOptions.isPending} optionsError={warehouseOptions.error ?? areaOptions.error} open={!!shelving} receipt={shelving} warehouses={warehouses ?? []} areas={areas} onClose={() => setShelving(null)} onDone={refresh} />
       <ReceiveReceiptDialog id={completing?.id ?? null} onClose={() => setCompleting(null)} onDone={refresh} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} destructive confirmLabel="Xóa phiếu"
         title={`Xóa phiếu ${deleting?.code}?`} description="Phiếu nháp sẽ bị xóa khỏi danh sách."

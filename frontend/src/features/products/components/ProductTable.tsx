@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { CommonTable, type CommonTableHandle, type FilterValues, type RowAction, type TableColumn } from "@/components/common";
-import { ProductCell } from "@/components/app/Avatar";
+import { ProductThumbnail } from "@/components/app/Avatar";
 import { PRODUCT_STATUS_MAP } from "@/constants/product.constants";
 import { pageOf } from "@/lib/paged";
 import { keyOf } from "@/lib/typed-key";
@@ -12,7 +12,13 @@ const key = keyOf<Product>();
 
 const columns: TableColumn<Product>[] = [
   { key: key("code"), title: "Mã sản phẩm", primary: true, allowCopy: true },
-  { key: key("name"), title: "Tên sản phẩm", render: (p) => <ProductCell name={p.name} sku={p.code} /> },
+  {
+    key: key("image"),
+    title: "Ảnh sản phẩm",
+    sortable: false,
+    render: (p) => <ProductThumbnail name={p.name} sku={p.code} image={p.image} />,
+  },
+  { key: key("name"), title: "Tên sản phẩm", maxLength: 40 },
   { key: key("productTypeName"), title: "Loại hàng hóa", render: (p) => p.productTypeName },
   { key: key("productGroupName"), title: "Nhóm hàng hóa", render: (p) => p.productGroupName },
   { key: key("unitName"), title: "ĐVT" },
@@ -35,7 +41,8 @@ export function ProductTable({ tableRef, params, actions, onRowClick, onLoaded }
       rowKey="id"
       columns={columns}
       params={params}
-      minWidth={1100}
+      minWidth={1180}
+      defaultSort={{ field: "createdAt", order: -1 }}
       actions={actions}
       onRowClick={onRowClick}
       onLoaded={onLoaded}

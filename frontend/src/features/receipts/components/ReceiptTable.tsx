@@ -10,7 +10,7 @@ import type { Receipt } from "@/types/receipt.types";
 const key = keyOf<Receipt>();
 
 const columns: TableColumn<Receipt>[] = [
-  { key: key("code"), title: "Số phiếu", primary: true },
+  { key: key("code"), title: "Số phiếu", primary: true, allowCopy: true },
   { key: key("supplierName"), title: "Nhà cung cấp", maxLength: 40 },
   { key: key("warehouseName"), title: "Kho nhận" },
   { key: key("receiptDate"), title: "Ngày chứng từ", type: "date" },

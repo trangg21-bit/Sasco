@@ -1,11 +1,10 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Printer, Plus, RefreshCw } from "lucide-react";
+import { Printer, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { FormDialog, ViewDialog } from "@/components/common";
 import { DataTable, Th } from "@/components/app/table-kit";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { skuOptionsLoader } from "@/hooks/sku.hooks";
 import { SkuOptionsRoute } from "@/constants/sku.constants";
@@ -23,6 +22,39 @@ import { RfidStatus } from "@/types/rfid.types";
 import { PrintLabelFace } from "./PrintLabelFace";
 
 const loadSkus = skuOptionsLoader(SkuOptionsRoute.Rfid);
+
+/** 1mm = 96/25.4 px theo chuẩn CSS (96 dpi). */
+const MM_TO_PX = 96 / 25.4;
+
+/** Xem trước tem co giãn đầy chiều ngang thùng chứa, giữ đúng tỉ lệ mm của mẫu. */
+function ScaledLabelFace({ job, epc }: { job: LabelPrintJob; epc: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const widthPx = job.template.widthMm * MM_TO_PX;
+  const heightPx = job.template.heightMm * MM_TO_PX;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !widthPx) return;
+    const update = () => setScale(el.clientWidth / widthPx);
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [widthPx]);
+  return (
+    <div ref={ref} className="w-full" style={{ height: heightPx * scale }}>
+      <div
+        style={{
+          transform: `scale(${scale})`,
+          transformOrigin: "top left",
+          width: widthPx,
+          height: heightPx,
+        }}
+      >
+        <PrintLabelFace job={job} epc={epc} />
+      </div>
+    </div>
+  );
+}
 
 export interface PrintSkuTarget {
   id: string;
@@ -277,27 +309,6 @@ function PrintJobDetail({
   const [selected, setSelected] = useState<string[]>(() =>
     job.items.filter((i) => i.status !== RfidStatus.Void).map((i) => i.id),
   );
-  const [replacement, setReplacement] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
-  const [replacementEpc, setReplacementEpc] = useState("");
-  const replace = useApiMutation({
-    mutationFn: () =>
-      labelPrintService.replace(job.id, {
-        itemId: replacement!,
-        reason,
-        ...(replacementEpc.trim() ? { epc: replacementEpc.trim().toUpperCase() } : {}),
-      }),
-    success: "Đã hủy tem lỗi và tạo tem thay thế",
-    onSuccess: (v) => {
-      onChange(v);
-      setSelected(
-        v.items.filter((i) => i.status !== RfidStatus.Void && !i.verifiedAt).map((i) => i.id),
-      );
-      setReplacement(null);
-      setReason("");
-      setReplacementEpc("");
-    },
-  });
   const active = job.items.filter((i) => i.status !== RfidStatus.Void);
   const printable = active.filter((i) => selected.includes(i.id));
   const print = async () => {
@@ -344,6 +355,12 @@ function PrintJobDetail({
         data: {},
         actions: [
           {
+            key: "cancel",
+            label: "Hủy",
+            variant: "outline",
+            onClick: () => onClose(),
+          },
+          {
             key: Action.Print,
             label: printing ? "Đang chuẩn bị…" : `In ${printable.length} tem đã chọn`,
             icon: <Printer />,
@@ -353,18 +370,16 @@ function PrintJobDetail({
         ],
         content: (
           <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+            <div className="space-y-4">
               <div className="space-y-2">
-                <p className="text-sm font-semibold">
-                  {active.length} tem RFID
-                </p>
+                <p className="text-sm font-semibold">{active.length} tem RFID</p>
                 <p className="text-xs text-muted-foreground">
                   Barcode: {job.barcode} · Giá bán: {job.retailPrice.toLocaleString("vi-VN")} ₫
                 </p>
               </div>
               {active[0] && (
-                <div className="max-w-full overflow-auto rounded-lg border border-border bg-slate-100 p-3">
-                  <PrintLabelFace job={job} epc={active[0].epc} />
+                <div className="rounded-lg border border-border bg-slate-100 p-3">
+                  <ScaledLabelFace job={job} epc={active[0].epc} />
                 </div>
               )}
             </div>
@@ -375,7 +390,6 @@ function PrintJobDetail({
                     <Th>In</Th>
                     <Th>EPC từng tem</Th>
                     <Th>Trạng thái</Th>
-                    <Th />
                   </tr>
                 </thead>
                 <tbody>
@@ -400,50 +414,12 @@ function PrintJobDetail({
                           <span className="ml-2 font-sans text-muted-foreground">Tem thay thế</span>
                         )}
                       </td>
-                      <td>
-                        {i.status === RfidStatus.Void
-                          ? "Đã hủy"
-                          : "Sẵn sàng in"}
-                      </td>
-                      <td>
-                        {i.status === RfidStatus.Created && (
-                          <Button size="sm" variant="ghost" onClick={() => setReplacement(i.id)}>
-                            <RefreshCw />
-                            Thay tem lỗi
-                          </Button>
-                        )}
-                      </td>
+                      <td>{i.status === RfidStatus.Void ? "Đã hủy" : "Sẵn sàng in"}</td>
                     </tr>
                   ))}
                 </tbody>
               </DataTable>
             </div>
-            {replacement && (
-              <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
-                <p className="text-sm font-semibold">Hủy tem lỗi và cấp EPC thay thế</p>
-                <Input
-                  placeholder="Lý do hủy tem"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                />
-                <Input
-                  placeholder="EPC trên tem thay thế có sẵn (tùy chọn)"
-                  value={replacementEpc}
-                  onChange={(e) => setReplacementEpc(e.target.value)}
-                />
-                <div className="flex justify-end gap-2">
-                  <Button variant="outline" onClick={() => setReplacement(null)}>
-                    Bỏ qua
-                  </Button>
-                  <Button
-                    disabled={!reason.trim() || replace.isPending}
-                    onClick={() => replace.mutate()}
-                  >
-                    Hủy tem cũ và tạo tem mới
-                  </Button>
-                </div>
-              </div>
-            )}
             <div ref={sheets} style={{ display: "none" }}>
               {printable.map((i) => (
                 <PrintLabelFace key={i.id} job={job} epc={i.epc} />

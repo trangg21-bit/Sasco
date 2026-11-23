@@ -136,10 +136,7 @@ export function GateAlertHistoryTable({
       title={
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
           <span className="font-semibold text-slate-800">
-            Lịch sử cảnh báo cổng an ninh (Cơ sở dữ liệu SASCO)
-          </span>
-          <span className="text-xs font-normal text-slate-500">
-            (Dữ liệu cảnh báo lưu trữ trực tiếp trên cơ sở dữ liệu SASCO, phục vụ đối chiếu sai lệch chốt ca KB6)
+            Lịch sử cảnh báo cổng an ninh
           </span>
         </div>
       }

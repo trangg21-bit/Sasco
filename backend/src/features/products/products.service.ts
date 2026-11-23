@@ -14,7 +14,7 @@ import { findProductIdByCode, insertProduct, resolveCategories, updateProduct } 
 import { buildProductExport, buildProductImportTemplate, GroupRef, parseProductRows, ProductImportResult, resolveProductRows, TypeRef, UnitRef } from "./products.excel";
 
 /** Câu SELECT sản phẩm; `extraColumns` / `extraJoin` để thêm cột (vd. tên người tạo khi xuất Excel). */
-const select = (extraColumns = "", extraJoin = "") => `SELECT p.id, p.code, p.name, p.unit, p.unit_id AS "unitId",
+const select = (extraColumns = "", extraJoin = "") => `SELECT p.id, p.code, p.name, p.image, p.unit, p.unit_id AS "unitId",
   -- Sản phẩm tạo trước khi có danh mục chưa có đơn vị tính theo danh mục: dùng tên đã lưu
   COALESCE(u.name, p.unit) AS "unitName",
   p.product_type_id AS "productTypeId", pt.name AS "productTypeName", p.product_group_id AS "productGroupId", pg.name AS "productGroupName",
@@ -66,7 +66,7 @@ export class ProductsService {
     const { values, clause } = this.filters(query, true);
     const total = Number((await this.db.pool.query(`SELECT count(*) ${FROM} WHERE ${clause}`, values)).rows[0].count);
     const rows = (await this.db.pool.query(
-      `${select()} WHERE ${clause} ORDER BY ${orderBy(query.sorting, SORTABLE, "p.code")}, p.id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+      `${select()} WHERE ${clause} ORDER BY ${orderBy(query.sorting, SORTABLE, "p.created_at DESC")}, p.id DESC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
       [...values, query.pageSize, offsetOf(query.page, query.pageSize)],
     )).rows as ProductView[];
     return { items: rows, total, page: query.page, pageSize: query.pageSize };
@@ -109,26 +109,14 @@ export class ProductsService {
       const current = await client.query(`SELECT code, product_group_id AS "productGroupId", unit_id AS "unitId" FROM sasco.products WHERE id = $1 AND ${notDeleted()} FOR UPDATE`, [id]);
       if (!current.rowCount) throw new NotFoundException("Không tìm thấy sản phẩm.");
       const { productTypeId, unitName } = await this.resolveChanged(client, current.rows[0], input);
-      await updateProduct(client, actor, id, { name: input.name, productGroupId: input.productGroupId, productTypeId, unitId: input.unitId, unitName, description: input.description, attributes: input.attributes });
+      await updateProduct(client, actor, id, { name: input.name, productGroupId: input.productGroupId, productTypeId, unitId: input.unitId, unitName, description: input.description, attributes: input.attributes, image: input.image ?? null });
 
       if (input.attributes && input.attributes.length > 0) {
-        const withCost = input.attributes.find(a => a.costPrice !== undefined && a.costPrice !== null);
-        const withPrice = input.attributes.find(a => a.price !== undefined && a.price !== null);
-        const sets: string[] = [];
-        const vals: unknown[] = [id];
-        if (withCost !== undefined) {
-          vals.push(withCost.costPrice);
-          sets.push(`cost_price = $${vals.length}`);
-        }
-        if (withPrice !== undefined) {
-          vals.push(withPrice.price);
-          sets.push(`price = $${vals.length}`);
-        }
-        if (sets.length > 0) {
-          vals.push(actor.id);
-          sets.push(updateAudit(vals.length));
-          await client.query(`UPDATE sasco.skus SET ${sets.join(", ")} WHERE product_id = $1 AND ${notDeleted()}`, vals);
-        }
+        await this.skus.insertVariants(client, actor, id, {
+          code: current.rows[0].code,
+          name: input.name,
+          attributes: input.attributes,
+        });
       }
 
       return this.get(id, client);
@@ -212,7 +200,7 @@ export class ProductsService {
   private async insertOne(client: PoolClient, actor: SessionUser, input: ProductInput): Promise<{ id: string; skusCreated: number }> {
     if (await findProductIdByCode(client, input.code)) throw new ConflictException(`Mã sản phẩm "${input.code}" đã tồn tại.`);
     const { productTypeId, unitName } = await resolveCategories(this.categories, client, input.productGroupId, input.unitId);
-    const id = await insertProduct(client, actor, { code: input.code, name: input.name, productGroupId: input.productGroupId, productTypeId, unitId: input.unitId, unitName, description: input.description, attributes: input.attributes });
+    const id = await insertProduct(client, actor, { code: input.code, name: input.name, productGroupId: input.productGroupId, productTypeId, unitId: input.unitId, unitName, description: input.description, attributes: input.attributes, image: input.image ?? null });
     const skusCreated = (await this.skus.insertVariants(client, actor, id, { code: input.code, name: input.name, attributes: input.attributes })).created;
     return { id, skusCreated };
   }

@@ -40,7 +40,7 @@ export function ProductPage() {
   const groups = useProductCategoryOptions(CategoryKind.ProductGroups, canRead).data ?? [];
   const units = useProductCategoryOptions(CategoryKind.Units, canRead).data ?? [];
 
-  const refresh = () => table.current?.reloadCurrentPage();
+  const refresh = () => table.current?.reload();
   const setStatus = useSetProductStatus(refresh);
   const remove = useDeleteProduct(() => { detail.close(); refresh(); });
   const exportList = useExportProducts();

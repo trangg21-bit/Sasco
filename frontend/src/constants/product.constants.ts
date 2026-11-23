@@ -45,6 +45,7 @@ export enum ProductFilterKey {
 export enum ProductField {
   Code = "code",
   Name = "name",
+  Image = "image",
   ProductGroup = "productGroupId",
   UnitId = "unitId",
   Description = "description",

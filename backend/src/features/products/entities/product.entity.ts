@@ -11,6 +11,7 @@ export enum ProductStatus {
 export class Product extends SoftDeleteEntity {
   code!: string;
   name!: string;
+  image!: string | null;
   /** Tên đơn vị tính tại thời điểm lưu (giữ cho dữ liệu cũ chưa có `unitId`) */
   unit!: string;
   unitId!: string | null;

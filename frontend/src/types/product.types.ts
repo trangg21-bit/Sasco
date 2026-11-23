@@ -30,6 +30,7 @@ export interface Product {
   id: string;
   code: string;
   name: string;
+  image?: string | null;
   unitName: string;
   unitId: string | null;
   /** Trống với sản phẩm tạo trước khi có danh mục */
@@ -57,6 +58,7 @@ export interface ProductSummary {
 export interface ProductInput {
   code: string;
   name: string;
+  image?: string | null;
   /** Loại hàng hóa được suy ra từ nhóm */
   productGroupId: string;
   unitId: string;

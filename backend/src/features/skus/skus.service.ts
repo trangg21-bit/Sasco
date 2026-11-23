@@ -107,7 +107,15 @@ export class SkusService {
       `INSERT INTO sasco.skus (id, product_id, code, name, attributes, cost_price, price, ${audit.columns})
        SELECT u.id, $1::uuid, u.code, u.name, u.attributes::jsonb, u.cost_price::numeric, u.price::numeric, ${audit.values}
        FROM unnest($2::uuid[], $3::varchar[], $4::varchar[], $5::text[], $6::numeric[], $7::numeric[]) AS u(id, code, name, attributes, cost_price, price)
-       ON CONFLICT (lower(code)) WHERE deleted_at IS NULL DO NOTHING RETURNING id`,
+       ON CONFLICT (lower(code)) WHERE deleted_at IS NULL
+       DO UPDATE SET
+         name = EXCLUDED.name,
+         attributes = EXCLUDED.attributes,
+         cost_price = COALESCE(EXCLUDED.cost_price, sasco.skus.cost_price),
+         price = COALESCE(EXCLUDED.price, sasco.skus.price),
+         updated_by = $8,
+         updated_at = now()
+       RETURNING (xmax = 0) AS is_new`,
       [
         productId,
         variants.map(newEntityId),
@@ -118,7 +126,7 @@ export class SkusService {
         variants.map(v => v.price ?? null),
         actor.id,
       ]);
-    const created = inserted.rowCount ?? 0;
+    const created = inserted.rows.filter(r => r.is_new).length;
     return { created, skipped: variants.length - created };
   }
 

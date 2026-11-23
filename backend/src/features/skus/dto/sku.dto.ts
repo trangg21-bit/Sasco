@@ -12,9 +12,22 @@ const attributeSchema = z.object({
   price: z.number().int().positive("Giá bán phải là số nguyên dương").nullish().transform(v => v ?? null),
 }).strict().refine(a => new Set(a.values.map(v => v.toLowerCase())).size === a.values.length, "Giá trị của một đặc tính không được trùng nhau");
 
-/** Danh sách đặc tính của sản phẩm: tối đa 5, tên không trùng nhau (dùng ở cả tạo SKU và quản lý sản phẩm). */
-export const attributesSchema = z.array(attributeSchema).max(5, "Tối đa 5 đặc tính")
-  .refine(a => new Set(a.map(x => x.name.toLowerCase())).size === a.length, "Tên đặc tính không được trùng nhau");
+/** Danh sách đặc tính của sản phẩm: tối thiểu 1, tối đa 10 đặc tính. Giá trị của cùng một đặc tính không được trùng nhau. */
+export const attributesSchema = z.array(attributeSchema).min(1, "Vui lòng thêm ít nhất một đặc tính sản phẩm").max(10, "Tối đa 10 đặc tính")
+  .refine(attrs => {
+    const map = new Map<string, Set<string>>();
+    for (const a of attrs) {
+      const key = a.name.trim().toLowerCase();
+      const seen = map.get(key) ?? new Set<string>();
+      for (const v of a.values) {
+        const valKey = v.trim().toLowerCase();
+        if (seen.has(valKey)) return false;
+        seen.add(valKey);
+      }
+      map.set(key, seen);
+    }
+    return true;
+  }, { message: "Giá trị của cùng một đặc tính không được trùng nhau" });
 
 /** Tạo (hoặc cập nhật) sản phẩm theo mã rồi tự động sinh các SKU còn thiếu từ đặc tính. */
 export const generateSkuSchema = z.object({
@@ -24,8 +37,21 @@ export const generateSkuSchema = z.object({
   productGroupId: id,
   unitId: id,
   description: z.string().trim().max(500).default(""),
-  attributes: z.array(attributeSchema).max(5, "Tối đa 5 đặc tính").default([]),
-}).strict().refine(v => new Set(v.attributes.map(a => a.name.toLowerCase())).size === v.attributes.length, { message: "Tên đặc tính không được trùng nhau", path: ["attributes"] });
+  attributes: z.array(attributeSchema).max(10, "Tối đa 10 đặc tính").default([]),
+}).strict().refine(v => {
+  const map = new Map<string, Set<string>>();
+  for (const a of v.attributes) {
+    const key = a.name.trim().toLowerCase();
+    const seen = map.get(key) ?? new Set<string>();
+    for (const val of a.values) {
+      const valKey = val.trim().toLowerCase();
+      if (seen.has(valKey)) return false;
+      seen.add(valKey);
+    }
+    map.set(key, seen);
+  }
+  return true;
+}, { message: "Giá trị của cùng một đặc tính không được trùng nhau", path: ["attributes"] });
 
 export const updateSkuSchema = z.object({
   name: text("tên SKU", 250),

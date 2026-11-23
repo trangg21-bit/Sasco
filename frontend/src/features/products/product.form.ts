@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import type { FormConfig, FormValues, Option } from "@/components/common";
 import { PRODUCT_DESCRIPTION_MAX_LENGTH, PRODUCT_NAME_MAX_LENGTH, ProductField } from "@/constants/product.constants";
 import { PRODUCT_CODE_PATTERN } from "@/constants/sku.constants";
@@ -5,6 +6,7 @@ import { attributeRows, attributesFormField, attributesOf } from "@/lib/attribut
 import { getCompatibleUnitOptions } from "@/lib/group-unit-filter";
 import type { CategoryOption } from "@/types/category.types";
 import type { Product, ProductInput, UpdateProductInput } from "@/types/product.types";
+import { ProductImagePicker } from "./components/ProductImagePicker";
 
 /** Nhóm hàng hóa hiện loại đi kèm để chọn: loại được suy ra từ nhóm nên không có ô chọn loại riêng. */
 const groupOptions = (groups: CategoryOption[]): Option[] => groups.map((g) => ({ value: g.id, label: `${g.productTypeName} › ${g.name}` }));
@@ -28,6 +30,7 @@ const commonFields = (o: {
   categories: Categories;
   nameColumns: number;
   currentProduct?: Product;
+  attributesRequired?: boolean;
 }): FormConfig["fields"] => [
   { key: ProductField.Name, type: "text", label: "Tên sản phẩm", required: true, placeholder: "VD: Áo thun SASCO", layout: { columns: o.nameColumns }, validation: { maxLength: PRODUCT_NAME_MAX_LENGTH } },
   {
@@ -59,8 +62,19 @@ const commonFields = (o: {
     },
     validation: { errorMessage: "Chọn đơn vị tính" },
   },
+  {
+    key: ProductField.Image,
+    type: "template",
+    label: "Ảnh sản phẩm",
+    layout: { columns: 12 },
+    render: ({ value, set }) =>
+      createElement(ProductImagePicker, {
+        value: value as string | undefined,
+        onChange: (v: string | null) => set(v ?? ""),
+      }),
+  },
   { key: ProductField.Description, type: "textarea", label: "Mô tả", rows: 2, layout: { columns: 12 }, validation: { maxLength: PRODUCT_DESCRIPTION_MAX_LENGTH } },
-  attributesFormField(ProductField.Attributes),
+  attributesFormField(ProductField.Attributes, { required: o.attributesRequired }),
 ];
 
 /** Cấu hình form thêm sản phẩm (dùng với FormDialog). */
@@ -73,7 +87,7 @@ export function createProductFormConfig(c: Categories): FormConfig {
     fields: [
       { key: ProductField.Code, type: "text", label: "Mã sản phẩm", required: true, uppercase: true, placeholder: "VD: AO-THUN",
         validation: { pattern: PRODUCT_CODE_PATTERN, errorMessage: "Mã chỉ gồm chữ, số, gạch ngang hoặc gạch dưới (tối đa 30 ký tự)" } },
-      ...commonFields({ groups: groupOptions(c.groups), categories: c, nameColumns: FORM_COLUMNS }),
+      ...commonFields({ groups: groupOptions(c.groups), categories: c, nameColumns: FORM_COLUMNS, attributesRequired: true }),
     ],
   };
 }
@@ -92,9 +106,10 @@ export function editProductFormConfig(product: Product, c: Categories): FormConf
       [ProductField.ProductGroup]: product.productGroupId ?? "",
       [ProductField.UnitId]: product.unitId ?? "",
       [ProductField.Description]: product.description,
+      [ProductField.Image]: product.image ?? "",
       [ProductField.Attributes]: attributeRows(product.attributes),
     },
-    fields: commonFields({ groups, categories: c, nameColumns: FORM_FULL_WIDTH, currentProduct: product }),
+    fields: commonFields({ groups, categories: c, nameColumns: FORM_FULL_WIDTH, currentProduct: product, attributesRequired: true }),
   };
 }
 
@@ -107,6 +122,7 @@ export function toUpdateProductInput(v: FormValues): UpdateProductInput {
     productGroupId: text(v, ProductField.ProductGroup),
     unitId: text(v, ProductField.UnitId),
     description: text(v, ProductField.Description),
+    image: (v[ProductField.Image] as string) || null,
     attributes: attributesOf(v[ProductField.Attributes] as FormValues[]),
   };
 }
