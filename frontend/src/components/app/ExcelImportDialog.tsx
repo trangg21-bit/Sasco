@@ -32,8 +32,8 @@ export interface ExcelImportDialogProps<TResult extends ImportCheck, TDuplicate 
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
-  /** Cách xử lý dòng trùng: nhãn của từng lựa chọn (khóa là giá trị gửi lên API) */
-  duplicateLabels: Record<TDuplicate, string>;
+  /** Cách xử lý dòng trùng: nhãn của từng lựa chọn (khóa là giá trị gửi lên API). Bỏ trống để ẩn phần chọn và luôn dùng `defaultDuplicate`. */
+  duplicateLabels?: Record<TDuplicate, string>;
   defaultDuplicate: TDuplicate;
   /** Kiểm tra file (chưa ghi gì) */
   check: CheckMutation<TResult, TDuplicate>;
@@ -78,11 +78,13 @@ export function ExcelImportDialog<TResult extends ImportCheck, TDuplicate extend
             {file && <span className="min-w-0 truncate text-sm">{file.name}</span>}
             <Button type="button" variant="ghost" className="ml-auto" disabled={template.isPending} onClick={() => template.mutate()}><Download />Tải file mẫu</Button>
           </div>
-          <RadioGroup value={duplicates} onValueChange={(v) => setDuplicates(v as TDuplicate)} className="flex flex-wrap gap-x-5 gap-y-2">
-            {(Object.keys(duplicateLabels) as TDuplicate[]).map((mode) => (
-              <Label key={mode} className="flex cursor-pointer items-center gap-2 text-sm font-normal"><RadioGroupItem value={mode} />{duplicateLabels[mode]}</Label>
-            ))}
-          </RadioGroup>
+          {duplicateLabels && Object.keys(duplicateLabels).length > 0 && (
+            <RadioGroup value={duplicates} onValueChange={(v) => setDuplicates(v as TDuplicate)} className="flex flex-wrap gap-x-5 gap-y-2">
+              {(Object.keys(duplicateLabels) as TDuplicate[]).map((mode) => (
+                <Label key={mode} className="flex cursor-pointer items-center gap-2 text-sm font-normal"><RadioGroupItem value={mode} />{duplicateLabels[mode]}</Label>
+              ))}
+            </RadioGroup>
+          )}
           {result && (
             <div className="space-y-2">
               <p className="text-sm">
