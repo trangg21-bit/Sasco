@@ -79,13 +79,9 @@ export function ReceiptPage() {
       <ReceiptDetail
         receiptId={detail.active?.id ?? null}
         onClose={detail.close}
-       
         canWrite={canWrite}
-        canReverse={canReverse}
-        onLocate={canLocate ? r => { setShelving(r); detail.close(); } : undefined}
         onEdit={(r) => { setFormMode({ kind: "edit", id: r.id }); detail.close(); }}
         onComplete={(r) => { setCompleting(r); detail.close(); }}
-        onCancel={(r) => { setCancelling(r); detail.close(); }}
         onDelete={(r) => { setDeleting(r); detail.close(); }}
       />
       <ReceiptFormDialog mode={formMode} onClose={() => setFormMode(null)} warehouses={warehouses ?? []} onDone={refresh} onReceive={setCompleting} />

@@ -1,8 +1,7 @@
 import { useEffect } from "react";
-import { CheckCircle2, MapPin, Pencil, Trash2, Undo2, XCircle } from "lucide-react";
+import { CheckCircle2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ViewDialog, type ViewAction, type ViewField } from "@/components/common";
-import { LocationAction } from "@/features/rfid/location-workflow";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { RECEIPT_STATUS_LABEL, RECEIPT_STATUS_MAP, RECEIPT_STATUS_TONE } from "@/constants/receipt.constants";
 import { useReceiptDetail } from "@/hooks/receipt.hooks";
@@ -44,18 +43,14 @@ const fields: ViewField[] = [
     ] },
 ];
 
-/** Xem chi tiết phiếu nhập (tải kèm các dòng). Phiếu Nháp có thêm nút sửa / hoàn tất / hủy / xóa; phiếu Hoàn tất có nút hủy (đảo tồn kho) cho người có quyền. */
-export function ReceiptDetail({ receiptId, onClose, canWrite, canReverse, onEdit, onComplete, onCancel, onDelete, onLocate }: {
+/** Xem chi tiết phiếu nhập (tải kèm các dòng). Phiếu Nháp có thêm nút sửa / nhận hàng / xóa; hủy phiếu và đưa hàng lên kệ chỉ thao tác từ menu dòng, không đặt trong chi tiết. */
+export function ReceiptDetail({ receiptId, onClose, canWrite, onEdit, onComplete, onDelete }: {
   receiptId: string | null;
   onClose: () => void;
   canWrite: boolean;
-  /** Được hủy phiếu đã hoàn tất (đảo tồn kho). */
-  canReverse: boolean;
   onEdit: (receipt: Receipt) => void;
   onComplete: (receipt: Receipt) => void;
-  onCancel: (receipt: Receipt) => void;
   onDelete: (receipt: Receipt) => void;
-  onLocate?: ((receipt: Receipt) => void) | undefined;
 }) {
   const detail = useReceiptDetail(receiptId);
   useEffect(() => { if (detail.error) toast.error(getErrorMessage(detail.error)); }, [detail.error]);
@@ -65,14 +60,9 @@ export function ReceiptDetail({ receiptId, onClose, canWrite, canReverse, onEdit
   const isDraft = receipt.status === ReceiptStatus.Draft;
   const actions: ViewAction[] = canWrite && isDraft ? [
     { key: "delete", label: "Xóa", icon: <Trash2 />, variant: "outline", onClick: () => onDelete(receipt) },
-    { key: "cancel", label: "Hủy phiếu", icon: <XCircle />, variant: "outline", onClick: () => onCancel(receipt) },
     { key: "edit", label: "Chỉnh sửa", icon: <Pencil />, variant: "outline", onClick: () => onEdit(receipt) },
     { key: "complete", label: "Quét nhận hàng", icon: <CheckCircle2 />, onClick: () => onComplete(receipt) },
-  ] : canReverse && receipt.status === ReceiptStatus.Completed ? [
-    { key: "reverse", label: "Hủy phiếu (đảo tồn kho)", icon: <Undo2 />, variant: "outline", onClick: () => onCancel(receipt) },
   ] : [];
-
-  if (receipt.status === ReceiptStatus.Completed && onLocate) actions.push({key:LocationAction.Shelf,label:"Đưa hàng lên kệ",icon:<MapPin/>,onClick:()=>onLocate(receipt)});
 
   return (
     <ViewDialog open onOpenChange={(o) => !o && onClose()}
