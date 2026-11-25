@@ -1,5 +1,8 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import * as express from "express";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { AppModule } from "./app.module";
 import { appOrigins } from "./config";
 import { ApiErrorFilter } from "./admin/api-error.filter";
@@ -8,6 +11,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api");
+
+  // Phục vụ các tệp upload tĩnh dưới /api/uploads
+  const uploadDir = path.resolve(process.cwd(), "uploads");
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+  app.use("/api/uploads", express.static(uploadDir, { maxAge: "7d" }));
+
   app.enableCors({
     origin: true,
     credentials: true,
@@ -20,8 +31,10 @@ async function bootstrap() {
       "Origin",
     ],
   });
-  app.use((_request: IncomingMessage, response: ServerResponse, next: () => void) => {
-    response.setHeader("Cache-Control", "no-store");
+  app.use((request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    if (!request.url?.startsWith("/api/uploads")) {
+      response.setHeader("Cache-Control", "no-store");
+    }
     next();
   });
   app.useGlobalFilters(new ApiErrorFilter());

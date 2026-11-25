@@ -1,4 +1,5 @@
-import { Package } from "lucide-react";
+import { useState } from "react";
+import placeholderImage from "@/assets/product-placeholder.png";
 import { ViewDialog, type ViewAction, type ViewField, type ViewTab } from "@/components/common";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { PRODUCT_STATUS_LABEL, PRODUCT_STATUS_MAP, PRODUCT_STATUS_TONE, ProductField } from "@/constants/product.constants";
@@ -16,41 +17,66 @@ const attributeColumns: ViewField[] = [
   { key: "priceText", label: "Giá bán" },
 ];
 
+function ProductDetailImagePreview({ src }: { src?: string | null | undefined }) {
+  const trimmed = src?.trim();
+  const validSrc = trimmed && trimmed !== "null" && trimmed !== "undefined" ? trimmed : null;
+  const [failed, setFailed] = useState(false);
+
+  if (!validSrc) {
+    return (
+      <div className="flex items-center gap-3.5 rounded-xl border border-dashed border-border/80 bg-muted/20 px-3.5 py-3">
+        <img
+          src={placeholderImage}
+          alt="Chưa có ảnh"
+          className="h-10 w-auto object-contain shrink-0"
+        />
+        <p className="text-xs text-muted-foreground">
+          Chưa có ảnh sản phẩm (bấm nút <span className="font-medium text-foreground">&quot;Chỉnh sửa&quot;</span> bên dưới để tải ảnh lên)
+        </p>
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <div className="flex items-center gap-3.5 rounded-xl border border-dashed border-destructive/40 bg-destructive-soft/10 px-3.5 py-3">
+        <img
+          src={placeholderImage}
+          alt="Lỗi tải ảnh"
+          className="h-10 w-auto object-contain shrink-0"
+        />
+        <div className="text-xs text-muted-foreground space-y-0.5">
+          <p className="font-medium text-destructive">Không thể tải ảnh sản phẩm</p>
+          <p className="text-[11px]">Đường dẫn ảnh bị lỗi hoặc không khả dụng trên máy chủ.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-4">
+      <a href={validSrc} target="_blank" rel="noreferrer" title="Bấm để xem ảnh phóng to">
+        <img
+          src={validSrc}
+          alt="Ảnh sản phẩm"
+          onError={() => setFailed(true)}
+          className="size-20 rounded-xl border border-border object-cover shadow-2xs hover:opacity-90 transition-opacity bg-muted cursor-pointer"
+        />
+      </a>
+      <div className="text-xs text-muted-foreground space-y-0.5">
+        <p className="font-medium text-foreground">Ảnh đại diện sản phẩm</p>
+        <p className="text-[11px]">Bấm vào ảnh để mở xem toàn màn hình</p>
+      </div>
+    </div>
+  );
+}
+
 const infoFields: ViewField[] = [
   {
     key: ProductField.Image,
     label: "Ảnh sản phẩm",
     layout: { columns: 12 },
-    render: ({ data }) => {
-      const img = data[ProductField.Image] as string | undefined;
-      if (!img) {
-        return (
-          <div className="flex items-center gap-3 rounded-xl border border-dashed border-border/80 bg-muted/20 px-3.5 py-3">
-            <div className="grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground/60 shrink-0">
-              <Package className="size-5" />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Chưa có ảnh sản phẩm (bấm nút <span className="font-medium text-foreground">&quot;Chỉnh sửa&quot;</span> bên dưới để tải ảnh lên)
-            </p>
-          </div>
-        );
-      }
-      return (
-        <div className="flex items-center gap-4">
-          <a href={img} target="_blank" rel="noreferrer" title="Bấm để xem ảnh phóng to">
-            <img
-              src={img}
-              alt="Ảnh sản phẩm"
-              className="size-20 rounded-xl border border-border object-cover shadow-2xs hover:opacity-90 transition-opacity bg-muted cursor-pointer"
-            />
-          </a>
-          <div className="text-xs text-muted-foreground space-y-0.5">
-            <p className="font-medium text-foreground">Ảnh đại diện sản phẩm</p>
-            <p className="text-[11px]">Bấm vào ảnh để mở xem toàn màn hình</p>
-          </div>
-        </div>
-      );
-    },
+    render: ({ data }) => <ProductDetailImagePreview src={data[ProductField.Image] as string | undefined} />,
   },
   { key: "status", label: "Trạng thái", type: "status", statusMap: PRODUCT_STATUS_MAP },
   { key: "productTypeName", label: "Loại hàng hóa" },

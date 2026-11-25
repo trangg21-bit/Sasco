@@ -16,7 +16,12 @@ const columns: TableColumn<Product>[] = [
     key: key("image"),
     title: "Ảnh sản phẩm",
     sortable: false,
-    render: (p) => <ProductThumbnail name={p.name} sku={p.code} image={p.image} />,
+    align: "center",
+    render: (p) => (
+      <div className="flex items-center justify-center">
+        <ProductThumbnail name={p.name} sku={p.code} image={p.image} />
+      </div>
+    ),
   },
   { key: key("name"), title: "Tên sản phẩm", maxLength: 40 },
   { key: key("productTypeName"), title: "Loại hàng hóa", render: (p) => p.productTypeName },

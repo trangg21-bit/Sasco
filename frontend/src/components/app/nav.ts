@@ -60,7 +60,6 @@ export const navItems = [
 
   { to: AppRoute.Pos, label: "Bán hàng miễn thuế", icon: ShoppingCart, section: NavSection.Sales, permissions: [Permission.PosSell] },
   { to: AppRoute.PosOrders, label: "Lịch sử đơn hàng", icon: Receipt, section: NavSection.Sales, permissions: [Permission.PosSell] },
-  { to: AppRoute.PosPayments, label: "Nhật ký thanh toán", icon: CreditCard, section: NavSection.Sales, permissions: [Permission.PosSell] },
 
   { to: AppRoute.ProductTypes, label: "Loại hàng hóa", icon: Shapes, section: NavSection.Catalog, parent: NavGroupKey.Categories, permissions: [Permission.CategoriesRead, Permission.CategoriesWrite] },
   { to: AppRoute.ProductGroups, label: "Nhóm hàng hóa", icon: FolderTree, section: NavSection.Catalog, parent: NavGroupKey.Categories, permissions: [Permission.CategoriesRead, Permission.CategoriesWrite] },
@@ -91,6 +90,7 @@ const unlistedPageTitles: Record<string, string> = {
   [AppRoute.Suppliers]: "Nhà cung cấp",
   [AppRoute.Reports]: "Báo cáo",
   [AppRoute.Skus]: "Quản lý SKU",
+  [AppRoute.PosPayments]: "Nhật ký thanh toán",
 };
 
 export const pageTitle = (path: string) =>

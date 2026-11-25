@@ -1,5 +1,7 @@
 import { useRef, useState, useMemo } from "react";
-import { Receipt, Eye, Printer, Ban, FileText } from "lucide-react";
+import { Receipt, Eye, Printer, Ban, FileText, ShoppingCart, CreditCard } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { OrderPaymentsDialog } from "./components/OrderPaymentsDialog";
 import { SubHeader, CommonTable, FilterBar, ConfirmDialog, type CommonTableHandle, type FilterField, type FilterValues, type RowAction, type TableColumn } from "@/components/common";
 import { Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -33,13 +35,14 @@ export interface OrderItemRow {
 }
 
 const STATUS_LABELS: Record<string, string> = {
-  [PosOrderStatus.Draft]: "Đang tạo đơn",
+  [PosOrderStatus.Draft]: "Lưu nháp",
   [PosOrderStatus.PendingPayment]: "Chờ thanh toán",
   [PosOrderStatus.Paid]: "Đã thanh toán",
   [PosOrderStatus.Cancelled]: "Đã hủy",
 };
 
 export function PosOrdersPage() {
+  const navigate = useNavigate();
   const { warehouse } = useWorkspace();
   const activeWarehouseId = warehouse !== "all" ? warehouse : "";
 
@@ -51,6 +54,7 @@ export function PosOrdersPage() {
   const [receiptOrder, setReceiptOrder] = useState<SalesOrderView | null>(null);
   const [printMode, setPrintMode] = useState<"invoice" | "receipt">("receipt");
   const [cancellingOrder, setCancellingOrder] = useState<OrderItemRow | null>(null);
+  const [selectedPaymentOrder, setSelectedPaymentOrder] = useState<OrderItemRow | null>(null);
 
   const handleCancelOrder = async () => {
     if (!cancellingOrder) return;
@@ -80,8 +84,8 @@ export function PosOrdersPage() {
       options: [
         { value: "all", label: "Tất cả trạng thái" },
         { value: PosOrderStatus.Paid, label: "Đã thanh toán" },
+        { value: PosOrderStatus.Draft, label: "Lưu nháp" },
         { value: PosOrderStatus.PendingPayment, label: "Chờ thanh toán" },
-        { value: PosOrderStatus.Draft, label: "Đang tạo đơn" },
         { value: PosOrderStatus.Cancelled, label: "Đã hủy" },
       ],
     },
@@ -187,6 +191,19 @@ export function PosOrdersPage() {
       onClick: (r) => openDetail(r.id),
     },
     {
+      key: "payments",
+      label: "Nhật ký thanh toán",
+      icon: <CreditCard />,
+      onClick: (r) => setSelectedPaymentOrder(r),
+    },
+    {
+      key: "resume",
+      label: "Tiếp tục bán hàng tại POS",
+      icon: <ShoppingCart />,
+      hide: (r) => r.status !== PosOrderStatus.Draft && r.status !== PosOrderStatus.PendingPayment,
+      onClick: (r) => void navigate({ to: "/pos", search: { orderId: r.id } }),
+    },
+    {
       key: "invoice",
       label: "In hóa đơn",
       icon: <FileText />,
@@ -230,12 +247,13 @@ export function PosOrdersPage() {
           actions={rowActions}
           onRowClick={(r) => openDetail(r.id)}
           fetcher={async (req) => {
+            const r = req as Record<string, any>;
             const p = pageOf(req);
             const params = new URLSearchParams();
             params.set("page", String(p.page));
             params.set("pageSize", String(p.pageSize));
-            if (req.q?.trim()) params.set("q", req.q.trim());
-            if (req.status && req.status !== "all") params.set("status", String(req.status));
+            if (typeof r["q"] === "string" && r["q"].trim()) params.set("q", r["q"].trim());
+            if (typeof r["status"] === "string" && r["status"] !== "all") params.set("status", r["status"]);
             if (activeWarehouseId) params.set("warehouseId", activeWarehouseId);
 
             const res = await api<{ items: OrderItemRow[]; total: number; page: number; pageSize: number }>(
@@ -248,7 +266,7 @@ export function PosOrdersPage() {
 
       {/* Chi tiết đơn hàng Dialog */}
       <Dialog open={!!selectedOrderId} onOpenChange={(open) => !open && setSelectedOrderId(null)}>
-        <DialogContent className="max-w-4xl max-h-[88vh] overflow-y-auto sm:rounded-2xl border border-slate-200 shadow-xl">
+        <DialogContent className="max-w-4xl max-h-[88vh] overflow-y-auto sm:rounded-2xl border border-slate-200 shadow-xl outline-none focus:outline-none focus-visible:outline-none">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between pr-8">
               <span className="text-base font-bold text-slate-900">Chi tiết đơn hàng {orderDetail?.code}</span>
@@ -323,15 +341,15 @@ export function PosOrdersPage() {
                       {orderDetail.lines.map((l) => (
                         <tr key={l.id}>
                           <td className="py-2.5 px-3">
-                            <p className="font-medium text-slate-900">{l.productName}</p>
+                            <p className="font-medium text-slate-900">{l.skuName}</p>
                             <p className="font-mono text-[11px] text-muted-foreground">
-                              SKU: {l.skuCode} {l.barcode ? `· Barcode: ${l.barcode}` : ""}
+                              SKU: {l.skuCode}
                             </p>
-                            {l.tags && l.tags.length > 0 && (
+                            {l.epcs && l.epcs.length > 0 && (
                               <div className="mt-1 flex flex-wrap gap-1">
-                                {l.tags.map((t) => (
-                                  <span key={t.id} className="font-mono text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200">
-                                    {t.epc}
+                                {l.epcs.map((epc) => (
+                                  <span key={epc} className="font-mono text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200">
+                                    {epc}
                                   </span>
                                 ))}
                               </div>
@@ -412,24 +430,35 @@ export function PosOrdersPage() {
 
           <DialogFooter className="mt-4 gap-2">
             {orderDetail && (orderDetail.status === PosOrderStatus.Draft || orderDetail.status === PosOrderStatus.PendingPayment) && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-destructive hover:bg-destructive/10 border-destructive/30 mr-auto"
-                onClick={async () => {
-                  try {
-                    await api<SalesOrderView>(`/pos/orders/${orderDetail.id}/cancel`, "POST");
-                    toast.success(`Đã hủy đơn hàng ${orderDetail.code}`);
-                    setSelectedOrderId(null);
-                    table.current?.reloadCurrentPage();
-                  } catch (e: any) {
-                    toast.error(e.message ?? "Không thể hủy đơn");
-                  }
-                }}
-              >
-                <Ban className="size-4 mr-1.5" /> Hủy đơn này
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive hover:bg-destructive/10 border-destructive/30 mr-auto"
+                  onClick={async () => {
+                    try {
+                      await api<SalesOrderView>(`/pos/orders/${orderDetail.id}/cancel`, "POST");
+                      toast.success(`Đã hủy đơn hàng ${orderDetail.code}`);
+                      setSelectedOrderId(null);
+                      table.current?.reloadCurrentPage();
+                    } catch (e: any) {
+                      toast.error(e.message ?? "Không thể hủy đơn");
+                    }
+                  }}
+                >
+                  <Ban className="size-4 mr-1.5" /> Hủy đơn này
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  className="bg-[#1657CB] hover:bg-[#1249AF] text-white font-semibold shadow-xs"
+                  onClick={() => void navigate({ to: "/pos", search: { orderId: orderDetail.id } })}
+                >
+                  <ShoppingCart className="size-4 mr-1.5" /> Tiếp tục bán hàng tại POS
+                </Button>
+              </>
             )}
             {orderDetail?.status === PosOrderStatus.Paid && (
               <>
@@ -483,6 +512,13 @@ export function PosOrdersPage() {
         description={`Đơn hàng (${new Intl.NumberFormat("vi-VN").format(cancellingOrder?.totalAmount ?? 0)} ₫) sẽ được chuyển sang trạng thái "Đã hủy".`}
         confirmLabel="Hủy đơn hàng"
         onConfirm={handleCancelOrder}
+      />
+
+      {/* Nhật ký thanh toán đơn hàng */}
+      <OrderPaymentsDialog
+        order={selectedPaymentOrder}
+        open={!!selectedPaymentOrder}
+        onOpenChange={(open) => !open && setSelectedPaymentOrder(null)}
       />
     </>
   );

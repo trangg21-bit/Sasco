@@ -41,6 +41,7 @@ export const posOrderListQuery = z.object({
 
 export const posPaymentListQuery = z.object({
   q: optionalText(),
+  orderId: z.string().uuid().optional(),
   warehouseId: z.string().uuid().optional(),
   method: z.enum([PosPaymentMethod.Qr, PosPaymentMethod.Card]).optional(),
   status: z.enum([PosPaymentStatus.Pending, PosPaymentStatus.Success, PosPaymentStatus.Failed, PosPaymentStatus.Cancelled]).optional(),

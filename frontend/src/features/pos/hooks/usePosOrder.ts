@@ -1,12 +1,39 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { api } from "@/lib/admin-api";
 import { PosRoute, PosScanStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
 import { toast } from "sonner";
 
-export function usePosOrder() {
+interface UsePosOrderOptions {
+  /** orderId từ URL — khi có, tự động fetch và khôi phục giao dịch */
+  initialOrderId?: string | undefined;
+  /** Callback gọi khi có orderId mới (sau createOrder) để ghi vào URL */
+  onOrderIdChange?: (orderId: string | null) => void;
+}
+
+export function usePosOrder(options: UsePosOrderOptions = {}) {
+  const { initialOrderId, onOrderIdChange } = options;
   const [order, setOrder] = useState<SalesOrderView | null>(null);
   const [loading, setLoading] = useState(false);
   const [scanResults, setScanResults] = useState<ScannedEpcResult[]>([]);
+
+  // Khôi phục giao dịch từ URL khi mount (chỉ chạy 1 lần)
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (restoredRef.current || !initialOrderId) return;
+    restoredRef.current = true;
+    setLoading(true);
+    api<SalesOrderView>(`/pos/orders/${initialOrderId}`)
+      .then((result) => {
+        setOrder(result);
+        toast.info(`Đã khôi phục giao dịch: ${result.code}`);
+      })
+      .catch(() => {
+        toast.warning("Không tìm thấy giao dịch trong URL, vui lòng tạo giao dịch mới.");
+        onOrderIdChange?.(null);
+      })
+      .finally(() => setLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const createOrder = useCallback(async (warehouseId: string, data: Record<string, unknown>) => {
     setLoading(true);
@@ -14,6 +41,7 @@ export function usePosOrder() {
       const result = await api<SalesOrderView>("/pos/orders", "POST", { warehouseId, ...data });
       setOrder(result);
       setScanResults([]);
+      onOrderIdChange?.(result.id);
       toast.success(`Đã tạo giao dịch mới: ${result.code}`);
       return result;
     } catch (e: any) {
@@ -22,7 +50,7 @@ export function usePosOrder() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onOrderIdChange]);
 
   const scanEpcs = useCallback(async (epcs: string[]) => {
     if (!order) return;
@@ -138,6 +166,12 @@ export function usePosOrder() {
     }
   }, [order]);
 
+  const resetOrder = useCallback(() => {
+    setOrder(null);
+    setScanResults([]);
+    onOrderIdChange?.(null);
+  }, [onOrderIdChange]);
+
   const cancelOrder = useCallback(async () => {
     if (!order) return;
     setLoading(true);
@@ -152,10 +186,38 @@ export function usePosOrder() {
     }
   }, [order]);
 
-  const resetOrder = useCallback(() => {
-    setOrder(null);
-    setScanResults([]);
-  }, []);
+  const holdOrder = useCallback(async () => {
+    if (!order) return false;
+    setLoading(true);
+    try {
+      await api<SalesOrderView>(`/pos/orders/${order.id}/hold`, "POST");
+      toast.success(`Đã lưu nháp đơn hàng ${order.code}. Bạn có thể tạo đơn cho khách tiếp theo.`);
+      resetOrder();
+      return true;
+    } catch (e: any) {
+      toast.error(e.message ?? "Không thể lưu nháp đơn hàng");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, [order, resetOrder]);
+
+  const loadOrder = useCallback(async (orderId: string) => {
+    setLoading(true);
+    try {
+      const result = await api<SalesOrderView>(`/pos/orders/${orderId}`);
+      setOrder(result);
+      setScanResults([]);
+      onOrderIdChange?.(result.id);
+      toast.success(`Đã mở lại đơn hàng: ${result.code}`);
+      return result;
+    } catch (e: any) {
+      toast.error(e.message ?? "Không thể tải đơn hàng");
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }, [onOrderIdChange]);
 
   return {
     order,
@@ -169,6 +231,8 @@ export function usePosOrder() {
     checkEpayPayment,
     simulatePayment,
     cancelOrder,
+    holdOrder,
+    loadOrder,
     resetOrder,
   };
 }

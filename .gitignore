@@ -49,3 +49,5 @@ e2e/blob-report/
 *.njsproj
 *.sln
 *.sw?
+uploads/
+backend/uploads/

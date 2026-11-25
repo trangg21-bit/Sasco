@@ -1,5 +1,8 @@
-import { Package } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
+import placeholderImage from "@/assets/product-placeholder.png";
+
+export { placeholderImage };
 
 const tints = [
   "bg-primary-soft text-primary",
@@ -39,46 +42,83 @@ export function NameCell({ name, sub }: { name: string; sub?: string }) {
   );
 }
 
-/** Ô ảnh thu nhỏ sản phẩm: hiển thị ảnh thật nếu có, ngược lại dùng biểu tượng theo nhóm. */
-export function ProductCell({ name, sku, image }: { name: string; sku: string; image?: string | null }) {
+/** Ô ảnh thu nhỏ sản phẩm: hiển thị ảnh thật nếu có, ngược lại dùng ảnh mặc định khi không có ảnh hoặc lỗi tải. */
+export function ProductCell({
+  name,
+  sku,
+  image,
+  className,
+}: {
+  name: string;
+  sku?: string | undefined;
+  image?: string | null | undefined;
+  className?: string | undefined;
+}) {
+  const trimmed = image?.trim();
+  const validImage = trimmed && trimmed !== "null" && trimmed !== "undefined" ? trimmed : null;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const isFailed = Boolean(validImage && failedSrc === validImage);
+  const isPlaceholder = !validImage || isFailed;
+  const src = isPlaceholder ? placeholderImage : validImage;
+
   return (
     <div className="flex items-center gap-3">
-      {image ? (
-        <img
-          src={image}
-          alt={name}
-          className="size-10 shrink-0 rounded-xl object-cover border border-border/70 bg-muted"
-        />
-      ) : (
-        <span
-          className={cn("grid size-10 shrink-0 place-items-center rounded-xl", tints[hash(sku) % 4])}
-        >
-          <Package className="size-5" />
-        </span>
-      )}
+      <img
+        src={src}
+        alt={name}
+        title={name}
+        onError={() => {
+          if (validImage) {
+            setFailedSrc(validImage);
+          }
+        }}
+        className={cn(
+          isPlaceholder
+            ? "h-9 w-auto max-w-11 object-contain"
+            : "size-10 shrink-0 rounded-lg object-cover",
+          className,
+        )}
+      />
       <p className="truncate font-medium">{name}</p>
     </div>
   );
 }
 
-/** Ảnh thu nhỏ sản phẩm cho cột bảng riêng biệt (hiển thị ảnh thật nếu có, ngược lại dùng biểu tượng theo mã sản phẩm). */
-export function ProductThumbnail({ name, sku, image }: { name: string; sku: string; image?: string | null }) {
-  if (image) {
-    return (
-      <img
-        src={image}
-        alt={name}
-        title={name}
-        className="size-10 shrink-0 rounded-xl object-cover border border-border/70 bg-muted shadow-2xs"
-      />
-    );
-  }
+/** Ảnh thu nhỏ sản phẩm cho cột bảng riêng biệt (hiển thị ảnh thật nếu có, ngược lại dùng ảnh mặc định khi không có ảnh hoặc lỗi tải). */
+export function ProductThumbnail({
+  name,
+  sku,
+  image,
+  className,
+}: {
+  name: string;
+  sku?: string | undefined;
+  image?: string | null | undefined;
+  className?: string | undefined;
+}) {
+  const trimmed = image?.trim();
+  const validImage = trimmed && trimmed !== "null" && trimmed !== "undefined" ? trimmed : null;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const isFailed = Boolean(validImage && failedSrc === validImage);
+  const isPlaceholder = !validImage || isFailed;
+  const src = isPlaceholder ? placeholderImage : validImage;
+
   return (
-    <span
-      className={cn("grid size-10 shrink-0 place-items-center rounded-xl", tints[hash(sku) % 4])}
+    <img
+      src={src}
+      alt={name}
       title={name}
-    >
-      <Package className="size-5" />
-    </span>
+      onError={() => {
+        if (validImage) {
+          setFailedSrc(validImage);
+        }
+      }}
+      className={cn(
+        isPlaceholder
+          ? "h-9 w-auto max-w-11 object-contain mx-auto"
+          : "size-10 shrink-0 rounded-lg object-cover mx-auto",
+        className,
+      )}
+    />
   );
 }

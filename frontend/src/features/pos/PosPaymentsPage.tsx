@@ -34,7 +34,11 @@ const STATUS_LABELS: Record<string, string> = {
   [PosPaymentStatus.Pending]: "Đang xử lý",
 };
 
-export function PosPaymentsPage() {
+export interface PosPaymentsPageProps {
+  embedded?: boolean;
+}
+
+export function PosPaymentsPage({ embedded = false }: PosPaymentsPageProps = {}) {
   const { warehouse } = useWorkspace();
   const activeWarehouseId = warehouse !== "all" ? warehouse : "";
 
@@ -164,12 +168,14 @@ export function PosPaymentsPage() {
 
   return (
     <>
-      <SubHeader
-        title="Nhật ký thanh toán POS"
-        description="Theo dõi và đối soát toàn bộ các lần quét mã QR ví điện tử và quẹt thẻ ngân hàng tại quầy POS"
-        icon={<CreditCard className="size-5.5 text-white" />}
-        actions={[]}
-      />
+      {!embedded && (
+        <SubHeader
+          title="Nhật ký thanh toán POS"
+          description="Theo dõi và đối soát toàn bộ các lần quét mã QR ví điện tử và quẹt thẻ ngân hàng tại quầy POS"
+          icon={<CreditCard className="size-5.5 text-white" />}
+          actions={[]}
+        />
+      )}
 
       <Panel>
         <FilterBar filters={filterFields} onSearch={setFilters} />
@@ -180,13 +186,14 @@ export function PosPaymentsPage() {
           params={{ ...filters, warehouseId: activeWarehouseId }}
           minWidth={1040}
           fetcher={async (req) => {
+            const r = req as Record<string, any>;
             const p = pageOf(req);
             const params = new URLSearchParams();
             params.set("page", String(p.page));
             params.set("pageSize", String(p.pageSize));
-            if (req.q?.trim()) params.set("q", req.q.trim());
-            if (req.method && req.method !== "all") params.set("method", String(req.method));
-            if (req.status && req.status !== "all") params.set("status", String(req.status));
+            if (typeof r["q"] === "string" && r["q"].trim()) params.set("q", r["q"].trim());
+            if (typeof r["method"] === "string" && r["method"] !== "all") params.set("method", r["method"]);
+            if (typeof r["status"] === "string" && r["status"] !== "all") params.set("status", r["status"]);
             if (activeWarehouseId) params.set("warehouseId", activeWarehouseId);
 
             const res = await api<{ items: PaymentItemRow[]; total: number; page: number; pageSize: number }>(

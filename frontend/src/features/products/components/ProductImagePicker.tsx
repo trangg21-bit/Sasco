@@ -1,9 +1,11 @@
 import { useRef, useState } from "react";
-import { Check, CheckCircle2, ImagePlus, Link2, Trash2, Upload, X } from "lucide-react";
+import { Check, CheckCircle2, ImagePlus, Link2, Loader2, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import placeholderImage from "@/assets/product-placeholder.png";
+import { productService } from "@/services/product.service";
 
 interface ProductImagePickerProps {
   value?: string | null | undefined;
@@ -53,14 +55,28 @@ export function ProductImagePicker({ value, onChange, disabled }: ProductImagePi
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [urlValue, setUrlValue] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const handleFile = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Chỉ hỗ trợ tệp định dạng ảnh (PNG, JPG, WebP).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Kích thước tệp vượt quá 5 MB.");
+      return;
+    }
+
     try {
-      const dataUrl = await processImageFile(file);
-      onChange(dataUrl);
+      setUploading(true);
+      const res = await productService.uploadImage(file);
+      onChange(res.url);
       setShowUrlInput(false);
+      toast.success("Đã tải ảnh lên máy chủ backend thành công.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Không thể tải ảnh.");
+      toast.error(err instanceof Error ? err.message : "Không thể tải ảnh lên máy chủ.");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -92,19 +108,30 @@ export function ProductImagePicker({ value, onChange, disabled }: ProductImagePi
 
       {value ? (
         /* Đã có ảnh: Hiển thị preview */
-        <div className="flex items-center gap-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 p-3">
-          <img
-            src={value}
-            alt="Xem trước ảnh sản phẩm"
-            className="size-16 shrink-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white object-cover shadow-2xs"
-          />
-          <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 p-3.5">
+          <a
+            href={value}
+            target="_blank"
+            rel="noreferrer"
+            title="Bấm để xem ảnh kích thước đầy đủ"
+            className="shrink-0 group relative cursor-pointer"
+          >
+            <img
+              src={value}
+              alt="Xem trước ảnh sản phẩm"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = placeholderImage;
+              }}
+              className="size-24 sm:size-28 rounded-xl border border-slate-200 dark:border-slate-700 bg-white object-cover shadow-xs group-hover:opacity-90 transition-opacity"
+            />
+          </a>
+          <div className="min-w-0 flex-1 space-y-1">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="size-3.5" />
+              <CheckCircle2 className="size-4" />
               Đã chọn ảnh sản phẩm
             </p>
-            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-              {value.startsWith("data:") ? "Ảnh tải lên từ thiết bị" : value}
+            <p className="text-[11px] text-muted-foreground">
+              Bấm vào ảnh để xem kích thước đầy đủ
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -112,12 +139,12 @@ export function ProductImagePicker({ value, onChange, disabled }: ProductImagePi
               type="button"
               variant="outline"
               size="sm"
-              disabled={disabled}
+              disabled={disabled || uploading}
               onClick={() => fileInputRef.current?.click()}
               className="h-8 text-xs font-medium"
             >
-              <Upload className="size-3.5 mr-1" />
-              Đổi ảnh
+              {uploading ? <Loader2 className="size-3.5 mr-1 animate-spin" /> : <Upload className="size-3.5 mr-1" />}
+              {uploading ? "Đang tải..." : "Đổi ảnh"}
             </Button>
             <Button
               type="button"
@@ -217,18 +244,18 @@ export function ProductImagePicker({ value, onChange, disabled }: ProductImagePi
               type="button"
               variant="outline"
               size="sm"
-              disabled={disabled}
+              disabled={disabled || uploading}
               onClick={() => fileInputRef.current?.click()}
               className="h-8 text-xs font-medium"
             >
-              <Upload className="size-3.5 mr-1" />
-              Chọn tệp
+              {uploading ? <Loader2 className="size-3.5 mr-1 animate-spin" /> : <Upload className="size-3.5 mr-1" />}
+              {uploading ? "Đang tải lên..." : "Chọn tệp"}
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              disabled={disabled}
+              disabled={disabled || uploading}
               onClick={() => setShowUrlInput(true)}
               className="h-8 text-xs text-muted-foreground hover:text-slate-900"
               title="Nhập đường dẫn URL ảnh"

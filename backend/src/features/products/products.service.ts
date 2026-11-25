@@ -5,6 +5,7 @@ import { readSheetRows } from "../../common/excel";
 import { auditColumns, notDeleted, softDelete, softDeleteColumns, updateAudit } from "../../common/entities";
 import { likeContains, offsetOf, orderBy, Page } from "../../common/pagination";
 import { DatabaseService } from "../../database.service";
+import { StorageService, UploadedFileDto } from "../../common/storage.service";
 import { CategoriesService } from "../categories/categories.service";
 import { CategoryKind, CategoryOption } from "../categories/entities/category.entity";
 import { SkusService } from "../skus/skus.service";
@@ -45,7 +46,12 @@ export class ProductsService {
     private readonly db: DatabaseService,
     private readonly categories: CategoriesService,
     private readonly skus: SkusService,
+    private readonly storage: StorageService,
   ) {}
+
+  uploadImage(file: UploadedFileDto): Promise<string> {
+    return this.storage.uploadProductImage(file);
+  }
 
   /* ───────────── Đọc ───────────── */
 

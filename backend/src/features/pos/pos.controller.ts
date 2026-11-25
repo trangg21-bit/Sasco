@@ -64,6 +64,11 @@ export class PosController {
     return this.service.cancelOrder(req.user, id);
   }
 
+  @Post("orders/:id/hold") @RequirePermission(Permission.PosSell)
+  holdOrder(@Req() req: AuthRequest, @Param("id") id: string) {
+    return this.service.holdOrder(req.user, id);
+  }
+
   @Get("orders/:id/receipt") @RequirePermission(Permission.PosSell)
   getReceipt(@Req() req: AuthRequest, @Param("id") id: string) {
     return this.service.getReceipt(req.user, id);

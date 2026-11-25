@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   CARINA_SERIAL_OPTIONS,
   CarinaReport,
@@ -179,18 +180,20 @@ export function useGateSerialReader({
         }
       }
     } catch (err: unknown) {
-      if (
-        mountedRef.current &&
-        !current.stop &&
-        !(err instanceof DOMException && err.name === "NotFoundError")
-      ) {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : "Lỗi kết nối thiết bị qua cổng serial.";
-        setError(
-          `${msg}. Cổng có thể đang được Hercules, Carina Control hoặc tab SASCO khác sử dụng; cũng có thể thiết bị/driver vừa ngắt kết nối. Đóng kết nối ở nơi khác rồi chọn lại đầu chuyển USB-to-Serial hiện có trên Windows.`,
-        );
+      if (mountedRef.current && !current.stop) {
+        if (err instanceof DOMException && err.name === "NotFoundError") {
+          const msg = "Chưa chọn cổng hoặc không tìm thấy thiết bị cổng an ninh RFID. Vui lòng cắm cáp kết nối và thử lại.";
+          setError(msg);
+          toast.error(msg);
+        } else {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : "Lỗi kết nối thiết bị qua cổng serial.";
+          const fullMsg = `${msg}. Cổng có thể đang được ứng dụng khác sử dụng hoặc thiết bị chưa cắm cáp.`;
+          setError(fullMsg);
+          toast.error(fullMsg);
+        }
       }
     } finally {
       if (uiTimer !== undefined) clearTimeout(uiTimer);

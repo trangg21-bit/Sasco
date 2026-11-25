@@ -404,10 +404,8 @@ export async function api<T>(route: string, method?: string, data?: unknown): Pr
   if (!response.ok) {
     if (response.status === 401 && route !== ApiRoute.Login)
       window.dispatchEvent(new Event(AppEvent.SessionExpired));
-    const msg =
-      typeof body.message === "string" && body.message.trim()
-        ? body.message.trim()
-        : response.statusText || `Lỗi máy chủ (${response.status})`;
+    const bodyMsg = typeof body["message"] === "string" ? body["message"].trim() : "";
+    const msg = bodyMsg || response.statusText || `Lỗi máy chủ (${response.status})`;
     throw new ApiError(msg, response.status);
   }
   return body as T;
@@ -443,6 +441,7 @@ export interface ScannedEpcResult {
   skuName?: string;
   unit?: string | null;
   unitPrice?: number;
+  productImage?: string | null | undefined;
   tagId?: string;
   tagStatus?: typeof RfidStatus[keyof typeof RfidStatus];
   warehouseId?: string | null;
@@ -458,6 +457,7 @@ export interface SalesOrderLineView {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  productImage?: string | null | undefined;
   epcs: string[];
   rfidTags: { epc: string; status: typeof RfidStatus[keyof typeof RfidStatus]; tagId: string }[];
 }

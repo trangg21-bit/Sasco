@@ -295,6 +295,7 @@
 @utility modal-content {
   will-change: transform, opacity;
   backface-visibility: hidden;
+  outline: none;
   &[data-state="open"] { animation: modal-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
   &[data-state="closed"] { animation: modal-out 120ms ease-in both; }
 }

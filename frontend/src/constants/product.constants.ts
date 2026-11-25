@@ -9,6 +9,7 @@ export enum ProductApi {
   ImportTemplate = "/products/import-template",
   Import = "/products/import",
   ImportCommit = "/products/import/commit",
+  UploadImage = "/products/upload-image",
 }
 
 export enum ProductAction {

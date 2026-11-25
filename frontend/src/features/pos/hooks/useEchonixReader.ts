@@ -197,7 +197,11 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
         setConnecting(false);
       }
       if (cause instanceof DOMException && cause.name === "NotFoundError") {
-        toast.info("Đã đóng hộp thoại chọn cổng hoặc chưa chọn thiết bị.");
+        const msg = "Chưa chọn cổng hoặc không tìm thấy đầu đọc RFID bàn. Vui lòng cắm cáp USB thiết bị và thử lại.";
+        if (mountedRef.current) {
+          setError(msg);
+        }
+        toast.error(msg);
       } else {
         const message = cause instanceof Error ? cause.message : "Không kết nối được đầu đọc.";
         const fullMsg = `${message} (Hãy kiểm tra cáp USB hoặc tắt ứng dụng/tab khác đang giữ cổng COM)`;

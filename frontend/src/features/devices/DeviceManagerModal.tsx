@@ -197,8 +197,7 @@ export function DeviceManagerModal() {
                   size="sm"
                   onClick={() => {
                     void refetchDevices();
-                    void passport.check();
-                    void rfidDesktop.connect();
+                    void passport.check(false);
                   }}
                   className="h-8 text-xs font-medium text-slate-700 dark:text-slate-200"
                 >
@@ -507,7 +506,7 @@ export function DeviceManagerModal() {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  onClick={() => void passport.check()}
+                                  onClick={() => void passport.check(true)}
                                   className="h-7 text-xs"
                                 >
                                   Kiểm tra
@@ -762,7 +761,7 @@ export function DeviceManagerModal() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => void passport.check()}
+                        onClick={() => void passport.check(true)}
                         className="text-xs h-8"
                       >
                         <RefreshCw className="size-3 mr-1" />

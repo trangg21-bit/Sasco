@@ -46,6 +46,15 @@ export class ProductsController {
   @Post("import/commit") @RequirePermission(Permission.ProductsWrite)
   importCommit(@Req() req: AuthRequest, @Body() body: unknown) { return this.service.importCommit(req.user, importCommitSchema.parse(body).rows); }
 
+  /** Tải ảnh sản phẩm lên backend, trả về URL tĩnh. */
+  @Post("upload-image") @RequirePermission(Permission.ProductsWrite)
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
+  async uploadImage(@UploadedFile() file: { buffer: Buffer; originalname: string; mimetype: string } | undefined) {
+    if (!file) throw new BadRequestException("Chưa chọn file ảnh.");
+    const url = await this.service.uploadImage(file);
+    return { url };
+  }
+
   @Get(":id") @RequirePermission(Permission.ProductsRead)
   get(@Param("id") id: string) { return this.service.get(productIdSchema.parse(id)); }
 

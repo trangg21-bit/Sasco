@@ -2,9 +2,9 @@ import { useState } from "react";
 import { AlertTriangle, Check, Pencil, Trash2, X, ScanLine, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Panel } from "@/components/app/PageHeader";
-import { PosScanStatus, RfidStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
+import { StatusBadge } from "@/components/app/StatusBadge";
+import { ProductThumbnail } from "@/components/app/Avatar";
+import { PosOrderStatus, PosScanStatus, RfidStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
 import { useDeviceManager } from "@/features/devices";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +16,7 @@ interface OrderLinesProps {
   onRemove: (epc: string, tagId: string | undefined, includedInOrder: boolean) => void;
   onEdit: (oldEpc: string, newEpc: string) => void;
   reader?: { connected: boolean; connecting?: boolean; error?: string | null };
+  footer?: React.ReactNode | undefined;
 }
 
 const rfidStatusLabels: Record<string, string> = {
@@ -26,11 +27,17 @@ const rfidStatusLabels: Record<string, string> = {
   [RfidStatus.Void]: "Ngưng sử dụng",
 };
 
-export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEdit, reader: readerProp }: OrderLinesProps) {
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  [PosOrderStatus.Draft]: "Đang tạo đơn",
+  [PosOrderStatus.PendingPayment]: "Chờ thanh toán",
+  [PosOrderStatus.Paid]: "Đã thanh toán",
+  [PosOrderStatus.Cancelled]: "Đã hủy",
+};
+
+export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEdit, reader: readerProp, footer }: OrderLinesProps) {
   const [editingEpc, setEditingEpc] = useState<string | null>(null);
   const [editedValue, setEditedValue] = useState("");
   const [scanInput, setScanInput] = useState("");
-  const [showBulk, setShowBulk] = useState(false);
   const { rfidDesktop, openDeviceManager } = useDeviceManager();
   const reader = readerProp ?? rfidDesktop;
   const formatMoney = (amount: number) =>
@@ -68,6 +75,7 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
           skuName: line.skuName,
           unit: line.unit ?? null,
           unitPrice: line.unitPrice,
+          productImage: line.productImage ?? null,
           tagId: tag.tagId,
         });
       }
@@ -77,22 +85,31 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
   const orderEpcs = new Set(order.lines.flatMap((line) => line.epcs));
   const invalidCount = scannedRows.filter((item) => !orderEpcs.has(item.epc) && item.status === PosScanStatus.Rejected).length;
 
-  return (
-    <Panel
-      title="Danh sách sản phẩm"
-      action={
+  const header = (
+    <header className="flex items-center justify-between gap-3 border-b border-slate-200/70 bg-slate-50/50 px-5 py-4">
+      <div className="flex items-center gap-2">
+        <h2 className="text-sm font-semibold text-slate-800">Danh sách sản phẩm</h2>
+        <span className="font-mono text-xs font-normal text-muted-foreground">({order.code})</span>
+      </div>
+      <div className="flex items-center gap-2.5">
         <span className="text-xs text-muted-foreground font-medium">
           Trong đơn: <strong className="text-foreground">{totalQty}</strong> món · Đã quét: <strong className="text-foreground">{scannedRows.length}</strong> mã RFID
         </span>
-      }
-    >
+        <StatusBadge status={ORDER_STATUS_LABELS[order.status] || order.status} />
+      </div>
+    </header>
+  );
+
+  return (
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-xs">
+      {header}
       {/* Thanh quét mã tích hợp trực tiếp trên danh sách - Thu ngân không phải cuộn trang */}
       {isOrderEditable && onScan && (
         <div className="p-3 bg-slate-50 border-b border-slate-200/80 space-y-2">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <Input
-                placeholder="Quét hoặc nhập mã RFID (nhấn Enter để thêm)..."
+                placeholder="Quét hoặc nhập mã RFID"
                 value={scanInput}
                 onChange={(e) => setScanInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -132,39 +149,7 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
               <Radio className={cn("size-3.5 mr-1.5", reader.connected ? "text-emerald-600 animate-pulse" : "text-muted-foreground")} />
               {reader.connected ? "RFID: Đang sẵn sàng" : "Quản lý RFID..."}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 text-xs text-muted-foreground hover:text-foreground"
-              onClick={() => setShowBulk(!showBulk)}
-              title="Mở rộng hộp dán nhiều mã RFID"
-            >
-              {showBulk ? "Thu gọn hộp dán" : "Dán nhiều mã ▾"}
-            </Button>
           </div>
-
-          {showBulk && (
-            <div className="pt-1.5 space-y-2">
-              <Textarea
-                placeholder="Dán danh sách mã RFID (xuống dòng hoặc ngăn cách bằng dấu phẩy)..."
-                value={scanInput}
-                onChange={(e) => setScanInput(e.target.value)}
-                className="font-mono text-xs h-20 uppercase resize-none bg-white"
-                disabled={loading}
-              />
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>
-                  Đã nhận diện: <strong className="text-foreground">{scanInput.split(/[\r\n,\s]+/).filter(Boolean).length}</strong> mã
-                </span>
-                {scanInput && (
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setScanInput("")} className="h-6 text-xs px-2 text-rose-600 hover:text-rose-700">
-                    Xóa trắng
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -182,10 +167,11 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
               </div>
             )}
             <div className="overflow-x-auto max-h-[380px] overflow-y-auto border border-slate-200/80 rounded-lg">
-          <table className="w-full min-w-[900px] text-left text-xs">
+              <table className="w-full min-w-[900px] text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200/70 text-slate-600 font-medium">
                   <tr>
                     <th className="py-2.5 px-3">Mã RFID</th>
+                    <th className="py-2.5 px-3 text-center whitespace-nowrap w-14">Ảnh</th>
                     <th className="py-2.5 px-3">Sản phẩm</th>
                     <th className="py-2.5 px-3 text-center whitespace-nowrap">Trạng thái RFID</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Kết quả</th>
@@ -198,128 +184,141 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
                     const includedInOrder = orderEpcs.has(item.epc);
                     const isInvalid = !includedInOrder && item.status === PosScanStatus.Rejected;
                     return (
-                    <tr key={item.epc} className={isInvalid ? "bg-rose-50/80 hover:bg-rose-100/80" : "hover:bg-slate-50/50"}>
-                      <td className={`py-3 px-3 font-mono text-[11px] ${isInvalid ? "border-l-4 border-l-rose-500 font-semibold text-rose-900" : ""}`}>{item.epc}</td>
-                      <td className="py-3 px-3">
-                        <div className={`font-medium ${isInvalid ? "text-rose-950" : "text-slate-900"}`}>{item.skuName || "Chưa xác định sản phẩm"}</div>
-                        {item.skuCode && <div className={`font-mono text-[11px] mt-0.5 ${isInvalid ? "text-rose-700" : "text-muted-foreground"}`}>{item.skuCode}</div>}
-                      </td>
-                      <td className="py-3 px-3 text-center">
-                        <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-medium ${
-                          isInvalid
-                            ? "bg-rose-100 text-rose-800 ring-1 ring-rose-300"
-                            : item.tagStatus === RfidStatus.InStock
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-700"
-                        }`}>
-                          {item.tagStatus ? rfidStatusLabels[item.tagStatus] ?? item.tagStatus : "Không tìm thấy mã RFID"}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3">
-                        {includedInOrder ? (
-                          <span className="font-medium text-emerald-700">Đã thêm vào đơn</span>
-                        ) : item.status === PosScanStatus.Accepted ? (
-                          <span className="font-medium text-emerald-700">Đủ điều kiện bán</span>
-                        ) : (
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1 font-semibold text-rose-800">
-                              <AlertTriangle className="size-3.5 shrink-0" /> Không hợp lệ
-                            </div>
-                            <div className="text-[11px] text-rose-700">
-                              {item.reason ? item.reason.replace(/\btem\b/gi, "Mã RFID") : "Không đủ điều kiện bán"}
-                            </div>
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-3 text-right text-slate-700 font-mono whitespace-nowrap min-w-[120px]">
-                        {item.unitPrice ? formatMoney(item.unitPrice) : "-"}
-                      </td>
-                      <td className="py-2 px-3 whitespace-nowrap text-center">
-                        {editingEpc === item.epc ? (
-                          <div className="flex min-w-[220px] items-center gap-1">
-                            <Input
-                              value={editedValue}
-                              onChange={(event) => setEditedValue(event.target.value.toUpperCase())}
-                              className="h-8 font-mono text-[11px]"
-                              aria-label="Mã RFID mới"
-                              disabled={loading}
+                      <tr key={item.epc} className={isInvalid ? "bg-rose-50/80 hover:bg-rose-100/80" : "hover:bg-slate-50/50"}>
+                        <td className={`py-3 px-3 font-mono text-[11px] ${isInvalid ? "border-l-4 border-l-rose-500 font-semibold text-rose-900" : ""}`}>{item.epc}</td>
+                        <td className="py-2 px-2 text-center">
+                          <div className="flex items-center justify-center">
+                            <ProductThumbnail
+                              name={item.skuName || "Sản phẩm"}
+                              sku={item.skuCode}
+                              image={item.productImage}
+                              className="size-10 rounded-lg border border-slate-200/80 bg-slate-50 object-cover"
                             />
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              className="size-8 text-emerald-700"
-                              aria-label="Lưu mã RFID"
-                              disabled={loading || !editedValue.trim() || editedValue.trim().toUpperCase() === item.epc}
-                              onClick={() => {
-                                onEdit(item.epc, editedValue.trim().toUpperCase());
-                                setEditingEpc(null);
-                              }}
-                            >
-                              <Check className="size-4" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              className="size-8"
-                              aria-label="Hủy sửa mã RFID"
-                              disabled={loading}
-                              onClick={() => setEditingEpc(null)}
-                            >
-                              <X className="size-4" />
-                            </Button>
                           </div>
-                        ) : (
-                          <div className="flex items-center justify-center gap-1">
-                            {item.status === PosScanStatus.Rejected && !includedInOrder && (
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className={`font-medium ${isInvalid ? "text-rose-950" : "text-slate-900"}`}>{item.skuName || "Chưa xác định sản phẩm"}</div>
+                          {item.skuCode && <div className={`font-mono text-[11px] mt-0.5 ${isInvalid ? "text-rose-700" : "text-muted-foreground"}`}>{item.skuCode}</div>}
+                        </td>
+                        <td className="py-3 px-3 text-center">
+                          <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-medium ${isInvalid
+                              ? "bg-rose-100 text-rose-800 ring-1 ring-rose-300"
+                              : item.tagStatus === RfidStatus.InStock
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-700"
+                            }`}>
+                            {item.tagStatus ? rfidStatusLabels[item.tagStatus] ?? item.tagStatus : "Không tìm thấy mã RFID"}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3">
+                          {includedInOrder ? (
+                            <span className="font-medium text-emerald-700">Đã thêm vào đơn</span>
+                          ) : item.status === PosScanStatus.Accepted ? (
+                            <span className="font-medium text-emerald-700">Đủ điều kiện bán</span>
+                          ) : (
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-1 font-semibold text-rose-800">
+                                <AlertTriangle className="size-3.5 shrink-0" /> Không hợp lệ
+                              </div>
+                              <div className="text-[11px] text-rose-700">
+                                {item.reason ? item.reason.replace(/\btem\b/gi, "Mã RFID") : "Không đủ điều kiện bán"}
+                              </div>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 text-right text-slate-700 font-mono whitespace-nowrap min-w-[120px]">
+                          {item.unitPrice ? formatMoney(item.unitPrice) : "-"}
+                        </td>
+                        <td className="py-2 px-3 whitespace-nowrap text-center">
+                          {editingEpc === item.epc ? (
+                            <div className="flex min-w-[220px] items-center gap-1">
+                              <Input
+                                value={editedValue}
+                                onChange={(event) => setEditedValue(event.target.value.toUpperCase())}
+                                className="h-8 font-mono text-[11px]"
+                                aria-label="Mã RFID mới"
+                                disabled={loading}
+                              />
                               <Button
                                 type="button"
                                 size="icon"
                                 variant="ghost"
-                                className="size-8 text-slate-600"
-                                aria-label="Chỉnh sửa mã RFID"
-                                title="Sửa mã RFID rồi quét lại"
-                                disabled={loading}
+                                className="size-8 text-emerald-700"
+                                aria-label="Lưu mã RFID"
+                                disabled={loading || !editedValue.trim() || editedValue.trim().toUpperCase() === item.epc}
                                 onClick={() => {
-                                  setEditedValue(item.epc);
-                                  setEditingEpc(item.epc);
+                                  onEdit(item.epc, editedValue.trim().toUpperCase());
+                                  setEditingEpc(null);
                                 }}
                               >
-                                <Pencil className="size-4" />
+                                <Check className="size-4" />
                               </Button>
-                            )}
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              className="size-8 text-rose-600"
-                              aria-label="Xóa sản phẩm"
-                              title="Xóa sản phẩm"
-                              disabled={loading}
-                              onClick={() => onRemove(item.epc, item.tagId, includedInOrder)}
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="size-8"
+                                aria-label="Hủy sửa mã RFID"
+                                disabled={loading}
+                                onClick={() => setEditingEpc(null)}
+                              >
+                                <X className="size-4" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-center gap-1">
+                              {item.status === PosScanStatus.Rejected && !includedInOrder && (
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  className="size-8 text-slate-600"
+                                  aria-label="Chỉnh sửa mã RFID"
+                                  title="Sửa mã RFID rồi quét lại"
+                                  disabled={loading}
+                                  onClick={() => {
+                                    setEditedValue(item.epc);
+                                    setEditingEpc(item.epc);
+                                  }}
+                                >
+                                  <Pencil className="size-4" />
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="size-8 text-rose-600"
+                                aria-label="Xóa sản phẩm"
+                                title="Xóa sản phẩm"
+                                disabled={loading}
+                                onClick={() => onRemove(item.epc, item.tagId, includedInOrder)}
+                              >
+                                <Trash2 className="size-4" />
+                              </Button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/70">
-              <span className="text-xs font-semibold text-slate-700">Tổng tiền thanh toán (VND):</span>
-              <span className="text-base font-bold text-primary font-mono">
-                {formatMoney(order.totalAmount)}
-              </span>
-            </div>
+            {!footer && (
+              <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/70">
+                <span className="text-xs font-semibold text-slate-700">Tổng tiền thanh toán (VND):</span>
+                <span className="text-base font-bold text-primary font-mono">
+                  {formatMoney(order.totalAmount)}
+                </span>
+              </div>
+            )}
           </div>
         )}
       </div>
-    </Panel>
+
+      {footer}
+    </section>
   );
 }

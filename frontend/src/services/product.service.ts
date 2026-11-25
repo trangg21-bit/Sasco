@@ -46,6 +46,7 @@ export const productService = {
   remove: (id: string) => api<{ deleted: boolean }>(productPath(id), HttpMethod.Delete),
   /** Danh mục đang dùng cho form và bộ lọc sản phẩm. */
   categoryOptions: (kind: CategoryKind) => api<CategoryOption[]>(productCategoryPath(kind)),
+  uploadImage: (file: File) => uploadFile<{ url: string }>(ProductApi.UploadImage, file),
   importCheck: (file: File, duplicates: ImportDuplicate) => uploadFile<ProductImportResult>(`${ProductApi.Import}${toQuery({ duplicates })}`, file),
   importCommit: (rows: ProductInput[]) => api<ProductImportCommit>(ProductApi.ImportCommit, HttpMethod.Post, { rows }),
   downloadImportTemplate: () => downloadFile(ProductApi.ImportTemplate, ProductFile.ImportTemplate),

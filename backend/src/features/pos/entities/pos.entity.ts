@@ -23,6 +23,7 @@ export interface ScannedEpcResult {
   skuName?: string;
   unit?: string;
   unitPrice?: number;
+  productImage?: string | null;
   tagId?: string;
   tagStatus?: RfidStatusValue;
   warehouseId?: string | null;
@@ -71,6 +72,7 @@ export interface SalesOrderLineView {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  productImage?: string | null;
   epcs: string[];
   rfidTags: SalesOrderRfidTagView[];
 }

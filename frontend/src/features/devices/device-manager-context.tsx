@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { toast } from "sonner";
 import { useEchonixReader } from "@/features/pos/hooks/useEchonixReader";
 import { PassportReaderConnection } from "@/features/pos/passport-reader-connection";
 import { useGateMonitoring } from "@/features/rfid-gate/gate-monitoring-context";
@@ -41,7 +42,7 @@ export interface DeviceManagerContextValue {
   passport: {
     status: PassportServiceStatus;
     version?: string | undefined;
-    check: () => Promise<void>;
+    check: (showNotification?: boolean | undefined) => Promise<void>;
     launch: () => void;
   };
 
@@ -111,7 +112,7 @@ export function DeviceManagerProvider({ children }: { children: ReactNode }) {
   const [passportStatus, setPassportStatus] = useState<PassportServiceStatus>("unknown");
   const [passportVersion, setPassportVersion] = useState<string | undefined>(undefined);
 
-  const checkPassport = useCallback(async () => {
+  const checkPassport = useCallback(async (showNotification = false) => {
     setPassportStatus("checking");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1200);
@@ -126,6 +127,9 @@ export function DeviceManagerProvider({ children }: { children: ReactNode }) {
       );
       if (!response.ok) {
         setPassportStatus("disconnected");
+        if (showNotification) {
+          toast.error("Không thể kết nối máy đọc hộ chiếu (chưa cắm thiết bị hoặc ứng dụng chưa chạy).");
+        }
         return;
       }
       const body = (await response.json()) as { available?: boolean; version?: string };
@@ -133,31 +137,78 @@ export function DeviceManagerProvider({ children }: { children: ReactNode }) {
         if (body.version !== PassportReaderConnection.Version) {
           setPassportStatus("update_required");
           setPassportVersion(body.version);
+          if (showNotification) {
+            toast.warning(`Máy đọc hộ chiếu đang chạy phiên bản cũ (${body.version}). Vui lòng cập nhật.`);
+          }
         } else {
           setPassportStatus("connected");
           setPassportVersion(body.version);
+          if (showNotification) {
+            toast.success("Máy đọc hộ chiếu đang hoạt động và sẵn sàng.");
+          }
         }
       } else {
         setPassportStatus("disconnected");
+        if (showNotification) {
+          toast.error("Không tìm thấy máy đọc hộ chiếu (thiết bị chưa sẵn sàng).");
+        }
       }
     } catch {
       setPassportStatus("disconnected");
+      if (showNotification) {
+        toast.error("Không tìm thấy máy đọc hộ chiếu (chưa cắm thiết bị hoặc dịch vụ local chưa khởi chạy).");
+      }
     } finally {
       clearTimeout(timer);
     }
   }, []);
 
   const launchPassport = useCallback(() => {
+    toast.info("Đang khởi động ứng dụng đọc hộ chiếu...", { id: "passport-launch" });
     try {
       window.location.assign(PassportReaderConnection.LaunchUrl);
     } catch (err) {
       console.warn("Không thể mở sasco-passport://", err);
     }
-    // Check again after brief delay
-    setTimeout(() => {
-      void checkPassport();
+
+    // Sau khi mở protocol, kiểm tra lại trạng thái kết nối
+    setTimeout(async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+      try {
+        const response = await fetch(
+          PassportReaderConnection.BaseUrl + PassportReaderConnection.HealthRoute,
+          {
+            signal: controller.signal,
+            cache: "no-store",
+            credentials: "omit",
+          },
+        );
+        if (response.ok) {
+          const body = (await response.json()) as { available?: boolean; version?: string };
+          if (body?.available) {
+            setPassportStatus("connected");
+            setPassportVersion(body.version);
+            toast.success("Đã khởi động và kết nối máy đọc hộ chiếu thành công!", { id: "passport-launch" });
+            return;
+          }
+        }
+        setPassportStatus("disconnected");
+        toast.error(
+          "Không thể mở ứng dụng máy đọc hộ chiếu (chưa cắm thiết bị phần cứng hoặc chưa cài đặt ứng dụng).",
+          { id: "passport-launch", duration: 5000 },
+        );
+      } catch {
+        setPassportStatus("disconnected");
+        toast.error(
+          "Không thể mở ứng dụng máy đọc hộ chiếu (chưa cắm thiết bị phần cứng hoặc chưa cài đặt ứng dụng).",
+          { id: "passport-launch", duration: 5000 },
+        );
+      } finally {
+        clearTimeout(timer);
+      }
     }, 2500);
-  }, [checkPassport]);
+  }, []);
 
   // Camera permission check
   const [cameraStatus, setCameraStatus] = useState<CameraAccessStatus>("unknown");

@@ -89,13 +89,16 @@ export class PosService {
       throw new ForbiddenException("Bạn không có quyền xem đơn này.");
     const lines = (await pool.query(
       `SELECT l.*,
+              pr.image AS product_image,
               array_agg(t.epc ORDER BY t.epc) FILTER (WHERE t.epc IS NOT NULL) AS epcs,
               jsonb_agg(jsonb_build_object('epc', t.epc, 'status', t.status, 'tagId', t.id) ORDER BY t.epc)
                 FILTER (WHERE t.epc IS NOT NULL) AS rfid_tags
        FROM sasco.sales_order_lines l
+       LEFT JOIN sasco.skus k ON k.id = l.sku_id
+       LEFT JOIN sasco.products pr ON pr.id = k.product_id
        LEFT JOIN sasco.sales_order_line_tags lt ON lt.line_id = l.id
        LEFT JOIN sasco.rfid_tags t ON t.id = lt.tag_id
-       WHERE l.order_id = $1 GROUP BY l.id ORDER BY l.created_at`, [id]
+       WHERE l.order_id = $1 GROUP BY l.id, pr.image ORDER BY l.created_at`, [id]
     )).rows;
     const payments = (await pool.query(
       `SELECT * FROM sasco.sales_payment_attempts WHERE order_id = $1 ORDER BY attempted_at DESC`, [id]
@@ -124,6 +127,7 @@ export class PosService {
       lines: lines.map((l: any) => ({
         id: l.id, orderId: l.order_id, skuId: l.sku_id, skuCode: l.sku_code, skuName: l.sku_name,
         unit: l.unit, quantity: l.quantity, unitPrice: Number(l.unit_price), lineTotal: Number(l.line_total),
+        productImage: l.product_image ?? null,
         epcs: l.epcs ?? [], rfidTags: l.rfid_tags ?? []
       })),
       payments: payments.map((p: any) => ({
@@ -157,7 +161,7 @@ export class PosService {
 
       for (const epc of [...new Set(input.epcs)]) {
         const tag = (await c.query(
-          `SELECT t.id, t.sku_id, t.status, t.warehouse_id, k.code AS sku_code, k.name AS sku_name, k.price, pr.unit
+          `SELECT t.id, t.sku_id, t.status, t.warehouse_id, k.code AS sku_code, k.name AS sku_name, k.price, pr.unit, pr.image AS product_image
            FROM sasco.rfid_tags t
            JOIN sasco.skus k ON k.id = t.sku_id
            JOIN sasco.products pr ON pr.id = k.product_id
@@ -172,12 +176,25 @@ export class PosService {
           skuName: tag.sku_name,
           unit: tag.unit ?? null,
           unitPrice: Number(tag.price ?? 0),
+          productImage: tag.product_image ?? null,
           tagId: tag.id,
           tagStatus: tag.status as RfidStatusValue,
           warehouseId: tag.warehouse_id as string | null,
         };
         if (existingEpcs.has(epc)) {
           results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: "Mã tem này đã có trong đơn hàng" }); continue;
+        }
+
+        const inOtherDraft = (await c.query(
+          `SELECT o.code FROM sasco.sales_order_line_tags lt
+           JOIN sasco.sales_order_lines l ON l.id = lt.line_id
+           JOIN sasco.sales_orders o ON o.id = l.order_id
+           WHERE lt.tag_id = $1 AND o.id <> $2 AND o.status IN ('draft', 'pending_payment')
+           LIMIT 1`, [tag.id, orderId]
+        )).rows[0];
+        if (inOtherDraft) {
+          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: `Mã tem đang nằm trong đơn lưu nháp ${inOtherDraft.code}` });
+          continue;
         }
         if (tag.status !== RfidStatus.InStock) {
           const reasonByStatus: Record<string, string> = {
@@ -607,6 +624,25 @@ export class PosService {
     });
   }
 
+  async holdOrder(actor: SessionUser, orderId: string): Promise<SalesOrderView> {
+    this.assertSell(actor);
+    return this.db.transaction(async c => {
+      const order = (await c.query(`SELECT * FROM sasco.sales_orders WHERE id=$1 FOR UPDATE`, [orderId])).rows[0];
+      if (!order) throw new NotFoundException("Không tìm thấy đơn hàng.");
+      if (!actor.warehouseIds.includes(order.warehouse_id)) throw new ForbiddenException("Bạn không có quyền.");
+      if (order.status === PosOrderStatus.Paid) throw new ConflictException("Đơn đã thanh toán, không thể lưu nháp.");
+      if (order.status === PosOrderStatus.Cancelled) throw new ConflictException("Đơn đã hủy, không thể lưu nháp.");
+      await c.query(`UPDATE sasco.sales_orders SET status=$2, ${updateAudit(3)} WHERE id=$1`, [orderId, PosOrderStatus.Draft, actor.id]);
+      await c.query(
+        `UPDATE sasco.sales_payment_attempts
+         SET status='cancelled', failure_reason='Tạm hoãn đơn để lưu nháp', ${updateAudit(2)}
+         WHERE order_id=$1 AND status='pending'`,
+        [orderId, actor.id]
+      );
+      return this.getOrder(actor, orderId, c);
+    });
+  }
+
   async getReceipt(actor: SessionUser, orderId: string): Promise<SalesOrderView & { isSimulated: true }> {
     this.assertSell(actor);
     const order = await this.getOrder(actor, orderId);
@@ -634,6 +670,7 @@ export class PosService {
     const sortable: Record<string, string> = {
       code: "o.code",
       createdAt: "o.created_at",
+      updatedAt: "o.updated_at",
       paidAt: "o.paid_at",
       totalAmount: "o.total_amount",
       status: "o.status",
@@ -672,6 +709,7 @@ export class PosService {
       where.push(sql.replace("?", `$${values.length}`));
     };
     if (query.warehouseId) add("o.warehouse_id = ?", query.warehouseId);
+    if (query.orderId) add("p.order_id = ?", query.orderId);
     if (query.method) add("p.method = ?", query.method);
     if (query.status) add("p.status = ?", query.status);
     if (query.q) add("(o.code ILIKE ? OR p.reference_code ILIKE ? OR p.failure_reason ILIKE ?)", likeContains(query.q));

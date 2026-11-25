@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge, type Tone } from "@/components/app/StatusBadge";
 import { DataTable, Th } from "@/components/app/table-kit";
+import placeholderImage from "@/assets/product-placeholder.png";
 import { fmtNum, fmtVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatDateValue } from "./CommonTable";
@@ -100,9 +101,22 @@ const nameOf = (url: string) => { try { return decodeURIComponent(url.split("?")
 
 function ImageValue({ src }: { src: string }) {
   const [broken, setBroken] = useState(false);
-  return broken
-    ? <span className="grid size-20 place-items-center rounded-xl bg-muted text-muted-foreground"><ImageOff className="size-5" /></span>
-    : <a href={src} target="_blank" rel="noreferrer"><img src={src} alt="" onError={() => setBroken(true)} className="max-h-40 rounded-xl bg-muted object-cover" /></a>;
+  return broken || !src ? (
+    <img
+      src={placeholderImage}
+      alt="Không có ảnh"
+      className="size-20 rounded-xl bg-muted/40 object-cover border border-border/70 shadow-2xs"
+    />
+  ) : (
+    <a href={src} target="_blank" rel="noreferrer">
+      <img
+        src={src}
+        alt=""
+        onError={() => setBroken(true)}
+        className="max-h-40 rounded-xl bg-muted object-cover border border-border/70 shadow-2xs"
+      />
+    </a>
+  );
 }
 
 export function ViewValue({ field, data }: { field: ViewField; data: ViewData }) {

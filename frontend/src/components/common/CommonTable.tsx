@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { StatusBadge, type Tone } from "@/components/app/StatusBadge";
 import { DataTable, EmptyState, SortableHead, TablePagination, Th, type SortState } from "@/components/app/table-kit";
+import placeholderImage from "@/assets/product-placeholder.png";
 import { fmtNum, fmtVnd } from "@/lib/format";
 import { copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,7 @@ export type TableColumn<T> = {
   sortable?: boolean;
   /** Tên trường gửi lên server khi sắp xếp (mặc định `key`) */
   sortField?: string;
-  align?: "left" | "right";
+  align?: "left" | "right" | "center";
   headerClassName?: string;
   cellClassName?: string | ((row: T) => string);
   hide?: boolean | (() => boolean);
@@ -148,9 +149,19 @@ const cellText = <T,>(c: TableColumn<T>, row: T): string => {
 
 function ImageCell({ src }: { src: string }) {
   const [broken, setBroken] = useState(false);
-  return broken || !src
-    ? <span className="grid size-10 place-items-center rounded-xl bg-muted text-muted-foreground"><ImageOff className="size-4" /></span>
-    : <img src={src} alt="" onError={() => setBroken(true)} className="size-10 rounded-xl bg-muted object-cover" />;
+  const isPlaceholder = broken || !src;
+  return (
+    <img
+      src={isPlaceholder ? placeholderImage : src}
+      alt=""
+      onError={() => setBroken(true)}
+      className={cn(
+        isPlaceholder
+          ? "h-9 w-auto max-w-11 object-contain mx-auto"
+          : "size-10 rounded-lg object-cover mx-auto",
+      )}
+    />
+  );
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -376,7 +387,12 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
                   const extra = typeof c.cellClassName === "function" ? c.cellClassName(r) : c.cellClassName;
                   return (
                     <td key={c.key} onClick={c.onCellClick ? (e) => { e.stopPropagation(); c.onCellClick?.(r); } : undefined}
-                      className={cn(alignOf(c) === "right" && "text-right", c.onCellClick && "cursor-pointer text-primary hover:underline", extra)}>
+                      className={cn(
+                        alignOf(c) === "right" && "text-right",
+                        alignOf(c) === "center" && "text-center",
+                        c.onCellClick && "cursor-pointer text-primary hover:underline",
+                        extra,
+                      )}>
                       {renderCell(c, r, offset + i)}
                     </td>
                   );
