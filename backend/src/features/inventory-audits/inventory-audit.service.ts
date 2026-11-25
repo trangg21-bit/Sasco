@@ -343,11 +343,14 @@ export class InventoryAuditService {
       const audit = await this.locked(c, actor, id);
       const run = (await c.query("SELECT * FROM sasco.inventory_audit_scan_runs WHERE audit_id=$1 AND id=$2 AND status=$3", [id, runId, Scan.Scanning])).rows[0];
       if (audit.status !== Status.Counting || !run || audit.selected_run_id !== runId) throw new ConflictException("Lượt quét không còn nhận dữ liệu.");
+      const acceptedEpcs: string[] = [];
       for (const epc of epcs) {
         const found = (await c.query(`SELECT t.*,l.area_id,l.warehouse_id AS last_warehouse_id FROM sasco.rfid_tags t LEFT JOIN sasco.inventory_tag_locations l ON l.tag_id=t.id WHERE epc=$1`, [epc])).rows[0];
         const visible = found && (!found.warehouse_id || actor.warehouseIds.includes(found.warehouse_id))
           && (!found.last_warehouse_id || actor.warehouseIds.includes(found.last_warehouse_id));
         const tag = visible ? found : undefined;
+        // Tem chưa được gán SKU không thuộc phạm vi kiểm kê; bỏ qua, không lưu EPC lạ.
+        if (!tag?.sku_id) continue;
         const classification = !tag ? Read.Unknown : tag.status === RfidStatus.Sold ? Read.Sold : tag.status !== RfidStatus.InStock ? Read.InvalidStatus
           : tag.warehouse_id !== audit.warehouse_id || (audit.area_id && audit.area_id !== tag.area_id) ? Read.WrongLocation : Read.Valid;
         await c.query(`INSERT INTO sasco.inventory_audit_scan_reads
@@ -355,12 +358,13 @@ export class InventoryAuditService {
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp(),clock_timestamp(),$9,$9)
           ON CONFLICT (run_id,epc) DO UPDATE SET read_count=inventory_audit_scan_reads.read_count+1,last_read_at=clock_timestamp(),updated_by=$9`,
           [randomUUID(), id, runId, epc, tag?.id ?? null, tag?.sku_id ?? null, classification, tag?.status ?? null, actor.id]);
+        acceptedEpcs.push(epc);
         if (classification === Read.Valid) await c.query(`INSERT INTO sasco.inventory_tag_locations
           (tag_id,warehouse_id,area_id,last_seen_at,device_code,created_by,updated_by) VALUES ($1,$2,$3,clock_timestamp(),$4,$5,$5)
           ON CONFLICT(tag_id) DO UPDATE SET last_seen_at=excluded.last_seen_at,device_code=excluded.device_code,updated_by=$5`,
           [tag.id, audit.warehouse_id, audit.area_id ?? tag.area_id ?? null, run.device_code, actor.id]);
       }
-      return { received: epcs.length };
+      return { received: acceptedEpcs.length, acceptedEpcs };
     });
   }
   async complete(actor: SessionUser, id: string, runId: string, manualCount: number | null) {
@@ -381,6 +385,7 @@ export class InventoryAuditService {
         audit_id: id, run_id: runId, epc: tag.epc, tag_id: tag.tag_id, sku_id: tag.sku_id, kind: Kind.Missing,
         last_seen_at: tag.last_seen_at, last_seen_location: tag.last_seen_location, last_seen_device: tag.last_seen_device }, actor.id);
       for (const read of reads) {
+        if (read.classification === Read.Unknown) continue;
         if (read.classification === Read.Sold || (read.classification === Read.Valid && expectedEpcs.has(read.epc))) continue;
         // Expected EPC with invalid status is already represented as missing.
         if (expectedEpcs.has(read.epc)) continue;
@@ -475,7 +480,7 @@ export class InventoryAuditService {
     return this.db.transaction(async c => {
       const a = await this.locked(c, actor, id);
       if (a.status !== Status.Reconciling) throw new ConflictException("Phiên chưa sẵn sàng xác nhận kiểm đếm.");
-      if ((await c.query("SELECT 1 FROM sasco.inventory_audit_discrepancies WHERE audit_id=$1 AND run_id=$2 AND status=ANY($3::text[])", [id, a.selected_run_id, [Difference.Open, Difference.Recount]])).rowCount
+      if ((await c.query("SELECT 1 FROM sasco.inventory_audit_discrepancies WHERE audit_id=$1 AND run_id=$2 AND kind<>$4 AND status=ANY($3::text[])", [id, a.selected_run_id, [Difference.Open, Difference.Recount], Kind.Unknown])).rowCount
         || (await c.query("SELECT 1 FROM sasco.inventory_audit_adjustments WHERE audit_id=$1 AND status=ANY($2::text[])", [id, [Adjustment.Pending, Adjustment.Approved]])).rowCount)
         throw new ConflictException("Cần xử lý hết chênh lệch và đề nghị điều chỉnh trước khi xác nhận.");
       await c.query("UPDATE sasco.inventory_audits SET status=$2,counted_at=clock_timestamp(),counted_by=$3,updated_by=$3 WHERE id=$1", [id, Status.Counted, actor.id]);
