@@ -8,7 +8,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -288,7 +287,7 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
         />
       </Panel>
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
-        <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-0">
+        <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col p-0">
           <DialogHeader className="px-6 pt-6 pb-2">
             <div className="flex items-center gap-2">
               <History className="size-5 text-primary" />
@@ -298,7 +297,7 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
               Nhật ký toàn bộ các sự kiện và thao tác diễn ra trong phiên giao ca {a.code}.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex-1 overflow-auto px-6 py-2">
+          <div className="flex-1 overflow-auto px-6 pb-6">
             <CommonTable
               data={detail.events}
               rowKey="id"
@@ -311,11 +310,6 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
               ]}
             />
           </div>
-          <DialogFooter className="border-t px-6 py-3">
-            <Button variant="outline" onClick={() => setHistoryOpen(false)}>
-              Đóng
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
       <FormDialog
