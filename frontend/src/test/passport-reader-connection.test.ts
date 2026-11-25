@@ -1,67 +1,59 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ensurePassportReader } from "../features/pos/passport-reader-connection";
+import {
+  checkPassportReader,
+  ensurePassportReader,
+  PassportReaderConnection,
+  PassportServiceStatus,
+} from "../features/pos/passport-reader-connection";
 
-const healthy = () => new Response(JSON.stringify({ available: true, version: "2" }));
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
-describe("Passport reader automatic startup", () => {
-  it("reuses the running reader without opening another application", async () => {
-    const fetcher = vi.fn().mockImplementation(async () => healthy());
+const health = (available: boolean, version: string = PassportReaderConnection.Version) =>
+  new Response(JSON.stringify({ available, version }));
+const signal = () => new AbortController().signal;
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Passport reader USB connection", () => {
+  it("uses the running reader when it reports a connected USB device", async () => {
+    const fetcher = vi.fn().mockResolvedValue(health(true));
     vi.stubGlobal("fetch", fetcher);
-    const launch = vi.fn();
-    await ensurePassportReader(new AbortController().signal, launch);
-    expect(launch).not.toHaveBeenCalled();
+    await expect(ensurePassportReader(signal())).resolves.toBeUndefined();
     expect(fetcher).toHaveBeenCalledOnce();
-  });
-  it("launches once and waits until the local reader responds", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockRejectedValueOnce(new TypeError("offline"))
-        .mockImplementation(async () => healthy()),
+    expect(fetcher).toHaveBeenCalledWith(
+      PassportReaderConnection.BaseUrl + PassportReaderConnection.HealthRoute,
+      expect.objectContaining({ credentials: "omit" }),
     );
-    const launch = vi.fn();
-    await ensurePassportReader(new AbortController().signal, launch);
-    expect(launch).toHaveBeenCalledOnce();
   });
-  it("cancels polling when the user closes the dialog", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+
+  it("reports unplugged and connected according to successive health responses", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(health(false)).mockResolvedValueOnce(health(true)));
+    await expect(checkPassportReader(signal())).resolves.toBe(PassportServiceStatus.Disconnected);
+    await expect(checkPassportReader(signal())).resolves.toBe(PassportServiceStatus.Connected);
+  });
+
+  it("requests an immediate hardware check when the user clicks Connect", async () => {
+    const fetcher = vi.fn().mockResolvedValue(health(true));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(checkPassportReader(signal(), true)).resolves.toBe(PassportServiceStatus.Connected);
+    expect(fetcher).toHaveBeenCalledWith(
+      PassportReaderConnection.BaseUrl + PassportReaderConnection.ConnectRoute,
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("recognizes a reader package that does not support manual connect yet", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(health(true, "3")));
+    await expect(checkPassportReader(signal(), true)).resolves.toBe(PassportServiceStatus.UpdateRequired);
+  });
+
+  it("distinguishes an inaccessible service from an older bridge", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce(health(true, "2")));
+    await expect(checkPassportReader(signal())).resolves.toBe(PassportServiceStatus.Offline);
+    await expect(ensurePassportReader(signal())).rejects.toThrow("Cần cập nhật");
+  });
+
+  it("propagates cancellation", async () => {
     const controller = new AbortController();
-    await expect(
-      ensurePassportReader(controller.signal, () => controller.abort()),
-    ).rejects.toBeDefined();
-  });
-  it("reports an old bridge rather than silently using the slow version", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ available: true }))),
-    );
-    const launch = vi.fn();
-    await expect(ensurePassportReader(new AbortController().signal, launch)).rejects.toThrow(
-      "phiên bản cũ",
-    );
-    expect(launch).not.toHaveBeenCalled();
-  });
-  it("reports a blocked external application launch", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-    await expect(
-      ensurePassportReader(new AbortController().signal, () => {
-        throw new Error("blocked");
-      }),
-    ).rejects.toThrow("cho phép trình duyệt");
-  });
-  it("times out instead of polling indefinitely when the helper is not installed", async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-    const launch = vi.fn();
-    const outcome = expect(
-      ensurePassportReader(new AbortController().signal, launch),
-    ).rejects.toThrow("thiết lập");
-    await vi.advanceTimersByTimeAsync(13000);
-    await outcome;
-    expect(launch).toHaveBeenCalledOnce();
+    controller.abort();
+    await expect(checkPassportReader(controller.signal)).rejects.toMatchObject({ name: "AbortError" });
   });
 });

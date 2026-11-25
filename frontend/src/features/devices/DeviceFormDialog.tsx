@@ -226,7 +226,7 @@ export function DeviceFormDialog({
                     Cổng USB HID (Bàn phím tự nhận)
                   </SelectItem>
                   <SelectItem value={DeviceConnectionType.LocalAgent} className="text-xs">
-                    Dịch vụ nền cục bộ (Local Agent)
+                    Dịch vụ nền trên máy thu ngân
                   </SelectItem>
                   <SelectItem value={DeviceConnectionType.NetworkIp} className="text-xs">
                     Mạng nội bộ IP / LAN

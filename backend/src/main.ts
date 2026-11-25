@@ -4,8 +4,8 @@ import * as express from "express";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { AppModule } from "./app.module";
-import { appOrigins } from "./config";
 import { ApiErrorFilter } from "./admin/api-error.filter";
+import { PassportReaderSupervisor } from "./features/devices/passport-reader-supervisor";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 async function bootstrap() {
@@ -40,6 +40,7 @@ async function bootstrap() {
   app.useGlobalFilters(new ApiErrorFilter());
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3001, process.env.HOST ?? "0.0.0.0");
+  app.get(PassportReaderSupervisor).start();
 }
 
 void bootstrap();

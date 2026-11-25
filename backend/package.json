@@ -10,6 +10,8 @@
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/migrate.cjs",
+    "build:passport-reader": "powershell -NoProfile -File scripts/passport-reader/build.ps1",
+    "test:passport-reader": "node --test scripts/passport-reader/reader.test.cjs",
     "test:integration": "tsc -p tsconfig.build.json --outDir .test-build --tsBuildInfoFile .test-build/tsconfig.tsbuildinfo && node --test test/*.integration.cjs",
     "test:startup": "tsc -p tsconfig.build.json --outDir .test-build --tsBuildInfoFile .test-build/tsconfig.tsbuildinfo && node --test test/database-startup.test.cjs"
   },

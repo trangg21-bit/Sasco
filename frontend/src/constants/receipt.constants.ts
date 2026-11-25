@@ -1,6 +1,8 @@
 import type { Tone } from "@/components/app/StatusBadge";
 import { ReceiptStatus } from "@/types/receipt.types";
 
+export const RECEIPT_REALTIME_INTERVAL_MS = 1000;
+
 /** Route API phiếu nhập. Route theo id: `receiptPath(id, action?)`. */
 export enum ReceiptApi {
   Base = "/receipts",

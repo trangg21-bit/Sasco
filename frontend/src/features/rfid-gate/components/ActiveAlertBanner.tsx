@@ -16,7 +16,7 @@ export function ActiveAlertBanner({ alerts, onAcknowledge, onResolve, onViewVide
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-medium text-foreground">
+        <p className="text-sm font-medium text-foreground" aria-live="polite" aria-atomic="true">
           <span className="mr-2 inline-flex size-7 items-center justify-center rounded-full bg-destructive/10 text-destructive tabular-nums">{alerts.length}</span>
           sản phẩm cần kiểm tra
         </p>
@@ -41,7 +41,7 @@ export function ActiveAlertBanner({ alerts, onAcknowledge, onResolve, onViewVide
                 <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Mã thẻ EPC</p>
                 <p className="break-all font-mono text-sm tracking-wide text-foreground select-all">{alert.epc}</p>
               </div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                 <div className="col-span-2 min-w-0 sm:col-span-1">
                   <dt className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground"><DoorClosed className="size-3.5" />Vị trí phát hiện</dt>
                   <dd className="break-words font-medium text-foreground">{alert.gateName}</dd>
@@ -49,6 +49,10 @@ export function ActiveAlertBanner({ alerts, onAcknowledge, onResolve, onViewVide
                 <div>
                   <dt className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock3 className="size-3.5" />Lần đọc cuối</dt>
                   <dd className="font-medium tabular-nums text-foreground">{new Date(alert.lastReadAt).toLocaleTimeString("vi-VN")}</dd>
+                </div>
+                <div>
+                  <dt className="mb-1 text-xs text-muted-foreground">Lượt đọc</dt>
+                  <dd className="font-medium tabular-nums text-foreground">{alert.readCount.toLocaleString("vi-VN")} lượt</dd>
                 </div>
               </dl>
             </div>
