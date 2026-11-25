@@ -46,6 +46,16 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
   const valid = reads.filter((r) => r.classification === AuditRead.Valid).length;
   const expected = detail.lines.reduce((n, l) => n + l.expectedQuantity, 0);
 
+  const getSkuName = (r: (typeof detail.reads)[number]) => {
+    if (r.skuName) return r.skuName;
+    if (r.productName) return r.productName;
+    if (r.skuId) {
+      const line = detail.lines.find((l) => l.skuId === r.skuId);
+      if (line) return line.productName;
+    }
+    return "—";
+  };
+
   const getWarehouse = (r: (typeof detail.reads)[number]) =>
     r.warehouseName ||
     (r.classification !== AuditRead.Unknown ? detail.audit.warehouseName : null) ||
@@ -64,6 +74,7 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
   const rows = reads.filter(
     (r) =>
       (r.epc.includes(q) ||
+        getSkuName(r).toUpperCase().includes(q) ||
         getWarehouse(r).toUpperCase().includes(q) ||
         getArea(r).toUpperCase().includes(q)) &&
       (!filters["classification"] || r.classification === filters["classification"]),
@@ -254,7 +265,7 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
       <Panel className="mt-4">
         <FilterBar
           filters={[
-            { key: "q", type: "text", placeholder: "Tìm EPC, kho, quầy" },
+            { key: "q", type: "text", placeholder: "Tìm EPC, tên SKU, kho, quầy" },
             {
               key: "classification",
               type: "select",
@@ -270,11 +281,19 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
         <CommonTable
           data={rows}
           rowKey="id"
-          minWidth={950}
+          minWidth={1050}
           minHeight={250}
           emptyText="Chưa nhận EPC trong lượt quét này."
           columns={[
             { key: "epc", title: "EPC", primary: true, allowCopy: true },
+            {
+              key: "skuName",
+              title: "Tên SKU",
+              render: (r) => {
+                const name = getSkuName(r);
+                return name === "—" ? <span className="text-muted-foreground">—</span> : name;
+              },
+            },
             { key: "warehouseName", title: "Kho", render: (r) => getWarehouse(r) },
             {
               key: "areaName",
