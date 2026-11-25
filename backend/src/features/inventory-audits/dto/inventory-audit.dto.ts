@@ -5,10 +5,12 @@ export const auditId = z.string().uuid();
 const text = (max: number) => z.string().trim().min(1).max(max);
 export const auditListQuery = z.object({
   q: z.string().trim().max(100).optional(), warehouseId: auditId.optional(),
+  areaId: auditId.optional(), shiftId: auditId.optional(),
   status: z.string().max(20).optional(), page: z.coerce.number().int().min(1).default(1),
   sorting: z.string().max(100).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
+export type AuditListQuery = z.infer<typeof auditListQuery>;
 const businessDate = z.string().date();
 export const createAudit = z.object({ warehouseId: auditId, areaId: auditId.nullable().default(null), shiftId: auditId,
   businessDate, endDate: businessDate.optional(), giverId: auditId,

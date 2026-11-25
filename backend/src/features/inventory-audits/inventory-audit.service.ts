@@ -15,7 +15,7 @@ import {
   InventoryAuditConfirmation as Confirmation,
 } from "./inventory-audit.keys";
 import { AuditTable as Table, camelRow, insertRecord, writeEvent } from "./inventory-audit.store";
-import type { CreateAudit, HandoverSignature } from "./dto/inventory-audit.dto";
+import type { AuditListQuery, CreateAudit, HandoverSignature } from "./dto/inventory-audit.dto";
 
 @Injectable()
 export class InventoryAuditService {
@@ -45,19 +45,24 @@ export class InventoryAuditService {
       return { warehouses, areas: areas.map(camelRow), shifts: shifts.map(camelRow), users: users.map(camelRow) };
     } finally { c.release(); }
   }
-  async list(actor: SessionUser, input: { q?: string; warehouseId?: string; status?: string; page: number; pageSize: number; sorting?: string }) {
+  async list(actor: SessionUser, input: AuditListQuery) {
     this.permission(actor, Permission.AuditsRead);
-    const args = [actor.warehouseIds, input.warehouseId ?? null, input.status ?? null, `%${input.q ?? ""}%`];
+    const args = [actor.warehouseIds, input.warehouseId ?? null, input.status ?? null, `%${input.q ?? ""}%`, input.areaId ?? null, input.shiftId ?? null];
     const sorting = orderBy(input.sorting, { code: "a.code", warehouseName: "w.name", areaName: "ar.name", shiftName: "s.name", businessDate: "a.business_date", cutoffAt: "a.cutoff_at", giverName: "u.name", status: "a.status" }, "a.created_at DESC");
     const from = `FROM sasco.inventory_audits a JOIN sasco.warehouses w ON w.id=a.warehouse_id
       JOIN sasco.shifts s ON s.id=a.shift_id JOIN sasco.users u ON u.id=a.giver_id
       LEFT JOIN sasco.warehouse_areas ar ON ar.id=a.area_id
       WHERE a.warehouse_id=ANY($1::uuid[]) AND ($2::uuid IS NULL OR a.warehouse_id=$2)
-      AND ($3::text IS NULL OR a.status=$3) AND (a.code ILIKE $4 OR w.name ILIKE $4)`;
+      AND ($3::text IS NULL OR a.status=$3) AND (a.code ILIKE $4 OR w.name ILIKE $4)
+      AND ($5::uuid IS NULL OR a.area_id=$5) AND ($6::uuid IS NULL OR a.shift_id=$6)`;
     const [total, rows] = await Promise.all([
       this.db.pool.query(`SELECT count(*)::int AS total ${from}`, args),
-      this.db.pool.query(`SELECT a.*,to_char(a.business_date,'YYYY-MM-DD') AS business_date,w.name AS warehouse_name,w.code AS warehouse_code,s.name AS shift_name,u.name AS giver_name,ar.name AS area_name
-        ${from} ORDER BY ${sorting},a.id LIMIT $5 OFFSET $6`, [...args, input.pageSize, (input.page - 1) * input.pageSize]),
+      this.db.pool.query(`SELECT a.id,a.code,a.warehouse_id,a.area_id,a.shift_id,a.opened_at,a.started_at,a.cutoff_at,
+        a.previous_audit_id,a.opening_source,a.status,a.selected_run_id,a.snapshot_at,a.giver_id,a.receiver_id,a.counted_at,a.counted_by,
+        a.handover_basis,a.giver_confirmed_at,a.receiver_confirmed_at,a.closed_at,a.closed_by,a.cancelled_at,a.cancelled_by,a.cancel_reason,
+        a.note,a.created_at,a.created_by,a.updated_at,a.updated_by,to_char(a.business_date,'YYYY-MM-DD') AS business_date,
+        w.name AS warehouse_name,w.code AS warehouse_code,s.name AS shift_name,u.name AS giver_name,ar.name AS area_name
+        ${from} ORDER BY ${sorting},a.id LIMIT $7 OFFSET $8`, [...args, input.pageSize, (input.page - 1) * input.pageSize]),
     ]);
     return { items: rows.rows.map(camelRow), total: total.rows[0].total, page: input.page, pageSize: input.pageSize };
   }
