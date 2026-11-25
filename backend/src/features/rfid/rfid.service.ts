@@ -242,19 +242,37 @@ export class RfidService {
         WHERE t.epc = ANY($1::varchar[]) ORDER BY t.epc FOR UPDATE OF t`, [epcs]);
     const existing = new Map(rows.map(tag => [tag.epc, tag]));
     const updates: string[] = [];
+    const conflicts: { epc: string; reason: string }[] = [];
     for (const tag of rows) {
       if (tag.warehouse_id && (!actor.warehouseIds.includes(tag.warehouse_id) || (input.warehouseId && tag.warehouse_id !== input.warehouseId))) {
-        throw new ConflictException(`EPC "${tag.epc}" thuộc kho khác kho đang làm việc.`);
+        conflicts.push({ epc: tag.epc, reason: 'thuộc kho khác' });
+        continue;
       }
       if (tag.sku_id === input.skuId && tag.status !== RfidStatus.Void) continue;
       if ((tag.status !== RfidStatus.Created && tag.status !== RfidStatus.Void) || tag.warehouse_id || tag.receipt_line_id || tag.stocked_at) {
-        throw new ConflictException(`EPC "${tag.epc}" đã phát sinh ghi nhận tồn kho và không thể đổi SKU tại bước gán RFID.`);
+        conflicts.push({ epc: tag.epc, reason: 'đã phát sinh giao dịch kho' });
+        continue;
       }
       if (tag.status !== RfidStatus.Void && (epcs.length !== 1 || !input.override)) {
-        const action = epcs.length === 1 ? "Bạn có muốn đổi EPC này sang SKU hiện tại không?" : "Bỏ chọn EPC này hoặc xử lý riêng.";
-        throw new ConflictException(`EPC "${tag.epc}" đã được gán cho SKU "${tag.sku_name}". ${action}`);
+        conflicts.push({ epc: tag.epc, reason: `đã được gán cho SKU ${tag.sku_name}` });
+        continue;
       }
       updates.push(tag.id);
+    }
+    if (conflicts.length === 1 && epcs.length === 1 && conflicts[0].reason.startsWith('đã được gán cho SKU ')) {
+      const sku = conflicts[0].reason.slice('đã được gán cho SKU '.length);
+      throw new ConflictException({
+        code: 'RFID_EPC_ALREADY_ASSIGNED',
+        message: `EPC "${conflicts[0].epc}" đã được gán cho SKU "${sku}". Bạn có muốn đổi EPC này sang SKU hiện tại không?`,
+        epcs: [conflicts[0].epc],
+      });
+    }
+    if (conflicts.length) {
+      throw new ConflictException({
+        code: 'RFID_ASSIGNMENT_CONFLICT',
+        message: `Không thể gán các thẻ sau:\n${conflicts.map(item => `• ${item.epc}: ${item.reason}`).join('\n')}\nBỏ chọn các thẻ này để gán phần còn lại.`,
+        epcs: conflicts.map(item => item.epc),
+      });
     }
     if (updates.length) {
       await client.query(`UPDATE sasco.rfid_tags
