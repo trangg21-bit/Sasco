@@ -23,6 +23,7 @@ import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ReceiptsRouteImport } from './routes/receipts'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as RfidRouteImport } from './routes/rfid'
+import { Route as RfidAssignmentRouteImport } from './routes/rfid-assignment'
 import { Route as RfidGateRouteImport } from './routes/rfid-gate'
 import { Route as ShiftsRouteImport } from './routes/shifts'
 import { Route as SkusRouteImport } from './routes/skus'
@@ -111,6 +112,11 @@ const ReportsRoute = ReportsRouteImport.update({
 const RfidRoute = RfidRouteImport.update({
   id: '/rfid',
   path: '/rfid',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RfidAssignmentRoute = RfidAssignmentRouteImport.update({
+  id: '/rfid-assignment',
+  path: '/rfid-assignment',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RfidGateRoute = RfidGateRouteImport.update({
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
   '/rfid': typeof RfidRoute
+  '/rfid-assignment': typeof RfidAssignmentRoute
   '/rfid-gate': typeof RfidGateRoute
   '/shifts': typeof ShiftsRoute
   '/skus': typeof SkusRoute
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
   '/rfid': typeof RfidRoute
+  '/rfid-assignment': typeof RfidAssignmentRoute
   '/rfid-gate': typeof RfidGateRoute
   '/shifts': typeof ShiftsRoute
   '/skus': typeof SkusRoute
@@ -295,6 +303,7 @@ export interface FileRoutesById {
   '/receipts': typeof ReceiptsRoute
   '/reports': typeof ReportsRoute
   '/rfid': typeof RfidRoute
+  '/rfid-assignment': typeof RfidAssignmentRoute
   '/rfid-gate': typeof RfidGateRoute
   '/shifts': typeof ShiftsRoute
   '/skus': typeof SkusRoute
@@ -332,6 +341,7 @@ export interface FileRouteTypes {
     | '/receipts'
     | '/reports'
     | '/rfid'
+    | '/rfid-assignment'
     | '/rfid-gate'
     | '/shifts'
     | '/skus'
@@ -366,6 +376,7 @@ export interface FileRouteTypes {
     | '/receipts'
     | '/reports'
     | '/rfid'
+    | '/rfid-assignment'
     | '/rfid-gate'
     | '/shifts'
     | '/skus'
@@ -401,6 +412,7 @@ export interface FileRouteTypes {
     | '/receipts'
     | '/reports'
     | '/rfid'
+    | '/rfid-assignment'
     | '/rfid-gate'
     | '/shifts'
     | '/skus'
@@ -437,6 +449,7 @@ export interface RootRouteChildren {
   ReceiptsRoute: typeof ReceiptsRoute
   ReportsRoute: typeof ReportsRoute
   RfidRoute: typeof RfidRoute
+  RfidAssignmentRoute: typeof RfidAssignmentRoute
   RfidGateRoute: typeof RfidGateRoute
   ShiftsRoute: typeof ShiftsRoute
   SkusRoute: typeof SkusRoute
@@ -548,6 +561,13 @@ declare module '@tanstack/react-router' {
       path: '/rfid'
       fullPath: '/rfid'
       preLoaderRoute: typeof RfidRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rfid-assignment': {
+      id: '/rfid-assignment'
+      path: '/rfid-assignment'
+      fullPath: '/rfid-assignment'
+      preLoaderRoute: typeof RfidAssignmentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rfid-gate': {
@@ -727,6 +747,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReceiptsRoute: ReceiptsRoute,
   ReportsRoute: ReportsRoute,
   RfidRoute: RfidRoute,
+  RfidAssignmentRoute: RfidAssignmentRoute,
   RfidGateRoute: RfidGateRoute,
   ShiftsRoute: ShiftsRoute,
   SkusRoute: SkusRoute,

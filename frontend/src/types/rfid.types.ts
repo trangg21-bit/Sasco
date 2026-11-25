@@ -31,14 +31,14 @@ export interface RfidTag {
 }
 
 export interface GenerateRfidInput {
-  skuId: string;
+  skuId?: string;
   epc?: string;
   quantity?: number;
   epcs?: string[];
   labelTemplateId?: string;
 }
 export interface GenerateRfidResult {
-  skuId: string;
+  skuId?: string | null;
   quantity: number;
   labelTemplateId: string | null;
   items: { id: string; epc: string }[];

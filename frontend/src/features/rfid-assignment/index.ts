@@ -1,0 +1,2 @@
+export { RfidAssignmentPage } from "./RfidAssignmentPage";
+

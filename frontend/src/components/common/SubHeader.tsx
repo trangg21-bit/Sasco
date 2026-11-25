@@ -14,7 +14,8 @@ export type SubHeaderAction = {
   label: string;
   icon?: ReactNode;
   variant?: ButtonProps["variant"];
-  onClick: () => void;
+  onClick?: () => void;
+  to?: LinkProps["to"];
   hide?: () => boolean;
   disabled?: () => boolean;
 };
@@ -68,13 +69,23 @@ export function SubHeader({ title, description, breadcrumbs, actions, icon, chil
               variant={a.variant ?? "default"}
               disabled={a.disabled?.() ?? false}
               onClick={a.onClick}
+              asChild={Boolean(a.to)}
               className={cn(
                 "h-10 rounded-xl px-4 text-[13px] font-semibold shadow-sm transition-all active:scale-95 cursor-pointer",
                 (!a.variant || a.variant === "default") && "bg-[#1657CB] hover:bg-[#1249AF] text-white shadow-blue-600/20 hover:shadow-md",
               )}
             >
-              {a.icon}
-              {a.label}
+              {a.to ? (
+                <Link to={a.to}>
+                  {a.icon}
+                  {a.label}
+                </Link>
+              ) : (
+                <>
+                  {a.icon}
+                  {a.label}
+                </>
+              )}
             </Button>
           ))}
           {children}

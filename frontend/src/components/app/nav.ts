@@ -66,8 +66,9 @@ export const navItems = [
   { to: AppRoute.Units, label: "Đơn vị tính", icon: Ruler, section: NavSection.Catalog, parent: NavGroupKey.Categories, permissions: [Permission.CategoriesRead, Permission.CategoriesWrite] },
   { to: AppRoute.Products, label: "Quản lý sản phẩm", icon: Package, section: NavSection.Catalog, permissions: [Permission.ProductsRead, Permission.ProductsWrite] },
 
-  { to: AppRoute.Rfid, label: "RFID", icon: ScanBarcode, section: NavSection.Receiving, permissions: [Permission.RfidRead, Permission.RfidWrite] },
-  { to: AppRoute.LabelTemplates, label: "Cấu hình tem", icon: Tag, section: NavSection.Receiving, permissions: [Permission.LabelsRead, Permission.LabelsWrite] },
+  { to: AppRoute.Rfid, label: "Quản lý RFID", icon: ScanBarcode, section: NavSection.Receiving, permissions: [Permission.RfidRead, Permission.RfidWrite] },
+  { to: AppRoute.RfidAssignment, label: "Gán mã RFID", icon: Tag, section: NavSection.Receiving, permissions: [Permission.RfidWrite] },
+  { to: AppRoute.LabelTemplates, label: "Cấu hình tem", icon: Layers, section: NavSection.Receiving, permissions: [Permission.LabelsRead, Permission.LabelsWrite] },
   { to: AppRoute.Receipts, label: "Quản lý phiếu nhập", icon: ArrowDownToLine, section: NavSection.Receiving, permissions: [Permission.ReceiptsRead, Permission.ReceiptsWrite] },
   { to: AppRoute.InventoryMovements, label: "Theo dõi tồn kho", icon: PackageCheck, section: NavSection.Receiving, permissions: [Permission.InventoryRead] },
 

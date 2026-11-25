@@ -213,9 +213,11 @@ export class RfidService {
   }
 
   /** Mỗi đơn vị hàng có một EPC duy nhất; một SKU có nhiều EPC. */
-  async generate(actor: SessionUser, input: GenerateRfidInput): Promise<{ skuId: string; quantity: number; labelTemplateId: string | null; items: { id: string; epc: string }[] }> {
+  async generate(actor: SessionUser, input: GenerateRfidInput): Promise<{ skuId: string | null; quantity: number; labelTemplateId: string | null; items: { id: string; epc: string }[] }> {
     return this.db.transaction(async client => {
-      await this.skus.assertUsable(client, [input.skuId]);
+      if (input.skuId) {
+        await this.skus.assertUsable(client, [input.skuId]);
+      }
       const labelTemplateId = await this.labels.usableId(client, input.labelTemplateId);
 
       if (input.warehouseId) {
@@ -234,19 +236,21 @@ export class RfidService {
         }
       }
       const items = epcs.length
-        ? await this.assignExistingEpcs(client, actor, input, epcs, labelTemplateId)
-        : await this.insertTags(client, { skuId: input.skuId, quantity: input.quantity ?? 1, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });
+        ? (input.skuId
+            ? await this.assignExistingEpcs(client, actor, input, epcs, labelTemplateId)
+            : await this.insertCustomTags(client, { skuId: null, epcs, status: RfidStatus.Created, warehouseId: input.warehouseId, labelTemplateId, actorId: actor.id }))
+        : await this.insertTags(client, { skuId: input.skuId ?? null, quantity: input.quantity ?? 1, status: RfidStatus.Created, warehouseId: input.warehouseId, labelTemplateId, actorId: actor.id });
 
-      return { skuId: input.skuId, quantity: items.length, labelTemplateId, items };
+      return { skuId: input.skuId ?? null, quantity: items.length, labelTemplateId, items };
     });
   }
 
   private async assignExistingEpcs(client: PoolClient, actor: SessionUser, input: GenerateRfidInput, epcs: string[], labelTemplateId: string | null) {
     const { rows } = await client.query<{
-      id: string; epc: string; sku_id: string; status: RfidStatusValue; sku_name: string;
+      id: string; epc: string; sku_id: string | null; status: RfidStatusValue; sku_name: string | null;
       warehouse_id: string | null; receipt_line_id: string | null; stocked_at: Date | null;
     }>(`SELECT t.id, t.epc, t.sku_id, t.status, t.warehouse_id, t.receipt_line_id, t.stocked_at, s.name AS sku_name
-        FROM sasco.rfid_tags t JOIN sasco.skus s ON s.id = t.sku_id
+        FROM sasco.rfid_tags t LEFT JOIN sasco.skus s ON s.id = t.sku_id
         WHERE t.epc = ANY($1::varchar[]) ORDER BY t.epc FOR UPDATE OF t`, [epcs]);
     const existing = new Map(rows.map(tag => [tag.epc, tag]));
     const updates: string[] = [];
@@ -257,12 +261,16 @@ export class RfidService {
         continue;
       }
       if (tag.sku_id === input.skuId && tag.status !== RfidStatus.Void) continue;
+      if (!tag.sku_id && (tag.status === RfidStatus.Created || tag.status === RfidStatus.Void) && !tag.receipt_line_id && !tag.stocked_at) {
+        updates.push(tag.id);
+        continue;
+      }
       if ((tag.status !== RfidStatus.Created && tag.status !== RfidStatus.Void) || tag.warehouse_id || tag.receipt_line_id || tag.stocked_at) {
         conflicts.push({ epc: tag.epc, reason: 'đã phát sinh giao dịch kho' });
         continue;
       }
       if (tag.status !== RfidStatus.Void && (epcs.length !== 1 || !input.override)) {
-        conflicts.push({ epc: tag.epc, reason: `đã được gán cho SKU ${tag.sku_name}` });
+        conflicts.push({ epc: tag.epc, reason: `đã được gán cho SKU ${tag.sku_name || 'khác'}` });
         continue;
       }
       updates.push(tag.id);
@@ -288,7 +296,7 @@ export class RfidService {
         WHERE id = ANY($1::uuid[])`, [updates, input.skuId, RfidStatus.Created, labelTemplateId, actor.id]);
     }
     const missing = epcs.filter(epc => !existing.has(epc));
-    const inserted = await this.insertCustomTags(client, { skuId: input.skuId, epcs: missing, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });
+    const inserted = await this.insertCustomTags(client, { skuId: input.skuId ?? null, epcs: missing, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });
     const ids = new Map([...rows, ...inserted].map(tag => [tag.epc, tag.id]));
     return epcs.map(epc => ({ epc, id: ids.get(epc)! }));
   }
@@ -336,7 +344,7 @@ export class RfidService {
    */
   private async insertTags(
     client: PoolClient,
-    opts: { skuId: string; quantity: number; status: RfidStatusValue; warehouseId?: string; receiptLineId?: string; labelTemplateId: string | null; actorId: string },
+    opts: { skuId: string | null; quantity: number; status: RfidStatusValue; warehouseId?: string; receiptLineId?: string; labelTemplateId: string | null; actorId: string },
   ): Promise<{ id: string; epc: string }[]> {
     const items: { id: string; epc: string }[] = [];
     const stockedAt = opts.status === RfidStatus.InStock ? "now()" : "NULL";
@@ -364,7 +372,7 @@ export class RfidService {
   /** Chèn danh sách thẻ RFID cụ thể theo khối chunk. */
   private async insertCustomTags(
     client: PoolClient,
-    opts: { skuId: string; epcs: string[]; status: RfidStatusValue; warehouseId?: string; receiptLineId?: string; labelTemplateId: string | null; actorId: string },
+    opts: { skuId: string | null; epcs: string[]; status: RfidStatusValue; warehouseId?: string; receiptLineId?: string; labelTemplateId: string | null; actorId: string },
   ): Promise<{ id: string; epc: string }[]> {
     const items: { id: string; epc: string }[] = [];
     const stockedAt = opts.status === RfidStatus.InStock ? "now()" : "NULL";

@@ -12,7 +12,7 @@ export const MAX_ASSIGN = 1000;
 
 /** Mỗi đơn vị hàng mang một EPC riêng, một SKU có thể có nhiều EPC. */
 export const generateRfidSchema = z.object({
-  skuId: id,
+  skuId: id.optional(),
   epc: epc.optional(),
   epcs: z.array(epc).min(1).max(MAX_GENERATE).refine(v=>new Set(v).size===v.length,"EPC không được trùng nhau").optional(),
   quantity: z.number().int().min(1).max(MAX_GENERATE).optional(),
@@ -20,7 +20,7 @@ export const generateRfidSchema = z.object({
   warehouseId: id.optional(),
   override: z.boolean().optional(),
 }).strict().refine(v => !!v.epc || (v.epcs && v.epcs.length > 0) || !!v.quantity, {
-  message: "Vui lòng nhập mã RFID",
+  message: "Vui lòng nhập mã RFID hoặc số lượng cần tạo",
 }).refine(v => !v.epc || !v.epcs, { message: "Chỉ truyền EPC đơn hoặc danh sách EPC." })
 .superRefine((v, ctx) => {
   if (v.quantity && v.epcs && v.epcs.length > 0 && v.epcs.length !== v.quantity) {

@@ -36,11 +36,11 @@ export function EditRfidDialog({
 
   if (!tag) return null;
 
-  const currentSkuLabel = tag.skuName || tag.productName || tag.skuCode;
+  const currentSkuLabel = tag.skuName || tag.productName || tag.skuCode || "— Chưa gán SKU —";
   const loadedSkus = skuQuery.data ? skuQuery.data.map((s) => ({ value: s.id, label: s.name })) : [];
-  const skuOptions = [...loadedSkus];
-  if (!skuOptions.some((o) => o.value === tag.skuId)) {
-    skuOptions.unshift({ value: tag.skuId, label: currentSkuLabel });
+  const skuOptions = [{ value: "", label: "— Chưa gán SKU —" }, ...loadedSkus];
+  if (tag.skuId && !skuOptions.some((o) => o.value === tag.skuId)) {
+    skuOptions.push({ value: tag.skuId, label: currentSkuLabel });
   }
 
   const templateOptions = [
@@ -60,7 +60,8 @@ export function EditRfidDialog({
       saving={update.isPending}
       onSubmit={(v) => {
         const epc = String(v["epc"] ?? "").trim().toUpperCase();
-        const skuId = String(v["skuId"] ?? "");
+        const skuIdRaw = String(v["skuId"] ?? "").trim();
+        const skuId = skuIdRaw || undefined;
         const tplRaw = String(v["labelTemplateId"] ?? "");
         const labelTemplateId = tplRaw === "" ? null : tplRaw;
         const status = v["status"] as RfidStatus;
@@ -84,7 +85,7 @@ export function EditRfidDialog({
         defaultColumns: 12,
         data: {
           epc: tag.epc,
-          skuId: tag.skuId,
+          skuId: tag.skuId ?? "",
           labelTemplateId: tag.labelTemplateId ?? "",
           status: tag.status,
           warehouseId: tag.warehouseId || (warehouses[0]?.id ?? ""),
@@ -112,13 +113,12 @@ export function EditRfidDialog({
           {
             key: "skuId",
             type: "select",
-            label: "Sản phẩm / SKU",
-            required: true,
+            label: "Sản phẩm / SKU (Tùy chọn)",
+            required: false,
             placeholder: "Chọn SKU",
             options: skuOptions,
             searchable: true,
             layout: { columns: 12 },
-            validation: { errorMessage: "Vui lòng chọn SKU cho thẻ RFID" },
           },
           {
             key: "labelTemplateId",
