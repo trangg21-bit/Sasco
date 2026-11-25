@@ -1,21 +1,18 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRightLeft, Eye, Pencil, Plus, Printer, Search, Tag, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, Eye, Pencil, Printer, Tag, Trash2, X } from "lucide-react";
 import { ConfirmDialog, SubHeader, type CommonTableHandle, type FilterValues, type RowAction, type ViewAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useActiveLabelTemplates } from "@/hooks/label-template.hooks";
 import { useActiveRecord } from "@/hooks/use-active-record";
-import { AppRoute, Permission } from "@/lib/admin-api";
+import { Permission } from "@/lib/admin-api";
 import { AssignLabelDialog } from "./components/AssignLabelDialog";
 import { ChangeStatusDialog } from "./components/ChangeStatusDialog";
 import { EditRfidDialog } from "./components/EditRfidDialog";
-import { GenerateRfidDialog } from "./components/GenerateRfidDialog";
 import { PrintLabelsDialog, type PrintSkuTarget } from "./components/PrintLabelsDialog";
 import { RfidDetail } from "./components/RfidDetail";
 import { RfidFilter } from "./components/RfidFilter";
-import { RfidLookupDialog } from "./components/RfidLookupDialog";
 import { RfidTable } from "./components/RfidTable";
 import { RFID_TRANSITIONS } from "@/constants/rfid.constants";
 import { useDeleteBatchRfid, useDeleteRfid, useMyWarehouses } from "@/hooks/rfid.hooks";
@@ -27,7 +24,6 @@ const canAssignLabel = (t: RfidTag) => t.status !== RfidStatus.Void;
 /** Màn hình Quản lý RFID: danh sách + lọc, xem chi tiết, tạo mới, đổi trạng thái, gán mẫu tem, tra cứu. */
 export function RfidPage() {
   const auth = useAuth();
-  const navigate = useNavigate();
   const canRead = auth.can(Permission.RfidRead, Permission.RfidWrite);
   const canWrite = auth.can(Permission.RfidWrite);
 
@@ -35,8 +31,6 @@ export function RfidPage() {
   const [filters, setFilters] = useState<FilterValues>({});
   const [rows, setRows] = useState<RfidTag[]>([]);
   const [selected, setSelected] = useState<RfidTag[]>([]);
-  const [creating, setCreating] = useState(false);
-  const [lookingUp, setLookingUp] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [printSku, setPrintSku] = useState<PrintSkuTarget | null>(null);
   const [editingTag, setEditingTag] = useState<RfidTag | null>(null);
@@ -101,27 +95,6 @@ export function RfidPage() {
       <SubHeader
         title="Quản lý RFID"
         description="Theo dõi trạng thái, vị trí kho và tra cứu thông tin thẻ RFID trên toàn hệ thống."
-        actions={[
-          {
-            label: "Tra cứu RFID",
-            icon: <Search />,
-            variant: "outline",
-            onClick: () => setLookingUp(true),
-          },
-          ...(canWrite ? [
-            {
-              label: "Gán mã RFID",
-              icon: <Tag />,
-              variant: "outline",
-              onClick: () => navigate({ to: "/rfid-assignment" }),
-            },
-            {
-              label: "Tạo mới",
-              icon: <Plus />,
-              onClick: () => setCreating(true),
-            },
-          ] : []),
-        ]}
       />
       <Panel>
         <RfidFilter warehouses={warehouses} templates={templates} onSearch={setFilters} />
@@ -155,8 +128,6 @@ export function RfidPage() {
       </Panel>
 
       <RfidDetail tag={t} onClose={detail.close} actions={detailActions} />
-      <RfidLookupDialog open={lookingUp} onOpenChange={setLookingUp} />
-      <GenerateRfidDialog open={creating} onOpenChange={setCreating} templates={templates} onDone={refresh} />
       <PrintLabelsDialog open={generating} onOpenChange={(open) => { setGenerating(open); if (!open) setPrintSku(null); }} templates={templates} onDone={refresh} targetSku={printSku} />
       <EditRfidDialog tag={editingTag} onClose={() => setEditingTag(null)} templates={templates} warehouses={warehouses} onDone={refresh} />
       <ChangeStatusDialog tag={statusTag} onClose={() => setStatusTag(null)} warehouses={warehouses} onDone={refresh} />

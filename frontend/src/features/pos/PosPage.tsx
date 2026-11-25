@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { ShoppingCart, RefreshCw, Store, Video, Radio, Clock } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { SubHeader, ConfirmDialog } from "@/components/common";
-import { useAuth } from "@/components/app/AuthProvider";
+import { WorkspaceScope } from "@/constants/warehouse.constants";
 import { useWorkspace } from "@/components/app/workspace";
 import { useDeviceManager } from "@/features/devices";
 import { usePosOrder } from "./hooks/usePosOrder";
@@ -16,10 +16,9 @@ import { api, ApiRoute, CameraView, PosOrderStatus } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
 
 export function PosPage() {
-  const auth = useAuth();
-  const { warehouse } = useWorkspace();
+  const { warehouse, setLockReason } = useWorkspace();
   const activeWarehouseId =
-    warehouse !== "all" ? warehouse : (auth.user?.warehouseIds[0] ?? "");
+    warehouse !== WorkspaceScope.Unselected ? warehouse : "";
 
   const navigate = useNavigate({ from: "/pos" });
   const { orderId: urlOrderId } = useSearch({ from: "/pos" });
@@ -35,6 +34,11 @@ export function PosPage() {
   );
 
   const pos = usePosOrder({ initialOrderId: urlOrderId, onOrderIdChange: handleOrderIdChange });
+  const orderActive = pos.order?.status === PosOrderStatus.Draft || pos.order?.status === PosOrderStatus.PendingPayment;
+  useEffect(() => {
+    setLockReason(orderActive ? "Hãy lưu nháp hoặc hủy đơn hiện tại trước khi đổi kho/cửa hàng." : "");
+    return () => setLockReason("");
+  }, [orderActive, setLockReason]);
   const { rfidDesktop, openDeviceManager, subscribeEpcs } = useDeviceManager();
 
   useEffect(() => {

@@ -29,15 +29,23 @@ export class PosService {
       throw new ForbiddenException("Bạn không được gán vào cửa hàng này.");
   }
 
-  /** Sinh mã đơn hàng: SO-YYYYMMDD-NNNN */
+  /** Sinh mã đơn hàng: SO-{mã kho/cửa hàng}-YYYYMMDD-NNNN. */
   private async nextCode(c: PoolClient, warehouseId: string, now: Date): Promise<string> {
-    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
-    const prefix = `SO-${dateStr}-`;
-    const row = (await c.query(
-      `SELECT code FROM sasco.sales_orders WHERE warehouse_id=$1 AND code LIKE $2 ORDER BY code DESC LIMIT 1`,
-      [warehouseId, `${prefix}%`]
+    const warehouse = (await c.query(
+      `SELECT code FROM sasco.warehouses WHERE id=$1`, [warehouseId]
     )).rows[0];
-    const seq = row ? parseInt(row.code.slice(prefix.length)) + 1 : 1;
+    if (!warehouse) throw new NotFoundException("Không tìm thấy kho/cửa hàng.");
+    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
+    const prefix = `SO-${warehouse.code}-${dateStr}-`;
+    // So khớp tiền tố chính xác vì mã kho có thể chứa dấu gạch dưới.
+    // Tìm trên toàn hệ thống để vẫn tránh trùng khi mã kho được đổi/gán lại.
+    const row = (await c.query(
+      `SELECT code FROM sasco.sales_orders
+       WHERE left(code, length($1))=$1 AND substring(code FROM $2::integer) ~ '^[0-9]+$'
+       ORDER BY length(code) DESC, code DESC LIMIT 1`,
+      [prefix, prefix.length + 1]
+    )).rows[0];
+    const seq = row ? BigInt(row.code.slice(prefix.length)) + 1n : 1n;
     return `${prefix}${String(seq).padStart(4, "0")}`;
   }
 

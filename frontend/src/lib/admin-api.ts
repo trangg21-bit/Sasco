@@ -98,7 +98,6 @@ export const AppRoute = {
   Shifts: "/shifts",
   Warehouses: "/warehouses",
   Rfid: "/rfid",
-  RfidAssignment: "/rfid-assignment",
   RfidGate: "/rfid-gate",
   Cameras: "/cameras",
   LabelTemplates: "/label-templates",

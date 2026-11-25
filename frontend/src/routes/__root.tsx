@@ -16,7 +16,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppSidebar } from "@/components/app/AppSidebar";
 import { AppHeader } from "@/components/app/AppHeader";
 import { NavigationLoading } from "@/components/app/NavigationLoading";
-import { WorkspaceProvider } from "@/components/app/workspace";
+import { WorkspaceBoundary, WorkspaceProvider } from "@/components/app/workspace";
 import { useState } from "react";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/components/app/AuthProvider";
@@ -168,7 +168,7 @@ function RootComponent() {
                       <AppHeader />
                       <main className="relative flex-1 px-6 py-6">
                         <div className="relative z-10 w-full min-w-0">
-                          <Outlet />
+                          <WorkspaceBoundary><Outlet /></WorkspaceBoundary>
                         </div>
                       </main>
                     </div>

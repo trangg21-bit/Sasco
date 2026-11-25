@@ -38,7 +38,7 @@ import { ChangePasswordDialog } from "@/features/profile/ChangePasswordDialog";
 import { ProfileDialog } from "@/features/profile/ProfileDialog";
 import { useDeviceManager } from "@/features/devices";
 import { pageTitle } from "./nav";
-import { useWorkspace } from "./workspace";
+import { WorkspaceSelector } from "./WorkspaceSelector";
 
 export function AppHeader() {
   const auth = useAuth();
@@ -48,7 +48,6 @@ export function AppHeader() {
     role: auth.user!.email,
   };
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const { warehouse, setWarehouse } = useWorkspace();
   const { openDeviceManager, connectedCount, totalDevices } = useDeviceManager();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
@@ -96,6 +95,7 @@ export function AppHeader() {
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
+        <WorkspaceSelector />
         <Tooltip>
           <TooltipTrigger asChild>
             <button

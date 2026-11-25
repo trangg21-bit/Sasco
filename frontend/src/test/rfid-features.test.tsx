@@ -66,12 +66,13 @@ describe("Quản lý RFID", () => {
     await waitFor(() => expect(calls.some((c) => new URL(c.url).searchParams.get("sorting") === "status asc")).toBe(true));
   });
 
-  it("thanh tiêu đề có nút Tra cứu RFID, Gán mã RFID và Tạo mới", async () => {
+  it("thanh tiêu đề hiển thị tiêu đề và không có các nút hành động bị loại bỏ", async () => {
     wrap(<RfidPage />);
     await screen.findByText("AAAA1111BBBB2222CCCC3333");
-    expect(screen.getByRole("button", { name: /Tra cứu RFID/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Gán mã RFID/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Tạo mới/ })).toBeInTheDocument();
+    expect(screen.getByText("Quản lý RFID")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Tra cứu RFID/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Gán mã RFID/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Tạo mới/ })).not.toBeInTheDocument();
   });
 
   it("in tem theo từng sản phẩm trực tiếp từ dòng RFID chỉ cần số lượng và mẫu tem", async () => {
