@@ -77,6 +77,8 @@ export type CommonTableProps<T> = {
   data?: T[];
   /** Chế độ server: bảng gọi hàm này mỗi khi đổi trang / sắp xếp / params */
   fetcher?: (req: SearchRequest) => Promise<SearchResponse<T>>;
+  /** Tải lại nền theo chu kỳ, giữ trang và bộ lọc; bỏ trống để không tự tải. */
+  refreshIntervalMs?: number;
   /** Chế độ server: khi giá trị này đổi (so sánh theo JSON) bảng về trang 1 và tải lại — thường là giá trị bộ lọc đã áp dụng */
   params?: unknown;
 
@@ -202,7 +204,7 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
   const {
     columns, rowKey = "id" as keyof T, data, fetcher, params, enablePaging = true, defaultSort, selection = "none", isSelectable,
     onSelectionChange, onRowClick, rowClassName, actions, actionsAsMenu = true, headerGroups, showIndex = true, minWidth = 960, maxHeight = "calc(100vh - 320px)", minHeight, bordered = false, footer,
-    emptyText, emptyHint, onLoaded, ref,
+    emptyText, emptyHint, onLoaded, ref, refreshIntervalMs = 0,
   } = props;
 
   const serverMode = !!fetcher;
@@ -231,13 +233,29 @@ export function CommonTable<T>(props: CommonTableProps<T>) {
     const f = fetcherRef.current;
     if (!f) return;
     let stale = false;
-    setLoading(true); setError(false);
-    f({ maxResultCount: enablePaging ? pageSize : 1000, skipCount: enablePaging ? (page - 1) * pageSize : 0, sorting: sort ? `${sort.key} ${sort.dir}` : "" })
-      .then((r) => { if (!stale) { setRemote({ rows: r.items, total: r.totalCount }); onLoadedRef.current?.(r.items); } })
-      .catch(() => { if (!stale) { setError(true); setRemote({ rows: [], total: 0 }); } })
-      .finally(() => { if (!stale) setLoading(false); });
-    return () => { stale = true; };
-  }, [serverMode, page, pageSize, sort, paramsKey, reloadTick, enablePaging]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = (background: boolean) => {
+      if (!background) setLoading(true);
+      f({ maxResultCount: enablePaging ? pageSize : 1000, skipCount: enablePaging ? (page - 1) * pageSize : 0, sorting: sort ? `${sort.key} ${sort.dir}` : "" })
+        .then((r) => { if (!stale) { setError(false); setRemote({ rows: r.items, total: r.totalCount }); onLoadedRef.current?.(r.items); } })
+        .catch(() => { if (!stale) { setError(true); setRemote({ rows: [], total: 0 }); } })
+        .finally(() => {
+          if (stale) return;
+          if (!background) setLoading(false);
+          if (refreshIntervalMs > 0) schedule();
+        });
+    };
+    const schedule = () => {
+      timer = setTimeout(() => {
+        if (stale) return;
+        if (document.visibilityState === "hidden") schedule();
+        else load(true);
+      }, refreshIntervalMs);
+    };
+    setError(false);
+    load(false);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [serverMode, page, pageSize, sort, paramsKey, reloadTick, enablePaging, refreshIntervalMs]);
 
   // Client: sắp xếp
   const sorted = useMemo(() => {

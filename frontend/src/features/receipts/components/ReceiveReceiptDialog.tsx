@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Trash2 } from "lucide-react";
 import { ViewDialog } from "@/components/common";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useReceiptDetail } from "@/hooks/receipt.hooks";
 import { useApiMutation } from "@/hooks/use-api-mutation";
-import { ReceiptQueryKey } from "@/constants/receipt.constants";
+import { RECEIPT_REALTIME_INTERVAL_MS, ReceiptQueryKey } from "@/constants/receipt.constants";
 import { receiptService } from "@/services/receipt.service";
 import { getErrorMessage } from "@/lib/admin-api";
 import { ReceiptStatus, type ReceiptTagRead } from "@/types/receipt.types";
@@ -37,10 +38,13 @@ function ReceivingWorkspace({
   onDone: () => void;
 }) {
   const client = useQueryClient();
-  const receipt = useReceiptDetail(id);
+  const receipt = useReceiptDetail(id, true);
+  const finished = useRef(false);
   const reads = useQuery({
     queryKey: [ReceiptQueryKey.Reads, id],
     queryFn: () => receiptService.reads(id),
+    enabled: receipt.data?.status === ReceiptStatus.Draft,
+    refetchInterval: receipt.data?.status === ReceiptStatus.Draft ? RECEIPT_REALTIME_INTERVAL_MS : false,
   });
   const [reason, setReason] = useState("");
   const [processing, setProcessing] = useState(0);
@@ -50,13 +54,21 @@ function ReceivingWorkspace({
   const setReads = (v: ReceiptTagRead[]) => client.setQueryData([ReceiptQueryKey.Reads, id], v);
   const complete = useApiMutation({
     mutationFn: () => receiptService.complete(id, reason.trim()),
-    success: "Đã nhập kho theo EPC thực nhận",
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: [ReceiptQueryKey.Detail] });
+    success: (saved) => ({ title: "Phiếu nhập đã hoàn tất", description: saved.code }),
+    onSuccess: (saved) => {
+      finished.current = true;
+      client.setQueryData([ReceiptQueryKey.Detail, id], saved);
       onDone();
       onClose();
     },
   });
+  useEffect(() => {
+    if (receipt.data?.status !== ReceiptStatus.Completed || complete.isPending || finished.current) return;
+    finished.current = true;
+    toast.success("Phiếu nhập đã hoàn tất", { description: receipt.data.code });
+    onDone();
+    onClose();
+  }, [receipt.data, complete.isPending, onDone, onClose]);
   const remove = useApiMutation({
     mutationFn: (tagId: string) => receiptService.removeRead(id, tagId),
     success: "Đã gỡ EPC khỏi phiếu",

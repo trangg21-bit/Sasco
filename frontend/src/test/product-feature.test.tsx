@@ -97,14 +97,13 @@ describe("Quản lý sản phẩm", () => {
     fireEvent.click(within(dialog).getAllByRole("combobox")[1]!);
     fireEvent.click(within(await screen.findByRole("listbox")).getByText("Cái"));
     await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
-    fireEvent.click(within(dialog).getByRole("button", { name: /Thêm đặc tính/ }));
-    fireEvent.change(within(dialog).getByPlaceholderText("Nhập đặc tính"), { target: { value: "Size" } });
-    fireEvent.change(within(dialog).getByPlaceholderText("Nhập các giá trị"), { target: { value: "S, M" } });
+    fireEvent.change(within(dialog).getAllByPlaceholderText("Nhập đặc tính")[0]!, { target: { value: "Size" } });
+    fireEvent.change(within(dialog).getAllByPlaceholderText("Nhập các giá trị")[0]!, { target: { value: "S, M" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Thêm sản phẩm" }));
 
     await waitFor(() => expect(last("POST")).toBeDefined());
     expect(last("POST")?.body).toEqual({
-      code: "AO-POLO", name: "Áo polo", productGroupId: "g1", unitId: "u1", description: "", attributes: [{ name: "Size", values: ["S", "M"] }], generateSkus: true,
+      code: "AO-POLO", name: "Áo polo", productGroupId: "g1", unitId: "u1", description: "", image: null, attributes: [{ name: "Size", values: ["S", "M"] }], generateSkus: true,
     });
   });
 
@@ -119,7 +118,7 @@ describe("Quản lý sản phẩm", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu thay đổi" }));
     await waitFor(() => expect(last("PUT")).toBeDefined());
     expect(last("PUT")?.body).toEqual({
-      name: "Áo thun mới", productGroupId: "g1", unitId: "u1", description: "Áo cotton", attributes: [{ name: "Size", values: ["S", "M"] }],
+      name: "Áo thun mới", productGroupId: "g1", unitId: "u1", description: "Áo cotton", image: null, attributes: [{ name: "Size", values: ["S", "M"] }],
     });
   });
 

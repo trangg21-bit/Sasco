@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { ReadableStream } from "node:stream/web";
 import { TextDecoder, TextEncoder } from "node:util";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GateMonitoringProvider } from "@/features/rfid-gate/GateMonitoringProvider";
 import { useGateMonitoring } from "@/features/rfid-gate/gate-monitoring-context";
-import { api } from "@/lib/admin-api";
+import { api, ApiRoute, RfidGateResolutionStatus, RfidGateStatus } from "@/lib/admin-api";
 import { GateStorageKey, gatePreferenceKey } from "@/features/rfid-gate/gate-preferences";
 
 vi.mock("@/components/app/AuthProvider", () => ({ useAuth: () => ({ user: { id: "test-user" }, can: () => true }) }));
@@ -105,14 +105,13 @@ it("keeps the physical serial stream open across pages and opens the global aler
   expect(await screen.findByRole("dialog", { name: "Cảnh báo an ninh cổng ra" })).toBeInTheDocument();
   expect(screen.getByText("Hàng POC")).toBeInTheDocument();
   expect(requestPort).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: /^Close$/ }));
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Close$/ })).not.toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
   expect(close).not.toHaveBeenCalled();
   await act(async () => { controller.enqueue(new TextEncoder().encode(">T3000E280689400005022BDC3494C\r\n")); });
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
   expect(api).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByText("Cảnh báo (1)"));
-  expect(screen.getByRole("dialog", { name: "Cảnh báo an ninh cổng ra" })).toBeInTheDocument();
   view.unmount();
   await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
 });
@@ -142,4 +141,58 @@ it("restores an authorized device after reload without prompting and remembers a
   fireEvent.click(screen.getByText("Ngắt máy đã lưu"));
   await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
   expect(localStorage.getItem(deviceKey)).toBeNull();
+});
+
+it("keeps pending alerts visible, updates repeated reads and appends detections while resolving", async () => {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({ start(value) { controller = value; } });
+  const close = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { serial: { requestPort: vi.fn().mockResolvedValue({ readable: stream, open: vi.fn().mockResolvedValue(undefined), close }) } });
+  vi.stubGlobal("TextDecoder", TextDecoder); vi.stubGlobal("TextEncoder", TextEncoder);
+  Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+  const epcs = ["E280689400005022BDC3494C", "E280689400005022BDC3494D", "E280689400005022BDC3494E"];
+  const makeAlert = (epc: string) => ({ id: epc, epc, warehouseId: "wh-1", gateName: "Cổng chính - Cửa hàng T2", productName: `Hàng ${epc}`, readCount: 1, lastReadAt: new Date().toISOString(), resolutionStatus: RfidGateResolutionStatus.Open });
+  vi.mocked(api).mockImplementation(async (route, _method, body) => {
+    if (route === ApiRoute.RfidGateVerify) {
+      const epc = (body as { epc: string }).epc;
+      return { status: RfidGateStatus.Unpaid, shouldAlarm: true, message: "Hàng chưa thanh toán", tag: null, alert: makeAlert(epc) };
+    }
+    const epc = route.slice(route.lastIndexOf("/") + 1);
+    return { ...makeAlert(epc), resolutionStatus: (body as { resolutionStatus: RfidGateResolutionStatus }).resolutionStatus };
+  });
+  const send = async (epc: string) => {
+    await act(async () => { controller.enqueue(new TextEncoder().encode(`>T3000${epc}\r\n`)); });
+  };
+  const view = render(<GateMonitoringProvider><GateControls /></GateMonitoringProvider>);
+  fireEvent.click(screen.getByText("Kết nối thử")); await screen.findByText("Đã kết nối");
+  await send(epcs[0]!);
+  await screen.findByRole("dialog", { name: "Cảnh báo an ninh cổng ra" });
+  await send(epcs[0]!);
+  await screen.findByText("2 lượt");
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(vi.mocked(api).mock.calls.filter(([route]) => route === ApiRoute.RfidGateVerify)).toHaveLength(1);
+  // Acknowledgment must not reset the local count or dismiss an unresolved warning.
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp nhận" }));
+  await screen.findByText("Đã tiếp nhận");
+  expect(screen.getByText("2 lượt")).toBeInTheDocument();
+  await send(epcs[1]!);
+  await screen.findByText(`Hàng ${epcs[1]}`);
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  const first = screen.getByText(`Hàng ${epcs[0]}`).closest("article")!;
+  fireEvent.click(within(first).getByRole("button", { name: "Xử lý cảnh báo" }));
+  await screen.findByRole("dialog", { name: "Xử lý cảnh báo cổng an ninh" });
+  await send(epcs[2]!);
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận đóng cảnh báo" }));
+  await screen.findByRole("dialog", { name: "Cảnh báo an ninh cổng ra" });
+  expect(screen.queryByText(`Hàng ${epcs[0]}`)).not.toBeInTheDocument();
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  for (const epc of [epcs[2], epcs[1]]) {
+    const article = screen.getByText(`Hàng ${epc}`).closest("article")!;
+    fireEvent.click(within(article).getByRole("button", { name: "Xử lý cảnh báo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Xác nhận đóng cảnh báo" }));
+    await waitFor(() => expect(screen.queryByText(`Hàng ${epc}`)).not.toBeInTheDocument());
+  }
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  view.unmount();
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
 });

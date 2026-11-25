@@ -8,7 +8,6 @@ export interface ParsedPassport {
   nationality: string;
   isExpired: boolean;
 }
-const ReaderRoute = { Scan: "/scan" } as const;
 const CountryLabel: Record<string, string> = { VNM: "Việt Nam" };
 const MRZ = { PassportPrefix: "P", Filler: "<", Weights: [7, 3, 1] } as const;
 
@@ -74,7 +73,7 @@ export async function scanPassport(signal: AbortSignal): Promise<ParsedPassport>
   await ensurePassportReader(signal);
   let response: Response;
   try {
-    response = await fetch(PassportReaderConnection.BaseUrl + ReaderRoute.Scan, {
+    response = await fetch(PassportReaderConnection.BaseUrl + PassportReaderConnection.ScanRoute, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: "{}",
@@ -85,7 +84,7 @@ export async function scanPassport(signal: AbortSignal): Promise<ParsedPassport>
   } catch (error) {
     if (signal.aborted) throw error;
     throw new Error(
-      "Không kết nối được SASCO Passport Reader trên máy này. Hãy mở chương trình cầu nối và cho phép trình duyệt truy cập mạng cục bộ nếu được hỏi.",
+      "Mất kết nối dịch vụ đọc hộ chiếu. Cho phép trình duyệt truy cập mạng cục bộ nếu được hỏi.",
     );
   }
   const body: unknown = await response.json();

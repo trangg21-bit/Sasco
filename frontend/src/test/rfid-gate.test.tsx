@@ -64,7 +64,7 @@ describe("RFID Exit Gate Monitoring (Giám sát cổng ra)", () => {
     fireEvent.click(historyTab);
 
     expect(
-      screen.getByText(/Dữ liệu cảnh báo lưu trữ trực tiếp trên cơ sở dữ liệu SASCO/i),
+      screen.getByText(/Lịch sử cảnh báo cổng an ninh/i),
     ).toBeInTheDocument();
 
     const realtimeTab = screen.getByRole("button", { name: /Nhật ký quét trực tiếp/i });

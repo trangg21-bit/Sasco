@@ -79,7 +79,7 @@ function useGateMonitorState() {
   // Trạng thái backend
   const [backendOnline, setBackendOnline] = useState(true);
   const inFlight = useRef(new Set<string>());
-  const duplicateReads = useRef(new Map<string, {count:number;lastSeenAt:Date;rawFrame:string}>());
+  const duplicateReads = useRef(new Map<string, {count:number;lastSeenAt:Date;rawFrame:string;warehouseId:string;gateName:string}>());
   const duplicateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; if (duplicateTimer.current !== null) clearTimeout(duplicateTimer.current); gateAlarm.stop(); }; }, []);
@@ -109,15 +109,22 @@ function useGateMonitorState() {
       const previous = lastVerify.current.get(key);
       if (inFlight.current.has(key) || (previous !== undefined && now.getTime() - previous < GATE_VERIFY_INTERVAL_MS)) {
         const pending = duplicateReads.current.get(epc);
-        duplicateReads.current.set(epc, {count:(pending?.count ?? 0)+1,lastSeenAt:now,rawFrame:report.raw});
+        duplicateReads.current.set(epc, {count:(pending?.count ?? 0)+1,lastSeenAt:now,rawFrame:report.raw,warehouseId:selectedWarehouseId,gateName:gateName.trim()});
         if (duplicateTimer.current === null) duplicateTimer.current = setTimeout(() => {
           duplicateTimer.current = null;
           const updates = duplicateReads.current;
           duplicateReads.current = new Map();
-          if (alive.current) setReadItems(items => items.map(item => {
+          if (alive.current) {
+            setReadItems(items => items.map(item => {
             const update = updates.get(item.epc);
-            return update ? {...item,lastSeenAt:update.lastSeenAt,readCount:item.readCount+update.count,rawFrame:update.rawFrame} : item;
-          }));
+              return update ? {...item,lastSeenAt:update.lastSeenAt,readCount:item.readCount+update.count,rawFrame:update.rawFrame} : item;
+            }));
+            setActiveAlerts(alerts => alerts.map(alert => {
+              const update = updates.get(alert.epc);
+              return update && update.warehouseId === alert.warehouseId && update.gateName === alert.gateName
+                ? { ...alert, lastReadAt: update.lastSeenAt.toISOString(), readCount: alert.readCount + update.count } : alert;
+            }));
+          }
         }, GATE_UI_INTERVAL_MS);
         return;
       }
@@ -167,10 +174,13 @@ function useGateMonitorState() {
           gateAlarm.start();
           if (res.alert) {
             setActiveAlerts((prev) => {
-              const exists = prev.some((a) => a.id === res.alert!.id);
-              return exists
-                ? prev.map((a) => (a.id === res.alert!.id ? res.alert! : a))
-                : [res.alert!, ...prev];
+              const existing = prev.find((a) => a.id === res.alert!.id);
+              const nextAlert = existing
+                ? { ...res.alert!, readCount: Math.max(res.alert!.readCount, existing.readCount + 1) }
+                : res.alert!;
+              return existing
+                ? prev.map((a) => (a.id === nextAlert.id ? nextAlert : a))
+                : [nextAlert, ...prev];
             });
           }
 
@@ -253,7 +263,11 @@ function useGateMonitorState() {
       );
       gateAlarm.stop();
       setActiveAlerts((prev) =>
-        prev.map((item) => (item.id === al.id ? updated : item)),
+        prev.map((item) => (item.id === al.id ? {
+          ...updated,
+          readCount: Math.max(item.readCount, updated.readCount),
+          lastReadAt: Date.parse(item.lastReadAt) > Date.parse(updated.lastReadAt) ? item.lastReadAt : updated.lastReadAt,
+        } : item)),
       );
       toast.info(`Đã tiếp nhận cảnh báo EPC ${al.epc}. Đã dừng còi báo động.`);
     } catch (error) {
@@ -283,12 +297,8 @@ export type GateMonitoringValue = ReturnType<typeof useGateMonitorState>;
 export function GateMonitoringProvider({ children }: { children: ReactNode }) {
   const monitor = useGateMonitorState();
   const [popupOpen, setPopupOpen] = useState(false);
-  const seenAlerts = useRef(new Set<string>());
   useEffect(() => {
-    const fresh = monitor.activeAlerts.some((alert) => !seenAlerts.current.has(alert.id));
-    for (const alert of monitor.activeAlerts) seenAlerts.current.add(alert.id);
-    if (fresh) setPopupOpen(true);
-    if (!monitor.activeAlerts.length) setPopupOpen(false);
+    setPopupOpen(monitor.activeAlerts.length > 0);
   }, [monitor.activeAlerts]);
   return (
     <GateMonitoringContext.Provider value={monitor}>
@@ -303,8 +313,8 @@ export function GateMonitoringProvider({ children }: { children: ReactNode }) {
           {monitor.activeAlerts.length > 0 && <Button size="sm" variant="destructive" onClick={() => setPopupOpen(true)}>Cảnh báo ({monitor.activeAlerts.length})</Button>}
         </div>
       )}
-      <Dialog open={popupOpen && !monitor.resolvingAlert && !monitor.playbackAlert} onOpenChange={setPopupOpen}>
-        <DialogContent className="max-w-[620px] gap-0 overflow-hidden rounded-2xl p-0" onInteractOutside={(event) => event.preventDefault()}>
+      <Dialog open={popupOpen && !monitor.resolvingAlert && !monitor.playbackAlert && !monitor.snapshotItem} onOpenChange={(open) => { if (open || monitor.activeAlerts.length === 0) setPopupOpen(open); }}>
+        <DialogContent showCloseButton={false} className="max-w-[620px] gap-0 overflow-hidden rounded-2xl p-0" onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()}>
           <DialogHeader className="border-b border-border bg-destructive/5 px-5 py-4 pr-12 text-left">
             <div className="flex items-start gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive"><ShieldAlert className="size-6" /></span>
@@ -317,7 +327,7 @@ export function GateMonitoringProvider({ children }: { children: ReactNode }) {
           <div className="max-h-[60vh] overflow-y-auto p-4 sm:p-5">
             <ActiveAlertBanner alerts={monitor.activeAlerts} onAcknowledge={monitor.handleAcknowledgeAlert} onResolve={monitor.setResolvingAlert} onViewVideo={monitor.setPlaybackAlert} onOpenSnapshot={monitor.setSnapshotItem} onToggleSound={monitor.handleToggleSound} soundMuted={monitor.soundMuted} />
           </div>
-          <p className="border-t px-6 py-3 text-xs text-muted-foreground">Đóng cửa sổ không ngừng giám sát và không đánh dấu cảnh báo đã xử lý.</p>
+          <p className="border-t px-6 py-3 text-xs text-muted-foreground">Cảnh báo hiển thị đến khi xử lý xong. Phát hiện mới được tự động bổ sung vào danh sách.</p>
         </DialogContent>
       </Dialog>
       <ResolveAlertDialog alert={monitor.resolvingAlert} open={!!monitor.resolvingAlert} onOpenChange={(open) => { if (!open) monitor.setResolvingAlert(null); }} onResolved={monitor.handleAlertResolved} />

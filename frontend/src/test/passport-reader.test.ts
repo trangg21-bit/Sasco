@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { parsePassportMrz, scanPassport } from "../features/pos/passport-reader";
 vi.mock("../features/pos/passport-reader-connection", () => ({
   ensurePassportReader: vi.fn().mockResolvedValue(undefined),
-  PassportReaderConnection: { BaseUrl: "http://127.0.0.1:18765" },
+  PassportReaderConnection: { BaseUrl: "http://127.0.0.1:18765", ScanRoute: "/scan" },
 }));
 
 // ICAO TD3 specimen (fictional document).
@@ -36,7 +36,7 @@ describe("Access-IS passport MRZ", () => {
   });
   it("reports unavailable bridge", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
-    await expect(scanPassport(new AbortController().signal)).rejects.toThrow("Không kết nối");
+    await expect(scanPassport(new AbortController().signal)).rejects.toThrow("Mất kết nối");
   });
   it("rejects malformed bridge responses", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ passport: "sample" }))));

@@ -1,3 +1,4 @@
+import { PassportServiceStatus, PassportStatusLabel } from "@/features/pos/passport-reader-connection";
 import { useState } from "react";
 import {
   Radio,
@@ -5,7 +6,6 @@ import {
   FileText,
   Camera,
   CheckCircle2,
-  XCircle,
   AlertCircle,
   RefreshCw,
   ExternalLink,
@@ -249,7 +249,7 @@ export function DeviceManagerModal() {
                 >
                   <FileText className="size-3.5 text-amber-600" />
                   Máy đọc hộ chiếu
-                  {passport.status === "connected" && (
+                  {passport.status === PassportServiceStatus.Connected && (
                     <span className="size-2 rounded-full bg-emerald-500" />
                   )}
                 </TabsTrigger>
@@ -308,22 +308,24 @@ export function DeviceManagerModal() {
                             : "Chưa kết nối";
                         badgeTone = isConnected ? "emerald" : isConnecting ? "indigo" : "slate";
                       } else if (dev.type === DeviceType.PassportReader) {
-                        isConnected = passport.status === "connected";
-                        isConnecting = passport.status === "checking";
+                        isConnected = passport.status === PassportServiceStatus.Connected;
+                        isConnecting = passport.status === PassportServiceStatus.Checking;
                         statusText =
-                          passport.status === "connected"
-                            ? "Sẵn sàng"
-                            : passport.status === "checking"
+                          passport.status === PassportServiceStatus.Connected
+                            ? "Đã kết nối"
+                            : passport.status === PassportServiceStatus.Checking
                               ? "Đang kiểm tra..."
-                              : passport.status === "update_required"
+                              : passport.status === PassportServiceStatus.UpdateRequired
                                 ? "Cần cập nhật"
-                                : "Chưa mở ứng dụng";
+                                : "Chưa kết nối";
                         badgeTone =
-                          passport.status === "connected"
+                          passport.status === PassportServiceStatus.Connected
                             ? "emerald"
-                            : passport.status === "update_required"
-                              ? "rose"
-                              : "slate";
+                            : passport.status === PassportServiceStatus.Checking
+                              ? "amber"
+                              : passport.status === PassportServiceStatus.UpdateRequired
+                                ? "rose"
+                                : "slate";
                       } else if (dev.type === DeviceType.BarcodeScanner) {
                         isConnected = cameraScanner.status === "granted";
                         statusText =
@@ -503,23 +505,15 @@ export function DeviceManagerModal() {
                                 </Button>
                               )
                             ) : dev.type === DeviceType.PassportReader ? (
-                              <div className="flex items-center gap-1.5">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => void passport.check()}
-                                  className="h-7 text-xs"
-                                >
-                                  Kiểm tra
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  onClick={passport.launch}
-                                  className="h-7 text-xs bg-amber-600 hover:bg-amber-700 text-white"
-                                >
-                                  Mở app
-                                </Button>
-                              </div>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void passport.check()}
+                                disabled={isConnecting}
+                                className="h-7 text-xs"
+                              >
+                                Kiểm tra lại
+                              </Button>
                             ) : dev.type === DeviceType.BarcodeScanner ? (
                               <Button
                                 size="sm"
@@ -752,67 +746,30 @@ export function DeviceManagerModal() {
                     <div>
                       <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                         <FileText className="size-5 text-amber-600" />
-                        Máy đọc hộ chiếu (Passport Reader Agent)
+                        Máy đọc hộ chiếu
                       </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Dịch vụ nền cục bộ trích xuất thông tin khách hàng từ máy quét hộ chiếu quang học/chip.
-                      </p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void passport.check()}
-                        className="text-xs h-8"
-                      >
-                        <RefreshCw className="size-3 mr-1" />
-                        Kiểm tra dịch vụ
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={passport.launch}
-                        className="text-xs h-8 bg-amber-600 hover:bg-amber-700 text-white"
-                      >
-                        Khởi chạy ứng dụng
-                      </Button>
-                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void passport.check()}
+                      disabled={passport.status === PassportServiceStatus.Checking}
+                      className="text-xs h-8"
+                    >
+                      <RefreshCw className="size-3 mr-1" />
+                      Kiểm tra lại
+                    </Button>
                   </div>
 
-                  <div className="mt-4 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-3">
-                    <div className="flex items-center gap-3">
-                      {passport.status === "connected" ? (
-                        <CheckCircle2 className="size-5 text-emerald-600" />
-                      ) : passport.status === "update_required" ? (
-                        <AlertCircle className="size-5 text-rose-600" />
-                      ) : (
-                        <XCircle className="size-5 text-slate-400" />
-                      )}
-                      <div>
-                        <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          {passport.status === "connected"
-                            ? "Ứng dụng SASCO Passport Reader đang chạy và sẵn sàng"
-                            : passport.status === "update_required"
-                              ? "Ứng dụng cũ cần cập nhật"
-                              : "Không tìm thấy dịch vụ máy đọc hộ chiếu trên máy tính"}
-                        </h4>
-                        <p className="text-[11px] text-slate-500">
-                          Địa chỉ endpoint: http://127.0.0.1:18765/health · Giao thức: sasco-passport://start
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-                      <p className="font-semibold">Hướng dẫn sử dụng:</p>
-                      <ol className="list-decimal pl-5 space-y-1 text-slate-500">
-                        <li>Cắm máy đọc hộ chiếu vào cổng USB máy tính thu ngân.</li>
-                        <li>
-                          Nhấn nút <strong>“Khởi chạy ứng dụng”</strong> bên trên (hoặc mở phần mềm SASCO Passport Reader từ màn hình Desktop).
-                        </li>
-                        <li>
-                          Khi vào màn hình Bán hàng (POS), mở form thông tin hành khách và bấm “Quét hộ chiếu”.
-                        </li>
-                      </ol>
-                    </div>
+                  <div role="status" className="mt-4 flex items-center gap-3 text-xs">
+                    {passport.status === PassportServiceStatus.Connected ? (
+                      <CheckCircle2 className="size-5 text-emerald-600" />
+                    ) : passport.status === PassportServiceStatus.Checking ? (
+                      <RefreshCw className="size-5 animate-spin text-slate-400" />
+                    ) : (
+                      <AlertCircle className="size-5 text-amber-600" />
+                    )}
+                    <span>{PassportStatusLabel[passport.status]}</span>
                   </div>
                 </div>
               </TabsContent>

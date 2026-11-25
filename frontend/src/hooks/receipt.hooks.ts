@@ -1,15 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ReceiptQueryKey } from "@/constants/receipt.constants";
+import { RECEIPT_REALTIME_INTERVAL_MS, ReceiptQueryKey } from "@/constants/receipt.constants";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { receiptService, type ReceiptListParams } from "@/services/receipt.service";
 import type { DuplicateMode, Receipt, ReceiptInput } from "@/types/receipt.types";
 
 /** Chi tiết phiếu (kèm các dòng). Chỉ gọi khi có `id`. */
-export function useReceiptDetail(id: string | null) {
+export function useReceiptDetail(id: string | null, realtime = false) {
   return useQuery({
     queryKey: [ReceiptQueryKey.Detail, id],
     queryFn: () => receiptService.get(id!),
     enabled: id !== null,
+    refetchInterval: realtime ? RECEIPT_REALTIME_INTERVAL_MS : false,
   });
 }
 

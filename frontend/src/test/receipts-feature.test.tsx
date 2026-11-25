@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 
 import { ReceiptApi, receiptPath, ReceiptAction } from "@/constants/receipt.constants";
 import { SkuOptionsRoute } from "@/constants/sku.constants";
@@ -25,6 +26,8 @@ const receipt = (over: Record<string, unknown> = {}) => ({
 const calls: { path: string; method: string; body?: unknown; search: URLSearchParams }[] = [];
 function mockApi() {
   let readsReset = false;
+  let completed = false;
+  let extraRead = false;
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url);
     const path = u.pathname.replace(/^\/api/, "");
@@ -32,19 +35,23 @@ function mockApi() {
     calls.push({ path, method, search: u.searchParams, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
     const json = (data: unknown, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(data), json: async () => data });
     if (path === ReceiptApi.Base && method === "GET")
-      return json({ items: [receipt(), receipt({ id: "r2", code: "PN-2611-0002", status: ReceiptStatus.Completed })], total: 2, page: 1, pageSize: 10 });
+      return json({ items: [receipt({ status: completed ? ReceiptStatus.Completed : ReceiptStatus.Draft }), receipt({ id: "r2", code: "PN-2611-0002", status: ReceiptStatus.Completed })], total: 2, page: 1, pageSize: 10 });
     if (path === WarehouseRoute.Receipts) return json([WAREHOUSE]);
     if (path === "/rfid/areas") return json([{id:"a1",warehouseId:WAREHOUSE.id,code:"A",name:"Quầy A"}]);
     if (path === receiptPath("r2",ReceiptAction.Reads)) return json([{tagId:"t1",lineId:"l1",epc:"AABBCCDD",skuCode:"AO-S-DO",skuName:"Áo thun",scannedAt:new Date().toISOString()}]);
     if (path === "/rfid/lookup") return json({items:[{id:"t1",epc:"AABBCCDD",skuId:SKU,skuCode:"AO-S-DO",skuName:"Áo thun",status:"in_stock",warehouseId:WAREHOUSE.id,warehouseName:WAREHOUSE.name,areaId:null,areaName:null}],notFound:[]});
     if (path === SkuOptionsRoute.Receipts) return json([{ id: SKU, code: "AO-S-DO", name: "Áo thun - S, Đỏ" }]);
-    if (path === receiptPath("r1") && method === "GET") return json(receipt());
-    if (path === receiptPath("r1",ReceiptAction.Reads)) return json(readsReset ? [] : [{tagId:"t1",lineId:"l1",epc:"AABBCCDD",skuCode:"AO-S-DO",skuName:"Áo thun",scannedAt:new Date().toISOString()}]);
+    if (path === receiptPath("r1") && method === "GET") return json(receipt({ status: completed ? ReceiptStatus.Completed : ReceiptStatus.Draft }));
+    if (path === receiptPath("r1",ReceiptAction.Reads)) {
+      const first = {tagId:"t1",lineId:"l1",epc:"AABBCCDD",skuCode:"AO-S-DO",skuName:"Áo thun",scannedAt:new Date().toISOString()};
+      return json(readsReset ? [] : extraRead ? [first, { ...first, tagId: "t2", epc: "EEFF0011" }] : [first]);
+    }
     if (path === receiptPath("r1") && method === "PUT") { readsReset = true; return json(receipt()); }
     if (path === ReceiptApi.Base && method === "POST") return json(receipt());
-    if (path === receiptPath("r1", ReceiptAction.Complete)) return json(receipt({ status: ReceiptStatus.Completed }));
+    if (path === receiptPath("r1", ReceiptAction.Complete)) { completed = true; return json(receipt({ status: ReceiptStatus.Completed })); }
     return json({ message: `unmocked ${method} ${path}` }, 404);
   }));
+  return { completeExternally: () => { completed = true; }, scanExternally: () => { extraRead = true; } };
 }
 
 const renderPage = () => {
@@ -57,8 +64,9 @@ const openRowMenu = async (index: number) => {
   fireEvent.keyDown(trigger, { key: "Enter" });
 };
 
-beforeEach(() => { calls.length = 0; mockApi(); });
-afterEach(() => vi.unstubAllGlobals());
+let backendState: ReturnType<typeof mockApi>;
+beforeEach(() => { calls.length = 0; backendState = mockApi(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("Quản lý phiếu nhập", () => {
   it("phiếu đã hoàn tất mở bước đưa hàng lên kệ bằng EPC thực nhận", async () => {
@@ -88,6 +96,7 @@ describe("Quản lý phiếu nhập", () => {
   });
 
   it("nhận hàng yêu cầu lý do chênh lệch và gửi hoàn tất theo EPC", async () => {
+    const success = vi.spyOn(toast, "success");
     renderPage();await screen.findByText("PN-2611-0001");await openRowMenu(0);
     fireEvent.click(await screen.findByRole("menuitem",{name:/Quét nhận hàng/}));
     const dialog=await screen.findByRole("dialog");
@@ -97,6 +106,37 @@ describe("Quản lý phiếu nhập", () => {
     fireEvent.change(within(dialog).getByPlaceholderText(/Ghi rõ số lượng/),{target:{value:"Thiếu hàng, đã kiểm tra"}});
     fireEvent.click(complete);
     await waitFor(()=>expect(calls.find(c=>c.path===receiptPath("r1",ReceiptAction.Complete)&&c.method==="POST")?.body).toEqual({discrepancyReason:"Thiếu hàng, đã kiểm tra"}));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const row = screen.getByText("PN-2611-0001").closest("tr")!;
+    await waitFor(() => expect(within(row).getByText("Hoàn tất")).toBeInTheDocument());
+    expect(success.mock.calls.filter(([title]) => title === "Phiếu nhập đã hoàn tất")).toHaveLength(1);
+  });
+
+  it("cập nhật EPC từ thiết bị khác và tự đóng khi phiếu được hoàn tất từ xa", async () => {
+    const success = vi.spyOn(toast, "success");
+    renderPage();
+    await screen.findByText("PN-2611-0001");
+    await openRowMenu(0);
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Quét nhận hàng/ }));
+    await screen.findByText(/EPC đã nhận \(1\)/);
+    backendState.scanExternally();
+    await screen.findByText(/EPC đã nhận \(2\)/, {}, { timeout: 3000 });
+    backendState.completeExternally();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 3000 });
+    const row = screen.getByText("PN-2611-0001").closest("tr")!;
+    await waitFor(() => expect(within(row).getByText("Hoàn tất")).toBeInTheDocument());
+    expect(success.mock.calls.filter(([title]) => title === "Phiếu nhập đã hoàn tất")).toHaveLength(1);
+    expect(calls.some((c) => c.path === receiptPath("r1", ReceiptAction.Complete) && c.method === "POST")).toBe(false);
+  });
+
+  it("tự cập nhật trạng thái trên danh sách khi không mở màn nhận hàng", async () => {
+    renderPage();
+    await screen.findByText("PN-2611-0001");
+    backendState.completeExternally();
+    await waitFor(() => {
+      const row = screen.getByText("PN-2611-0001").closest("tr")!;
+      expect(within(row).getByText("Hoàn tất")).toBeInTheDocument();
+    }, { timeout: 3000 });
   });
 
   it("Lưu phiếu nhập sau sửa không sử dụng lại danh sách EPC đã quét", async () => {
