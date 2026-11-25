@@ -1,5 +1,13 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { ArrowLeft, Boxes, ClipboardCheck, RefreshCw, ScanLine, TriangleAlert } from "lucide-react";
+import {
+  ArrowLeft,
+  Boxes,
+  ClipboardCheck,
+  PackageMinus,
+  RefreshCw,
+  ScanLine,
+  TriangleAlert,
+} from "lucide-react";
 import { ComboSelect, ConfirmDialog, FormDialog, SubHeader } from "@/components/common";
 import { Panel } from "@/components/app/PageHeader";
 import { KpiCard, KpiRow } from "@/components/app/KpiCard";
@@ -12,6 +20,7 @@ import { inventoryAuditService } from "@/services/inventory-audit.service";
 import {
   AUDIT_STATUS_MAP,
   AuditAction,
+  AuditDifferenceKind,
   AuditRead,
   AuditStatus,
 } from "@/constants/inventory-audit.constants";
@@ -76,6 +85,17 @@ export function AuditSessionLayout({
           (r) => r.runId === a.selectedRunId && r.classification === AuditRead.Valid,
         ).length
       : detail.lines.reduce((n, l) => n + (l.actualQuantity ?? 0), 0);
+  const currentRun = detail.runs.find((r) => r.id === a.selectedRunId);
+  const isRunFinished = Boolean(currentRun?.finishedAt);
+  const missingDifferences = detail.differences.filter(
+    (d) => d.runId === a.selectedRunId && d.kind === AuditDifferenceKind.Missing,
+  ).length;
+  const missingCount = isRunFinished ? missingDifferences : Math.max(0, expected - actual);
+  const missingValue = !a.selectedRunId
+    ? scheduled || working
+      ? "Chưa bắt đầu"
+      : "Chưa quét"
+    : missingCount.toLocaleString("vi-VN");
   return (
     <>
       <SubHeader
@@ -139,8 +159,9 @@ export function AuditSessionLayout({
           </div>
         </Panel>
       )}
-      <KpiRow>
+      <KpiRow className="grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
         <KpiCard
+          size="sm"
           icon={Boxes}
           label="Tồn đầu ca"
           value={
@@ -150,17 +171,27 @@ export function AuditSessionLayout({
           }
         />
         <KpiCard
+          size="sm"
           icon={ClipboardCheck}
           label="Tồn dự kiến"
           value={scheduled ? "Chưa bắt đầu" : expected.toLocaleString("vi-VN")}
         />
         <KpiCard
+          size="sm"
           icon={ScanLine}
           label="Thực tế hợp lệ"
           value={a.selectedRunId ? actual.toLocaleString("vi-VN") : "Chưa quét"}
           tone="success"
         />
         <KpiCard
+          size="sm"
+          icon={PackageMinus}
+          label="Số lượng thiếu"
+          value={missingValue}
+          tone="danger"
+        />
+        <KpiCard
+          size="sm"
           icon={TriangleAlert}
           label="EPC chênh lệch / ngoại lệ"
           value={detail.differences

@@ -201,6 +201,10 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <dt className="text-muted-foreground">EPC duy nhất đã đọc</dt>
               <dd className="text-right num">{reads.length}</dd>
+              <dt className="text-muted-foreground">Số lượng thiếu</dt>
+              <dd className="text-right num font-semibold text-destructive">
+                {Math.max(0, expected - valid).toLocaleString("vi-VN")}
+              </dd>
               <dt className="text-muted-foreground">Đã bán, không tính tồn</dt>
               <dd className="text-right num">
                 {reads.filter((r) => r.classification === AuditRead.Sold).length}

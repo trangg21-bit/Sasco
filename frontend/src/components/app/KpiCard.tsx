@@ -20,6 +20,7 @@ export function KpiCard({
   tone = "brand",
   change,
   to,
+  size = "default",
 }: {
   icon: ComponentType<{ className?: string }>;
   label: string;
@@ -28,19 +29,42 @@ export function KpiCard({
   tone?: KpiTone;
   change?: number;
   to?: string;
+  size?: "default" | "sm";
 }) {
+  const isSm = size === "sm";
+  const isTextValue = typeof value === "string" && !/^\d[\d.,\s]*$/.test(value.trim());
+
   const body = (
     <>
-      <div className={cn("grid size-11 shrink-0 place-items-center rounded-xl", toneClass[tone])}>
-        <Icon className="size-5.5" />
+      <div
+        className={cn(
+          "grid shrink-0 place-items-center rounded-xl",
+          isSm ? "size-9" : "size-11",
+          toneClass[tone],
+        )}
+      >
+        <Icon className={isSm ? "size-4.5" : "size-5.5"} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13.5px] font-medium text-slate-600">{label}</p>
-        <p className="num my-0.5 truncate text-[26px] font-bold leading-none tracking-tight text-slate-900">
+        <p className={cn("truncate font-medium text-slate-500", isSm ? "text-xs" : "text-[13.5px]")}>
+          {label}
+        </p>
+        <p
+          className={cn(
+            "num my-0.5 truncate leading-tight tracking-tight text-slate-900",
+            isSm
+              ? isTextValue
+                ? "text-[14px] font-semibold"
+                : "text-[18px] font-bold"
+              : isTextValue
+                ? "text-[18px] font-semibold"
+                : "text-[26px] font-bold",
+          )}
+        >
           {value}
         </p>
         {(hint || change !== undefined) && (
-          <p className="mt-1 flex items-center gap-1.5 truncate text-[12.5px] text-slate-500">
+          <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px] text-slate-500">
             {change !== undefined && (
               <span
                 className={cn(
@@ -49,9 +73,9 @@ export function KpiCard({
                 )}
               >
                 {change >= 0 ? (
-                  <TrendingUp className="size-3.5" />
+                  <TrendingUp className="size-3" />
                 ) : (
-                  <TrendingDown className="size-3.5" />
+                  <TrendingDown className="size-3" />
                 )}
                 {change >= 0 ? "+" : ""}
                 {change.toString().replace(".", ",")}%
@@ -63,7 +87,10 @@ export function KpiCard({
       </div>
     </>
   );
-  const cls = "flex items-center gap-3.5 rounded-2xl border border-border/80 bg-card p-4 sm:p-4.5 shadow-2xs hover:shadow-xs transition-shadow";
+  const cls = cn(
+    "flex items-center rounded-2xl border border-border/80 bg-card shadow-2xs hover:shadow-xs transition-shadow",
+    isSm ? "gap-2.5 p-3" : "gap-3.5 p-4 sm:p-4.5",
+  );
   return to ? (
     <Link
       to={to}
@@ -79,8 +106,8 @@ export function KpiCard({
   );
 }
 
-export function KpiRow({ children }: { children: ReactNode }) {
-  return <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">{children}</div>;
+export function KpiRow({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4", className)}>{children}</div>;
 }
 
 export function Progress({ value, className }: { value: number; className?: string }) {
