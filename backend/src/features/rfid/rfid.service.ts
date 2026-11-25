@@ -225,6 +225,14 @@ export class RfidService {
       }
 
       const epcs = input.epcs ?? (input.epc ? [input.epc] : []);
+      if (input.quantity && epcs.length > 0 && epcs.length !== input.quantity) {
+        const diff = input.quantity - epcs.length;
+        if (diff > 0) {
+          throw new BadRequestException(`Thiếu ${diff} mã RFID (đã nhập ${epcs.length}/${input.quantity}).`);
+        } else {
+          throw new BadRequestException(`Thừa ${Math.abs(diff)} mã RFID (đã nhập ${epcs.length}/${input.quantity}).`);
+        }
+      }
       const items = epcs.length
         ? await this.assignExistingEpcs(client, actor, input, epcs, labelTemplateId)
         : await this.insertTags(client, { skuId: input.skuId, quantity: input.quantity ?? 1, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });

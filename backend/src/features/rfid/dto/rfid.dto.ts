@@ -21,7 +21,25 @@ export const generateRfidSchema = z.object({
   override: z.boolean().optional(),
 }).strict().refine(v => !!v.epc || (v.epcs && v.epcs.length > 0) || !!v.quantity, {
   message: "Vui lòng nhập mã RFID",
-}).refine(v => !v.epc || !v.epcs, { message: "Chỉ truyền EPC đơn hoặc danh sách EPC." });
+}).refine(v => !v.epc || !v.epcs, { message: "Chỉ truyền EPC đơn hoặc danh sách EPC." })
+.superRefine((v, ctx) => {
+  if (v.quantity && v.epcs && v.epcs.length > 0 && v.epcs.length !== v.quantity) {
+    const diff = v.quantity - v.epcs.length;
+    if (diff > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Thiếu ${diff} mã RFID (đã nhập ${v.epcs.length}/${v.quantity}).`,
+        path: ["epcs"],
+      });
+    } else {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Thừa ${Math.abs(diff)} mã RFID (đã nhập ${v.epcs.length}/${v.quantity}).`,
+        path: ["epcs"],
+      });
+    }
+  }
+});
 
 export const rfidListQuery = z.object({
   q: optionalText(64),

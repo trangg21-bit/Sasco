@@ -31,6 +31,12 @@ export const rfidService = {
   warehouses: () => api<AssignedWarehouse[]>(`${base}/warehouses`),
   /** Khu vực thuộc kho đang hoạt động. */
   areas: () => api<{ id: string; warehouseId: string; code: string; name: string }[]>(`${base}/areas`),
+  /** Sản phẩm có SKU đang hoạt động, cho ô chọn sản phẩm khi gán RFID. */
+  assignmentProducts: (q?: string) =>
+    api<Page<{ id: string; code: string; name: string }>>(`${base}/products${toQuery({ q, pageSize: 50 })}`),
+  /** SKU của một sản phẩm cụ thể đang hoạt động, cho ô chọn SKU khi gán RFID. */
+  assignmentSkus: (productId: string, q?: string) =>
+    api<Page<{ id: string; code: string; name: string }>>(`${base}/products/${productId}/skus${toQuery({ q, pageSize: 50 })}`),
   /** Gán khu vực / phân khu cho thẻ RFID. */
   assignLocations: (input: { warehouseId: string; areaId: string; epcs: string[] }) =>
     api<{ assigned: number }>("/inventory-audits/locations", HttpMethod.Post, input),
