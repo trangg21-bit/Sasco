@@ -13,6 +13,7 @@ import {
   InventoryAuditAdjustmentStatus as Adjustment, InventoryAuditEventType as Event, InventoryAuditHandoverBasis as Basis,
   InventoryAuditReferenceType as Reference, InventoryLedgerType as Ledger, InventoryAuditDecision as Decision,
   InventoryAuditConfirmation as Confirmation,
+  InventoryAuditRealtime as Realtime,
 } from "./inventory-audit.keys";
 import { AuditTable as Table, camelRow, insertRecord, writeEvent } from "./inventory-audit.store";
 import type { AuditListQuery, CreateAudit, HandoverSignature } from "./dto/inventory-audit.dto";
@@ -495,6 +496,7 @@ export class InventoryAuditService {
       await c.query(`UPDATE sasco.inventory_audits SET ${confirmedAt}=clock_timestamp(), ${signatureColumn}=$3, updated_by=$2 WHERE id=$1`,
         [id, actor.id, signature ? JSON.stringify(signature) : null]);
       await writeEvent(c, id, actor.id, Event.HandoverConfirmed, { role, signed: !!signature });
+      await c.query("SELECT pg_notify($1,$2)", [Realtime.Channel, id]);
       return { id };
     });
   }
@@ -517,6 +519,7 @@ export class InventoryAuditService {
       if (current.length !== ids.size || current.some(t => !ids.has(t.id))) throw new ConflictException("Tồn RFID đã thay đổi sau khi chụp số liệu. Cần đối soát trước khi chốt.");
       await c.query("UPDATE sasco.inventory_audits SET status=$2,handover_basis=$3,closed_at=clock_timestamp(),closed_by=$4,updated_by=$4 WHERE id=$1", [id, Status.Closed, basis, actor.id]);
       await writeEvent(c, id, actor.id, Event.Closed, { basis });
+      await c.query("SELECT pg_notify($1,$2)", [Realtime.Channel, id]);
       return { id };
     });
   }

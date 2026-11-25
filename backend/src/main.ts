@@ -3,6 +3,7 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { ApiErrorFilter } from "./admin/api-error.filter";
 import { PassportReaderSupervisor } from "./features/devices/passport-reader-supervisor";
+import { InventoryAuditRealtimeService } from "./features/inventory-audits/inventory-audit-realtime";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 async function bootstrap() {
@@ -27,6 +28,7 @@ async function bootstrap() {
   app.useGlobalFilters(new ApiErrorFilter());
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3001, process.env.HOST ?? "0.0.0.0");
+  app.get(InventoryAuditRealtimeService).start(app.getHttpServer());
   app.get(PassportReaderSupervisor).start();
 }
 
