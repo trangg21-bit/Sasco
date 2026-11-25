@@ -73,6 +73,42 @@ test("manual connect retries initialization without waiting for the scheduled re
   assert.equal(reader.available, true);
 });
 
+test("stops after three automatic connection attempts and permits one manual attempt per click", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  let now = 0;
+  t.mock.method(globalThis.performance, "now", () => now);
+  const sdk = mockSdk();
+  sdk.present = false;
+  let attempts = 0;
+  sdk.initialise = () => { attempts++; return sdk.present; };
+  const reader = new PassportReader(sdk);
+  t.after(() => reader.close());
+
+  function nextAttemptWindow() {
+    now += 2000;
+    t.mock.timers.tick(250);
+  }
+
+  for (let index = 0; index < 5; index++) nextAttemptWindow();
+  assert.equal(attempts, 3);
+  assert.equal(reader.available, false);
+
+  reader.connect();
+  nextAttemptWindow();
+  assert.equal(attempts, 4);
+  assert.equal(reader.available, false);
+
+  sdk.present = true;
+  reader.connect();
+  assert.equal(attempts, 5);
+  assert.equal(reader.available, true);
+
+  sdk.present = false;
+  for (let index = 0; index < 5; index++) nextAttemptWindow();
+  assert.equal(attempts, 8);
+  assert.equal(reader.available, false);
+});
+
 test("health changes with the reader attachment, independently of whether the service is alive", async (t) => {
   const sdk = mockSdk();
   sdk.present = false;

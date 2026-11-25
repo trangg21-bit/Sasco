@@ -16,6 +16,7 @@ const SCAN_TIMEOUT_MS = 60000;
 const CLEANUP_TIMEOUT_MS = 3000;
 const HEALTH_INTERVAL_MS = 250;
 const INIT_RETRY_MS = 2000;
+const MAX_AUTO_CONNECT_ATTEMPTS = 3;
 
 class ReaderError extends Error {
   constructor(code, message) {
@@ -27,6 +28,7 @@ class ReaderError extends Error {
 class PassportReader {
   #nextHealthCheck = 0;
   #nextInitAttempt = 0;
+  #autoConnectAttempts = 0;
   #pollBuffer = Buffer.alloc(512); // Native callback buffer holds 256 UTF-16 code units.
   #native;
   #stopping = new AbortController();
@@ -61,11 +63,15 @@ class PassportReader {
   }
 
   #checkHardware(now, retryNow = false) {
-    if (!this.available && (retryNow || now >= this.#nextInitAttempt)) {
+    const canAutoConnect = this.#autoConnectAttempts < MAX_AUTO_CONNECT_ATTEMPTS
+      && now >= this.#nextInitAttempt;
+    if (!this.available && (retryNow || canAutoConnect)) {
+      if (!retryNow) this.#autoConnectAttempts++;
       this.#nextInitAttempt = now + INIT_RETRY_MS;
       this.#native.initialise();
     }
     this.available = this.#native.isPresent();
+    if (this.available) this.#autoConnectAttempts = 0;
     return this.available;
   }
 

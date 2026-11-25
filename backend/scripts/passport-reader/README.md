@@ -35,6 +35,7 @@ Windows Script Host phải được bật để mục Startup chạy nền. Có 
 
 - `GET /health` trả phiên bản, trạng thái USB thực tế qua `voQueryReaderState`, trạng thái bận và thời gian lượt quét cuối. SDK dò camera khi tiến trình bắt đầu chạy.
 - `POST /connect` yêu cầu SDK dò USB ngay từ nút **Kết nối ngay** và trả trạng thái thật. Trong lúc quét, API trả trạng thái hiện tại để tránh gián đoạn lượt quét. Cập nhật frontend và gói đọc hộ chiếu cùng nhau.
+- Dịch vụ tự thử khởi tạo đầu đọc tối đa 3 lần khi chưa kết nối. Sau đó dịch vụ chỉ đọc trạng thái USB. Bấm **Kết nối ngay** để thử khởi tạo một lần nữa. Khi kết nối thành công, lần mất kết nối tiếp theo có lại tối đa 3 lượt tự thử.
 - `POST /scan` giữ hợp đồng JSON `{ "mrz": "..." }`, một lượt quét mỗi lần. Kết quả trả trước khi hoàn tất dọn capture. Native binding giữ SDK trên một luồng STA, bơm thông điệp Windows và sao chép dữ liệu callback trước khi trả quyền điều khiển cho SDK.
 - Chỉ lắng nghe loopback và cho phép origin đã cấu hình. Phản hồi tắt cache. Worker không ghi nhật ký MRZ và không lưu lịch sử hộ chiếu. SDK dùng cấu hình logging sẵn có nếu máy đã được cài trước.
 - Kiểm tra vòng đời bằng `npm --prefix backend run test:passport-reader`. Chạy probe và sau đó nghiệm thu cắm/rút USB, quét hộ chiếu thật và tiếng bíp trên máy thu ngân.
