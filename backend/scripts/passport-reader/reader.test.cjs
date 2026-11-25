@@ -55,6 +55,24 @@ test("cancel stops the capture and releases the reader", async (t) => {
   assert.equal(reader.busy, false);
 });
 
+test("manual connect retries initialization without waiting for the scheduled retry", async (t) => {
+  const sdk = mockSdk();
+  sdk.present = false;
+  let attempts = 0;
+  sdk.initialise = () => {
+    attempts++;
+    return sdk.present;
+  };
+  const reader = new PassportReader(sdk);
+  t.after(() => reader.close());
+  reader.connect();
+  assert.equal(reader.available, false);
+  sdk.present = true;
+  reader.connect();
+  assert.equal(attempts, 2);
+  assert.equal(reader.available, true);
+});
+
 test("health changes with the reader attachment, independently of whether the service is alive", async (t) => {
   const sdk = mockSdk();
   sdk.present = false;
@@ -88,4 +106,34 @@ test("HTTP verifies configured origin and Host before exposing reader state", as
   const response = await check({ host, origin });
   assert.equal(response.status, 200);
   assert.equal(JSON.parse(response.body).available, false);
+});
+
+test("POST /connect triggers the hardware check after validating Origin and content type", async () => {
+  const origin = "https://sasco.example";
+  const port = 19000;
+  const reader = {
+    available: false,
+    connect() { this.available = true; },
+  };
+  const handle = handleRequest(() => reader, { port, origins: [origin] });
+  async function connect(requestOrigin, contentType) {
+    const response = {
+      setHeader() {},
+      writeHead(status) { this.status = status; return this; },
+      end(body) { this.body = body; },
+    };
+    await handle({
+      url: "/connect",
+      method: "POST",
+      headers: { host: `127.0.0.1:${port}`, origin: requestOrigin, "content-type": contentType },
+      resume() {},
+    }, response);
+    return response;
+  }
+  assert.equal((await connect("https://other.example", "application/json")).status, 403);
+  assert.equal((await connect(origin, "text/plain")).status, 415);
+  assert.equal(reader.available, false);
+  const response = await connect(origin, "application/json");
+  assert.equal(response.status, 200);
+  assert.equal(JSON.parse(response.body).available, true);
 });

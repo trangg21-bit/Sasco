@@ -24,8 +24,11 @@ function copyMissing(source, target) {
 }
 
 function readConfig() {
-  const settingsFile = resolve(process.env.SASCO_PASSPORT_SETTINGS || join(__dirname, "settings.json"));
-  const config = JSON.parse(readFileSync(settingsFile, "utf8").replace(/^\uFEFF/, ""));
+  const managedConfig = process.env.SASCO_PASSPORT_MANAGED_CONFIG;
+  const settingsFile = process.env.SASCO_PASSPORT_SETTINGS;
+  const config = managedConfig && !settingsFile
+    ? JSON.parse(managedConfig)
+    : JSON.parse(readFileSync(resolve(settingsFile || join(__dirname, "settings.json")), "utf8").replace(/^\uFEFF/, ""));
   if (!Number.isInteger(config.port) || config.port < 1024 || config.port > 65535)
     throw new Error("Configure a passport reader port between 1024 and 65535.");
   if (!Array.isArray(config.origins) || !config.origins.length ||
@@ -59,6 +62,7 @@ function main() {
       ? "Passport reader port is in use. Check for an older reader or another process."
       : error.message);
     process.exitCode = 1;
+    void stop();
   });
   server.listen(config.port, LoopbackHost, () => {
     try {
@@ -70,7 +74,7 @@ function main() {
     } catch (error) {
       console.error(error.message);
       process.exitCode = 1;
-      server.close();
+      void stop();
     }
   });
 
@@ -80,9 +84,11 @@ function main() {
     stopping = true;
     server.close();
     await reader?.close();
+    if (process.connected) process.disconnect();
   }
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
+  process.once("disconnect", stop);
 }
 
 try {

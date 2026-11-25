@@ -6,7 +6,7 @@ import {
   PassportServiceStatus,
 } from "../features/pos/passport-reader-connection";
 
-const health = (available: boolean, version = PassportReaderConnection.Version) =>
+const health = (available: boolean, version: string = PassportReaderConnection.Version) =>
   new Response(JSON.stringify({ available, version }));
 const signal = () => new AbortController().signal;
 afterEach(() => vi.unstubAllGlobals());
@@ -27,6 +27,22 @@ describe("Passport reader USB connection", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(health(false)).mockResolvedValueOnce(health(true)));
     await expect(checkPassportReader(signal())).resolves.toBe(PassportServiceStatus.Disconnected);
     await expect(checkPassportReader(signal())).resolves.toBe(PassportServiceStatus.Connected);
+  });
+
+  it("requests an immediate hardware check when the user clicks Connect", async () => {
+    const fetcher = vi.fn().mockResolvedValue(health(true));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(checkPassportReader(signal(), true)).resolves.toBe(PassportServiceStatus.Connected);
+    expect(fetcher).toHaveBeenCalledWith(
+      PassportReaderConnection.BaseUrl + PassportReaderConnection.ConnectRoute,
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("recognizes a reader package that does not support manual connect yet", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(health(true, "3")));
+    await expect(checkPassportReader(signal(), true)).resolves.toBe(PassportServiceStatus.UpdateRequired);
   });
 
   it("distinguishes an inaccessible service from an older bridge", async () => {

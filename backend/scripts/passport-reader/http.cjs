@@ -1,8 +1,8 @@
 const { ReaderCode, ReaderError } = require("./reader.cjs");
 
 const LoopbackHost = "127.0.0.1";
-const ProtocolVersion = "3";
-const ReaderRoute = { Health: "/health", Scan: "/scan" };
+const ProtocolVersion = "4";
+const ReaderRoute = { Health: "/health", Connect: "/connect", Scan: "/scan" };
 const HttpMethod = { Get: "GET", Post: "POST", Options: "OPTIONS" };
 
 function sendJson(response, status, payload) {
@@ -23,7 +23,7 @@ function handleRequest(getReader, { port, origins }) {
     response.setHeader("Vary", "Origin");
 
     const method = request.url === ReaderRoute.Health ? HttpMethod.Get :
-      request.url === ReaderRoute.Scan ? HttpMethod.Post : undefined;
+      request.url === ReaderRoute.Scan || request.url === ReaderRoute.Connect ? HttpMethod.Post : undefined;
     if (!method) {
       response.writeHead(404).end();
       return;
@@ -42,7 +42,21 @@ function handleRequest(getReader, { port, origins }) {
     }
 
     const reader = getReader();
-    if (method === HttpMethod.Get) {
+    const contentType = request.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase();
+    if (method === HttpMethod.Post && contentType !== "application/json") {
+      response.writeHead(415).end();
+      return;
+    }
+    if (method === HttpMethod.Post) request.resume();
+    if (request.url === ReaderRoute.Connect) {
+      try {
+        reader?.connect();
+      } catch {
+        sendJson(response, 503, { code: ReaderCode.Unexpected, message: "Không thể dò thiết bị đọc hộ chiếu." });
+        return;
+      }
+    }
+    if (request.url === ReaderRoute.Health || request.url === ReaderRoute.Connect) {
       sendJson(response, 200, {
         version: ProtocolVersion,
         available: reader?.available ?? false,
@@ -51,16 +65,10 @@ function handleRequest(getReader, { port, origins }) {
       });
       return;
     }
-    const contentType = request.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase();
-    if (contentType !== "application/json") {
-      response.writeHead(415).end();
-      return;
-    }
     if (!reader || !reader.available) {
       sendJson(response, 503, { code: ReaderCode.NotConnected, message: "Chưa nhận máy đọc hộ chiếu." });
       return;
     }
-    request.resume();
     const cancellation = new AbortController();
     const abortCapture = () => {
       if (!response.writableFinished) cancellation.abort();

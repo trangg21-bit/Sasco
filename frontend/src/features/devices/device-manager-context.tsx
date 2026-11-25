@@ -39,7 +39,8 @@ export interface DeviceManagerContextValue {
   // Passport Reader
   passport: {
     status: PassportServiceStatus;
-    check: () => Promise<void>;
+    check: () => Promise<PassportServiceStatus | undefined>;
+    connect: () => Promise<PassportServiceStatus | undefined>;
   };
 
   // Barcode / Camera
@@ -105,20 +106,33 @@ export function DeviceManagerProvider({ children }: { children: ReactNode }) {
   const gateMonitoring = useGateMonitoring();
 
   const [passportStatus, setPassportStatus] = useState<PassportServiceStatus>(PassportServiceStatus.Checking);
-  const passportRequest = useRef<AbortController | null>(null);
+  const passportRequest = useRef<{
+    controller: AbortController;
+    connect: boolean;
+    result: Promise<PassportServiceStatus | undefined>;
+  } | null>(null);
 
-  const checkPassport = useCallback(async () => {
-    if (passportRequest.current) return;
-    const controller = new AbortController();
-    passportRequest.current = controller;
-    try {
-      const status = await checkPassportReader(controller.signal);
-      if (!controller.signal.aborted) setPassportStatus(status);
-    } catch (error) {
-      if (!controller.signal.aborted) throw error;
-    } finally {
-      if (passportRequest.current === controller) passportRequest.current = null;
+  const checkPassport = useCallback((connect = false) => {
+    if (passportRequest.current) {
+      if (!connect || passportRequest.current.connect) return passportRequest.current.result;
+      passportRequest.current.controller.abort();
     }
+    const controller = new AbortController();
+    const result = checkPassportReader(controller.signal, connect)
+      .then((status) => {
+        if (controller.signal.aborted) return;
+        setPassportStatus(status);
+        return status;
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) throw error;
+        return undefined;
+      })
+      .finally(() => {
+        if (passportRequest.current?.controller === controller) passportRequest.current = null;
+      });
+    passportRequest.current = { controller, connect, result };
+    return result;
   }, []);
 
   useEffect(() => {
@@ -131,7 +145,7 @@ export function DeviceManagerProvider({ children }: { children: ReactNode }) {
     return () => {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", checkWhenVisible);
-      passportRequest.current?.abort();
+      passportRequest.current?.controller.abort();
       passportRequest.current = null;
     };
   }, [checkPassport]);
@@ -217,6 +231,7 @@ export function DeviceManagerProvider({ children }: { children: ReactNode }) {
     passport: {
       status: passportStatus,
       check: checkPassport,
+      connect: () => checkPassport(true),
     },
     cameraScanner: {
       status: cameraStatus,

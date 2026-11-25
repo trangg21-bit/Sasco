@@ -3,8 +3,9 @@ const DEFAULT_READER_URL = "http://127.0.0.1:18765";
 export const PassportReaderConnection = {
   BaseUrl: (import.meta.env["VITE_PASSPORT_READER_URL"] || DEFAULT_READER_URL).replace(/\/+$/, ""),
   HealthRoute: "/health",
+  ConnectRoute: "/connect",
   ScanRoute: "/scan",
-  Version: "3",
+  Version: "4",
 } as const;
 
 export const PassportServiceStatus = {
@@ -24,17 +25,25 @@ export const PassportStatusLabel: Record<PassportServiceStatus, string> = {
   [PassportServiceStatus.UpdateRequired]: "Cần cập nhật dịch vụ đọc hộ chiếu trên máy thu ngân.",
 };
 
-export async function checkPassportReader(signal: AbortSignal): Promise<PassportServiceStatus> {
+export async function checkPassportReader(
+  signal: AbortSignal,
+  connect = false,
+): Promise<PassportServiceStatus> {
   signal.throwIfAborted();
   try {
     const response = await fetch(
-      PassportReaderConnection.BaseUrl + PassportReaderConnection.HealthRoute,
+      PassportReaderConnection.BaseUrl + (connect ? PassportReaderConnection.ConnectRoute : PassportReaderConnection.HealthRoute),
       {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(1000)]),
+        ...(connect ? { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" } : {}),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(connect ? 5000 : 1000)]),
         cache: "no-store",
         credentials: "omit",
       },
     );
+    if (connect && (response.status === 404 || response.status === 405)) {
+      const status = await checkPassportReader(signal);
+      return status === PassportServiceStatus.UpdateRequired ? status : PassportServiceStatus.Offline;
+    }
     if (!response.ok) return PassportServiceStatus.Offline;
     const body: unknown = await response.json();
     if (typeof body !== "object" || body === null || !("available" in body))

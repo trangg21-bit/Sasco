@@ -56,8 +56,12 @@ class PassportReader {
     }
   }
 
-  #checkHardware(now) {
-    if (!this.available && now >= this.#nextInitAttempt) {
+  connect() {
+    if (!this.busy) this.#checkHardware(performance.now(), true);
+  }
+
+  #checkHardware(now, retryNow = false) {
+    if (!this.available && (retryNow || now >= this.#nextInitAttempt)) {
       this.#nextInitAttempt = now + INIT_RETRY_MS;
       this.#native.initialise();
     }

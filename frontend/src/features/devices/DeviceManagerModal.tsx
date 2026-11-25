@@ -65,6 +65,22 @@ export function DeviceManagerModal() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingDevice, setEditingDevice] = useState<DeviceView | null>(null);
   const [testManualEpc, setTestManualEpc] = useState("");
+  const [checkingPassport, setCheckingPassport] = useState(false);
+  const passportConnected = passport.status === PassportServiceStatus.Connected;
+  const passportActionLabel = checkingPassport
+    ? "Đang kiểm tra..."
+    : passportConnected ? "Kiểm tra lại" : "Kết nối ngay";
+
+  const handlePassportConnection = async () => {
+    setCheckingPassport(true);
+    try {
+      const status = await passport.connect();
+      if (status === PassportServiceStatus.Connected) toast.success(PassportStatusLabel[status]);
+      else if (status) toast.error(PassportStatusLabel[status]);
+    } finally {
+      setCheckingPassport(false);
+    }
+  };
 
   const formatTime = (d: Date) => {
     return d.toLocaleTimeString("vi-VN", {
@@ -131,14 +147,14 @@ export function DeviceManagerModal() {
     }
   };
 
-  const getConnectionTypeName = (conn: string) => {
+  const getConnectionTypeName = (conn: string, deviceType: string) => {
     switch (conn) {
       case DeviceConnectionType.Serial:
         return "WebSerial (Cổng COM/USB)";
       case DeviceConnectionType.UsbHid:
         return "USB HID (Bàn phím tự nhận)";
       case DeviceConnectionType.LocalAgent:
-        return "Local Agent (127.0.0.1:18765)";
+        return deviceType === DeviceType.PassportReader ? "USB qua dịch vụ nền" : "Dịch vụ nền trên máy thu ngân";
       case DeviceConnectionType.NetworkIp:
         return "Mạng IP / LAN";
       case DeviceConnectionType.Bluetooth:
@@ -406,7 +422,7 @@ export function DeviceManagerModal() {
                                   Kết nối:
                                 </span>
                                 <span className="font-mono text-slate-700 dark:text-slate-300">
-                                  {getConnectionTypeName(dev.connectionType)}
+                                  {getConnectionTypeName(dev.connectionType, dev.type)}
                                 </span>
                               </div>
                               {dev.warehouseName && (
@@ -507,12 +523,12 @@ export function DeviceManagerModal() {
                             ) : dev.type === DeviceType.PassportReader ? (
                               <Button
                                 size="sm"
-                                variant="outline"
-                                onClick={() => void passport.check()}
-                                disabled={isConnecting}
+                                variant={passportConnected ? "outline" : "default"}
+                                onClick={() => void handlePassportConnection()}
+                                disabled={checkingPassport}
                                 className="h-7 text-xs"
                               >
-                                Kiểm tra lại
+                                {passportActionLabel}
                               </Button>
                             ) : dev.type === DeviceType.BarcodeScanner ? (
                               <Button
@@ -751,13 +767,13 @@ export function DeviceManagerModal() {
                     </div>
                     <Button
                       size="sm"
-                      variant="outline"
-                      onClick={() => void passport.check()}
-                      disabled={passport.status === PassportServiceStatus.Checking}
+                      variant={passportConnected ? "outline" : "default"}
+                      onClick={() => void handlePassportConnection()}
+                      disabled={checkingPassport}
                       className="text-xs h-8"
                     >
-                      <RefreshCw className="size-3 mr-1" />
-                      Kiểm tra lại
+                      <RefreshCw className={cn("size-3 mr-1", checkingPassport && "animate-spin")} />
+                      {passportActionLabel}
                     </Button>
                   </div>
 
