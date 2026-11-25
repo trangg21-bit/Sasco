@@ -96,6 +96,17 @@ export function AuditSessionLayout({
       ? "Chưa bắt đầu"
       : "Chưa quét"
     : missingCount.toLocaleString("vi-VN");
+  const exceptionDifferences = detail.differences.filter(
+    (d) => d.runId === a.selectedRunId && d.kind !== AuditDifferenceKind.Missing,
+  ).length;
+  const exceptionReads = detail.reads.filter(
+    (r) =>
+      r.runId === a.selectedRunId &&
+      r.classification !== AuditRead.Valid &&
+      r.classification !== AuditRead.Sold,
+  ).length;
+  const exceptionCount = isRunFinished ? exceptionDifferences : exceptionReads;
+  const exceptionValue = a.selectedRunId ? exceptionCount.toLocaleString("vi-VN") : "0";
   return (
     <>
       <SubHeader
@@ -194,9 +205,7 @@ export function AuditSessionLayout({
           size="sm"
           icon={TriangleAlert}
           label="EPC chênh lệch / ngoại lệ"
-          value={detail.differences
-            .filter((d) => d.runId === a.selectedRunId)
-            .length.toLocaleString("vi-VN")}
+          value={exceptionValue}
           tone="warning"
         />
       </KpiRow>
