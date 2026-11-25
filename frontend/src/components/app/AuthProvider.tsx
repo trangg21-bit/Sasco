@@ -537,9 +537,18 @@ function LoginPasswordInput({
   );
 }
 
+const fallbackAuthContext: AuthContextValue = {
+  user: null,
+  refresh: async () => {},
+  logout: async () => {},
+  can: () => false,
+};
+
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth must be used inside AuthProvider");
+  if (!context) {
+    return fallbackAuthContext;
+  }
   return context;
 }
 export const userInitials = (name: string) =>

@@ -31,7 +31,8 @@ const availableSteps = () =>
 
 /** Tự bật hướng dẫn lần đầu người dùng đăng nhập; mở lại thủ công qua `useOnboarding().start`. */
 export function OnboardingProvider({ children }: { children: ReactNode }) {
-  const userId = useAuth().user?.id;
+  const auth = useAuth();
+  const userId = auth?.user?.id;
   const [steps, setSteps] = useState<TourStep[] | null>(null);
 
   const start = useCallback(() => {

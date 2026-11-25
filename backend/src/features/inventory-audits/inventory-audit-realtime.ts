@@ -97,7 +97,7 @@ export class InventoryAuditRealtimeService implements OnModuleDestroy {
       if (connection.destroyed) return;
       if (!authorized) return connection.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       if (this.closing || !this.listening) return connection.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n");
-      this.server.handleUpgrade(request, connection, head, socket => {
+      this.server.handleUpgrade(request, connection, head, (socket: WebSocket) => {
         const watcher = { auditId, token, alive: true };
         this.watchers.set(socket, watcher);
         socket.on("pong", () => { watcher.alive = true; });
