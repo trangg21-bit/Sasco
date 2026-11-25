@@ -1,13 +1,17 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Panel } from "@/components/app/PageHeader";
 import { SubHeader } from "@/components/common";
 import { AppRoute, FilterValue } from "@/lib/admin-api";
 import {
   AUDIT_SCREENS,
+  AuditQuery,
+  AuditStatus,
   type AuditScreen,
   type AuditSearch,
 } from "@/constants/inventory-audit.constants";
+import { inventoryAuditService } from "@/services/inventory-audit.service";
 import type { AuditDetail, AuditOptions } from "@/types/inventory-audit.types";
 import { AuditPageBoundary } from "./AuditPageBoundary";
 import { AuditScreenEntry } from "./AuditScreenEntry";
@@ -18,6 +22,13 @@ type Props = {
   description: string;
   children: (detail: AuditDetail | undefined) => ReactNode;
 };
+
+const ACTIVE_STATUSES: string[] = [
+  AuditStatus.Working,
+  AuditStatus.Counting,
+  AuditStatus.Reconciling,
+  AuditStatus.Counted,
+];
 
 /** Shared access, selected-session URL and page chrome; business content belongs to each page. */
 export function AuditScreenLayout(props: Props) {
@@ -41,6 +52,23 @@ function ScreenWorkspace({
   );
   const chooseSession = (auditId?: string) =>
     void navigate({ to: definition.to, search: { auditId } });
+
+  const sessionsQuery = useQuery({
+    queryKey: [AuditQuery.Root, AuditQuery.Sessions, selectedWarehouse?.id],
+    queryFn: () =>
+      inventoryAuditService.list({ warehouseId: selectedWarehouse?.id, page: 1, pageSize: 50 }),
+    enabled: !search.auditId,
+  });
+
+  const activeSession = sessionsQuery.data?.items.find((s) =>
+    ACTIVE_STATUSES.includes(s.status),
+  );
+
+  useEffect(() => {
+    if (!search.auditId && activeSession) {
+      void navigate({ to: definition.to, search: { auditId: activeSession.id }, replace: true });
+    }
+  }, [search.auditId, activeSession, definition.to, navigate]);
   if (warehouse !== FilterValue.All && !selectedWarehouse)
     return (
       <>

@@ -6,7 +6,7 @@ import { Panel } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { AppRoute, getErrorMessage } from "@/lib/admin-api";
-import { AuditQuery } from "@/constants/inventory-audit.constants";
+import { AuditQuery, AuditStatus } from "@/constants/inventory-audit.constants";
 import { inventoryAuditService } from "@/services/inventory-audit.service";
 
 export function AuditScreenEntry({
@@ -26,12 +26,31 @@ export function AuditScreenEntry({
     queryKey: [AuditQuery.Root, AuditQuery.Sessions, warehouseId],
     queryFn: () => inventoryAuditService.list({ warehouseId, page: 1, pageSize: 50 }),
   });
+  const activeList: string[] = [
+    AuditStatus.Working,
+    AuditStatus.Counting,
+    AuditStatus.Reconciling,
+    AuditStatus.Counted,
+  ];
   const loadSessions = useCallback(
     async (q: string) => {
       const page = await inventoryAuditService.list({ warehouseId, q, page: 1, pageSize: 50 });
-      return page.items.map((a) => ({
+      const sorted = [...page.items].sort((x, y) => {
+        const xA = activeList.includes(x.status) ? 1 : 0;
+        const yA = activeList.includes(y.status) ? 1 : 0;
+        return yA - xA;
+      });
+      return sorted.map((a) => ({
         value: a.id,
-        label: `${a.code} · ${a.warehouseName} · ${a.shiftName}`,
+        label: `${a.code} · ${a.warehouseName} · ${a.shiftName}${
+          activeList.includes(a.status)
+            ? " (Đang làm việc)"
+            : a.status === AuditStatus.Closed
+              ? " (Đã chốt)"
+              : a.status === AuditStatus.Scheduled
+                ? " (Đã lên lịch)"
+                : ""
+        }`,
       }));
     },
     [warehouseId],
@@ -49,10 +68,24 @@ export function AuditScreenEntry({
               value={null}
               searchable
               placeholder={sessions.isPending ? "Đang tải phiên…" : "Chọn phiên giao ca"}
-              options={(sessions.data?.items ?? []).map((a) => ({
-                value: a.id,
-                label: `${a.code} · ${a.warehouseName} · ${a.shiftName}`,
-              }))}
+              options={[...(sessions.data?.items ?? [])]
+                .sort((x, y) => {
+                  const xA = activeList.includes(x.status) ? 1 : 0;
+                  const yA = activeList.includes(y.status) ? 1 : 0;
+                  return yA - xA;
+                })
+                .map((a) => ({
+                  value: a.id,
+                  label: `${a.code} · ${a.warehouseName} · ${a.shiftName}${
+                    activeList.includes(a.status)
+                      ? " (Đang làm việc)"
+                      : a.status === AuditStatus.Closed
+                        ? " (Đã chốt)"
+                        : a.status === AuditStatus.Scheduled
+                          ? " (Đã lên lịch)"
+                          : ""
+                  }`,
+                }))}
               loadOptions={loadSessions}
               onChange={(value) => value && chooseSession(String(value))}
             />

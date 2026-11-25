@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   Boxes,
@@ -46,9 +46,28 @@ export function AuditSessionLayout({
   const loadSessions = useCallback(
     async (q: string) => {
       const result = await inventoryAuditService.list({ q, warehouseId, page: 1, pageSize: 50 });
-      return result.items.map((a) => ({
-        value: a.id,
-        label: `${a.code} · ${a.warehouseName} · ${a.shiftName}`,
+      const activeList: string[] = [
+        AuditStatus.Working,
+        AuditStatus.Counting,
+        AuditStatus.Reconciling,
+        AuditStatus.Counted,
+      ];
+      const sorted = [...result.items].sort((x, y) => {
+        const xA = activeList.includes(x.status) ? 1 : 0;
+        const yA = activeList.includes(y.status) ? 1 : 0;
+        return yA - xA;
+      });
+      return sorted.map((item) => ({
+        value: item.id,
+        label: `${item.code} · ${item.warehouseName} · ${item.shiftName}${
+          activeList.includes(item.status)
+            ? " (Đang làm việc)"
+            : item.status === AuditStatus.Closed
+              ? " (Đã chốt)"
+              : item.status === AuditStatus.Scheduled
+                ? " (Đã lên lịch)"
+                : ""
+        }`,
       }));
     },
     [warehouseId],
@@ -71,6 +90,20 @@ export function AuditSessionLayout({
       </Panel>
     );
   const detail = query.data;
+  useEffect(() => {
+    if (warehouseId && detail?.audit && warehouseId !== detail.audit.warehouseId) {
+      void inventoryAuditService.list({ warehouseId, page: 1, pageSize: 50 }).then((res) => {
+        const activeList: string[] = [
+          AuditStatus.Working,
+          AuditStatus.Counting,
+          AuditStatus.Reconciling,
+          AuditStatus.Counted,
+        ];
+        const active = res.items.find((s) => activeList.includes(s.status));
+        chooseSession(active ? active.id : undefined);
+      });
+    }
+  }, [warehouseId, detail?.audit?.warehouseId, chooseSession]);
   const a = detail.audit;
   const terminal = a.status === AuditStatus.Closed || a.status === AuditStatus.Cancelled;
   const status = AUDIT_STATUS_MAP[a.status];
@@ -107,6 +140,19 @@ export function AuditSessionLayout({
   ).length;
   const exceptionCount = isRunFinished ? exceptionDifferences : exceptionReads;
   const exceptionValue = a.selectedRunId ? exceptionCount.toLocaleString("vi-VN") : "0";
+  const activeList: string[] = [
+    AuditStatus.Working,
+    AuditStatus.Counting,
+    AuditStatus.Reconciling,
+    AuditStatus.Counted,
+  ];
+  const sessionStatusSuffix = activeList.includes(a.status)
+    ? " (Đang làm việc)"
+    : a.status === AuditStatus.Closed
+      ? " (Đã chốt)"
+      : a.status === AuditStatus.Scheduled
+        ? " (Đã lên lịch)"
+        : "";
   return (
     <>
       <SubHeader
@@ -145,7 +191,12 @@ export function AuditSessionLayout({
             value={id}
             clearable={false}
             searchable
-            options={[{ value: id, label: `${a.code} · ${a.warehouseName} · ${a.shiftName}` }]}
+            options={[
+              {
+                value: id,
+                label: `${a.code} · ${a.warehouseName} · ${a.shiftName}${sessionStatusSuffix}`,
+              },
+            ]}
             loadOptions={loadSessions}
             onChange={(value) => value && chooseSession(String(value))}
           />

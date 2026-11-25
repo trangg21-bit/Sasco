@@ -107,7 +107,6 @@ export function AuditStockPanel({ detail, tab }: { detail?: AuditDetail; tab: st
       <ViewSidebar
         open={!!selected}
         onOpenChange={(open) => !open && setSelected(null)}
-        width="xl"
         config={{
           title: selected?.productName ?? "Chi tiết EPC",
           subtitle: selected?.skuCode ?? "",
