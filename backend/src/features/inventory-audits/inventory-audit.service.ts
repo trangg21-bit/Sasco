@@ -102,6 +102,24 @@ export class InventoryAuditService {
              LEFT JOIN sasco.skus k ON k.id = r.sku_id
              LEFT JOIN sasco.products pr ON pr.id = k.product_id
              WHERE r.audit_id=$1 ORDER BY r.created_at, r.id`
+          : table === Table.Differences
+          ? `SELECT d.*,
+               CASE WHEN t.id IS NOT NULL THEN COALESCE(w.name, aw.name) ELSE NULL END AS warehouse_name,
+               CASE WHEN t.id IS NOT NULL THEN COALESCE(wa.name, d.last_seen_location, aar.name) ELSE NULL END AS area_name,
+               k.name AS sku_name,
+               k.code AS sku_code,
+               pr.name AS product_name
+             FROM sasco.inventory_audit_discrepancies d
+             JOIN sasco.inventory_audits a ON a.id = d.audit_id
+             JOIN sasco.warehouses aw ON aw.id = a.warehouse_id
+             LEFT JOIN sasco.warehouse_areas aar ON aar.id = a.area_id
+             LEFT JOIN sasco.rfid_tags t ON t.id = d.tag_id
+             LEFT JOIN sasco.warehouses w ON w.id = t.warehouse_id
+             LEFT JOIN sasco.inventory_tag_locations itl ON itl.tag_id = t.id
+             LEFT JOIN sasco.warehouse_areas wa ON wa.id = itl.area_id
+             LEFT JOIN sasco.skus k ON k.id = d.sku_id
+             LEFT JOIN sasco.products pr ON pr.id = k.product_id
+             WHERE d.audit_id=$1 ORDER BY d.created_at, d.id`
           : `SELECT * FROM sasco.${table} WHERE audit_id=$1 ORDER BY created_at,id`, [id])).rows.map(camelRow);
       }
       if (audit.status === Status.Working) await this.workingView(c, audit, result);

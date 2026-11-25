@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 const differenceColumns: TableColumn<Record<string, unknown>>[] = [
   { key: "epc", title: "EPC" },
   { key: "productName", title: "Tên hàng" },
+  { key: "warehouseName", title: "Kho" },
+  { key: "areaName", title: "Quầy" },
   { key: "kind", title: "Sai lệch" },
   { key: "status", title: "Xử lý" },
   { key: "lastSeenAt", title: "Lần đọc cuối" },
@@ -34,6 +36,8 @@ export function DifferencesEmptyState() {
           minHeight={0}
           columns={[
             { key: "epc", title: "EPC" },
+            { key: "warehouseName", title: "Kho" },
+            { key: "areaName", title: "Quầy" },
             { key: "quantityChange", title: "Điều chỉnh" },
             { key: "reason", title: "Lý do" },
             { key: "status", title: "Trạng thái" },

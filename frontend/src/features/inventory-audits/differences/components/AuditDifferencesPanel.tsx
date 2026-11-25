@@ -76,10 +76,28 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
   const q = String(filters["q"] ?? "").toLocaleLowerCase();
   const skuName = (id: string | null) =>
     detail.lines.find((l) => l.skuId === id)?.productName ?? "—";
+
+  const getWarehouse = (d: AuditDifference) =>
+    d.warehouseName ||
+    (d.kind !== AuditDifferenceKind.Unknown ? detail.audit.warehouseName : null) ||
+    "—";
+
+  const getArea = (d: AuditDifference) => {
+    if (d.areaName) return d.areaName;
+    if (d.lastSeenLocation) return d.lastSeenLocation;
+    if (d.kind === AuditDifferenceKind.Unknown) return "—";
+    const tag = detail.tags.find((t) => t.epc === d.epc);
+    if (tag?.lastSeenLocation) return tag.lastSeenLocation;
+    if (detail.audit.areaName) return detail.audit.areaName;
+    return "—";
+  };
+
   const rows = differences.filter(
     (d) =>
       (!filters["status"] || d.status === filters["status"]) &&
-      [d.epc, skuName(d.skuId)].some((v) => v.toLocaleLowerCase().includes(q)),
+      [d.epc, skuName(d.skuId), getWarehouse(d), getArea(d)].some((v) =>
+        v.toLocaleLowerCase().includes(q),
+      ),
   );
   const selected = differences.find((d) => d.id === selectedId);
   const viewed = detail.differences.find((d) => d.id === viewId);
@@ -211,7 +229,7 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
       <Panel>
         <FilterBar
           filters={[
-            { key: "q", type: "text", placeholder: "Tìm EPC hoặc tên hàng" },
+            { key: "q", type: "text", placeholder: "Tìm EPC, tên hàng, kho, quầy" },
             {
               key: "status",
               type: "select",
@@ -268,6 +286,15 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
           columns={[
             { key: "epc", title: "EPC", primary: true, allowCopy: true },
             { key: "skuId", title: "Tên hàng", render: (d) => skuName(d.skuId) },
+            { key: "warehouseName", title: "Kho", render: (d) => getWarehouse(d) },
+            {
+              key: "areaName",
+              title: "Quầy",
+              render: (d) => {
+                const area = getArea(d);
+                return area === "—" ? <span className="text-muted-foreground">—</span> : area;
+              },
+            },
             { key: "kind", title: "Sai lệch", valueMap: AUDIT_KIND_LABEL },
             { key: "status", title: "Xử lý", type: "status", statusMap: AUDIT_DIFFERENCE_MAP },
             { key: "lastSeenAt", title: "Lần đọc cuối", type: "datetime" },
@@ -352,13 +379,30 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
           data={adjustments}
           rowKey="id"
           minHeight={0}
-          minWidth={760}
+          minWidth={950}
           selection={canReview ? "multiple" : "none"}
           isSelectable={(x) => x.status === AuditAdjustment.Pending}
           onSelectionChange={setSelectedAdjustments}
           emptyText="Chưa có đề nghị điều chỉnh."
           columns={[
             { key: "epc", title: "EPC", primary: true },
+            {
+              key: "warehouseName",
+              title: "Kho",
+              render: (x) => {
+                const diff = detail.differences.find((d) => d.id === x.discrepancyId);
+                return diff ? getWarehouse(diff) : detail.audit.warehouseName ?? "—";
+              },
+            },
+            {
+              key: "areaName",
+              title: "Quầy",
+              render: (x) => {
+                const diff = detail.differences.find((d) => d.id === x.discrepancyId);
+                const area = diff ? getArea(diff) : detail.audit.areaName ?? "—";
+                return area === "—" ? <span className="text-muted-foreground">—</span> : area;
+              },
+            },
             { key: "quantityChange", title: "Điều chỉnh", type: "number" },
             { key: "reason", title: "Lý do" },
             { key: "status", title: "Trạng thái", type: "status", statusMap: AUDIT_ADJUSTMENT_MAP },

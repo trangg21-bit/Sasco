@@ -121,6 +121,11 @@ export interface AuditDifference {
   lastSeenAt: string | null;
   lastSeenLocation: string | null;
   lastSeenDevice: string | null;
+  warehouseName?: string | null;
+  areaName?: string | null;
+  skuName?: string | null;
+  skuCode?: string | null;
+  productName?: string | null;
 }
 export interface AuditAdjustmentRow {
   id: string;
