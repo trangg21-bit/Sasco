@@ -17,10 +17,11 @@ export const generateRfidSchema = z.object({
   epcs: z.array(epc).min(1).max(MAX_GENERATE).refine(v=>new Set(v).size===v.length,"EPC không được trùng nhau").optional(),
   quantity: z.number().int().min(1).max(MAX_GENERATE).optional(),
   labelTemplateId: id.optional(),
+  warehouseId: id.optional(),
   override: z.boolean().optional(),
 }).strict().refine(v => !!v.epc || (v.epcs && v.epcs.length > 0) || !!v.quantity, {
   message: "Vui lòng nhập mã RFID",
-});
+}).refine(v => !v.epc || !v.epcs, { message: "Chỉ truyền EPC đơn hoặc danh sách EPC." });
 
 export const rfidListQuery = z.object({
   q: optionalText(64),
@@ -31,6 +32,9 @@ export const rfidListQuery = z.object({
   sorting: sortingQuery,
   ...pageQuery,
 });
+
+export const assignmentCatalogQuery = z.object({ q: optionalText(), ...pageQuery });
+export type AssignmentCatalogQuery = z.infer<typeof assignmentCatalogQuery>;
 
 /** `?epc=A1,B2` hoặc mỗi mã một dòng; tối đa 100 mã. */
 export const lookupQuery = z.object({
@@ -60,6 +64,7 @@ export const rfidIdSchema = id;
 export const scanTagSchema = z.object({
   epc: z.string().trim().min(1, "Nhập hoặc quét mã RFID/EPC cần kiểm tra").max(128),
   warehouseId: id.optional().or(z.literal("").transform(() => undefined)),
+  epcOnly: z.boolean().optional(),
 });
 
 export const updateRfidSchema = z.object({

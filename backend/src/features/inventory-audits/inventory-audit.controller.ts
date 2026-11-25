@@ -45,7 +45,10 @@ export class InventoryAuditController {
   @Post(Route.Count) @RequirePermission(Permission.AuditsWrite)
   count(@Req() r: AuthRequest, @Param("id") id: string) { return this.service.count(r.user, dto.auditId.parse(id)); }
   @Post(Route.Confirm) @RequirePermission(Permission.AuditsClose)
-  confirm(@Req() r: AuthRequest, @Param("id") id: string, @Body() b: unknown) { return this.service.confirm(r.user, dto.auditId.parse(id), dto.confirmAudit.parse(b).role); }
+  confirm(@Req() r: AuthRequest, @Param("id") id: string, @Body() b: unknown) {
+    const { role, signature } = dto.confirmAudit.parse(b);
+    return this.service.confirm(r.user, dto.auditId.parse(id), role, signature);
+  }
   @Post(Route.Close) @RequirePermission(Permission.AuditsClose)
   close(@Req() r: AuthRequest, @Param("id") id: string, @Body() b: unknown) { return this.service.close(r.user, dto.auditId.parse(id), dto.closeAudit.parse(b).basis); }
   @Post(Route.Cancel) @RequirePermission(Permission.AuditsWrite)

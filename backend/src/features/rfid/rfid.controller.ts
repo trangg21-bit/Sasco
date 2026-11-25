@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import { Permission } from "../../admin/keys";
 import { AuthRequest, OriginGuard, RequirePermission, SessionGuard } from "../../admin/security";
-import { assignLabelSchema, changeStatusSchema, deleteBatchRfidSchema, generateRfidSchema, lookupQuery, rfidIdSchema, rfidListQuery, scanTagSchema, updateRfidSchema } from "./dto/rfid.dto";
+import { assignmentCatalogQuery, assignLabelSchema, changeStatusSchema, deleteBatchRfidSchema, generateRfidSchema, lookupQuery, rfidIdSchema, rfidListQuery, scanTagSchema, updateRfidSchema } from "./dto/rfid.dto";
+import { productIdSchema } from "../products/dto/product.dto";
 import { skuOptionsQuery } from "../skus/dto/sku.dto";
 import { RfidService } from "./rfid.service";
 
@@ -26,6 +27,16 @@ export class RfidController {
   skus(@Query() query: unknown) {
     const parsed = skuOptionsQuery.parse(query);
     return this.service.skuOptions(parsed.q, parsed.unassigned);
+  }
+
+  @Get("products") @RequirePermission(Permission.RfidRead)
+  assignmentProducts(@Query() query: unknown) {
+    return this.service.assignmentCatalog(assignmentCatalogQuery.parse(query));
+  }
+
+  @Get("products/:productId/skus") @RequirePermission(Permission.RfidRead)
+  assignmentSkus(@Param("productId") productId: string, @Query() query: unknown) {
+    return this.service.assignmentCatalog(assignmentCatalogQuery.parse(query), productIdSchema.parse(productId));
   }
 
   /** Phải khai báo trước `:id` để "lookup" không bị hiểu là id. */

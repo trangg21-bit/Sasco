@@ -13,9 +13,10 @@ import {
   InventoryAuditAdjustmentStatus as Adjustment, InventoryAuditEventType as Event, InventoryAuditHandoverBasis as Basis,
   InventoryAuditReferenceType as Reference, InventoryLedgerType as Ledger, InventoryAuditDecision as Decision,
   InventoryAuditConfirmation as Confirmation,
+  InventoryAuditRealtime as Realtime,
 } from "./inventory-audit.keys";
 import { AuditTable as Table, camelRow, insertRecord, writeEvent } from "./inventory-audit.store";
-import type { CreateAudit } from "./dto/inventory-audit.dto";
+import type { AuditListQuery, CreateAudit, HandoverSignature } from "./dto/inventory-audit.dto";
 
 @Injectable()
 export class InventoryAuditService {
@@ -45,19 +46,24 @@ export class InventoryAuditService {
       return { warehouses, areas: areas.map(camelRow), shifts: shifts.map(camelRow), users: users.map(camelRow) };
     } finally { c.release(); }
   }
-  async list(actor: SessionUser, input: { q?: string; warehouseId?: string; status?: string; page: number; pageSize: number; sorting?: string }) {
+  async list(actor: SessionUser, input: AuditListQuery) {
     this.permission(actor, Permission.AuditsRead);
-    const args = [actor.warehouseIds, input.warehouseId ?? null, input.status ?? null, `%${input.q ?? ""}%`];
+    const args = [actor.warehouseIds, input.warehouseId ?? null, input.status ?? null, `%${input.q ?? ""}%`, input.areaId ?? null, input.shiftId ?? null];
     const sorting = orderBy(input.sorting, { code: "a.code", warehouseName: "w.name", areaName: "ar.name", shiftName: "s.name", businessDate: "a.business_date", cutoffAt: "a.cutoff_at", giverName: "u.name", status: "a.status" }, "a.created_at DESC");
     const from = `FROM sasco.inventory_audits a JOIN sasco.warehouses w ON w.id=a.warehouse_id
       JOIN sasco.shifts s ON s.id=a.shift_id JOIN sasco.users u ON u.id=a.giver_id
       LEFT JOIN sasco.warehouse_areas ar ON ar.id=a.area_id
       WHERE a.warehouse_id=ANY($1::uuid[]) AND ($2::uuid IS NULL OR a.warehouse_id=$2)
-      AND ($3::text IS NULL OR a.status=$3) AND (a.code ILIKE $4 OR w.name ILIKE $4)`;
+      AND ($3::text IS NULL OR a.status=$3) AND (a.code ILIKE $4 OR w.name ILIKE $4)
+      AND ($5::uuid IS NULL OR a.area_id=$5) AND ($6::uuid IS NULL OR a.shift_id=$6)`;
     const [total, rows] = await Promise.all([
       this.db.pool.query(`SELECT count(*)::int AS total ${from}`, args),
-      this.db.pool.query(`SELECT a.*,to_char(a.business_date,'YYYY-MM-DD') AS business_date,w.name AS warehouse_name,w.code AS warehouse_code,s.name AS shift_name,u.name AS giver_name,ar.name AS area_name
-        ${from} ORDER BY ${sorting},a.id LIMIT $5 OFFSET $6`, [...args, input.pageSize, (input.page - 1) * input.pageSize]),
+      this.db.pool.query(`SELECT a.id,a.code,a.warehouse_id,a.area_id,a.shift_id,a.opened_at,a.started_at,a.cutoff_at,
+        a.previous_audit_id,a.opening_source,a.status,a.selected_run_id,a.snapshot_at,a.giver_id,a.receiver_id,a.counted_at,a.counted_by,
+        a.handover_basis,a.giver_confirmed_at,a.receiver_confirmed_at,a.closed_at,a.closed_by,a.cancelled_at,a.cancelled_by,a.cancel_reason,
+        a.note,a.created_at,a.created_by,a.updated_at,a.updated_by,to_char(a.business_date,'YYYY-MM-DD') AS business_date,
+        w.name AS warehouse_name,w.code AS warehouse_code,s.name AS shift_name,u.name AS giver_name,ar.name AS area_name
+        ${from} ORDER BY ${sorting},a.id LIMIT $7 OFFSET $8`, [...args, input.pageSize, (input.page - 1) * input.pageSize]),
     ]);
     return { items: rows.rows.map(camelRow), total: total.rows[0].total, page: input.page, pageSize: input.pageSize };
   }
@@ -323,7 +329,7 @@ export class InventoryAuditService {
         throw new ConflictException("Phiên có đề nghị điều chỉnh. Hãy xử lý trước; đã áp dụng điều chỉnh thì không quét lại.");
       if (audit.status === Status.Counted) await c.query("UPDATE sasco.inventory_audits SET status=$2 WHERE id=$1", [id, Status.Reconciling]);
       if (![Status.Draft, Status.Reconciling, Status.Counted].includes(audit.status)) throw new ConflictException("Phiên đang có lượt quét.");
-      await c.query("UPDATE sasco.inventory_audits SET status=$2,giver_confirmed_at=NULL,receiver_confirmed_at=NULL,counted_at=NULL,counted_by=NULL,updated_by=$3 WHERE id=$1", [id, Status.Counting, actor.id]);
+      await c.query("UPDATE sasco.inventory_audits SET status=$2,giver_confirmed_at=NULL,receiver_confirmed_at=NULL,giver_signature=NULL,receiver_signature=NULL,counted_at=NULL,counted_by=NULL,updated_by=$3 WHERE id=$1", [id, Status.Counting, actor.id]);
       const runNo = (await c.query("SELECT coalesce(max(run_no),0)+1 AS n FROM sasco.inventory_audit_scan_runs WHERE audit_id=$1", [id])).rows[0].n;
       const run = await insertRecord(c, Table.Runs, { audit_id: id, run_no: runNo, device_code: deviceCode, started_at: new Date() }, actor.id);
       await c.query("UPDATE sasco.inventory_audits SET selected_run_id=$2 WHERE id=$1", [id, run.id]);
@@ -477,15 +483,20 @@ export class InventoryAuditService {
       return { id };
     });
   }
-  async confirm(actor: SessionUser, id: string, role: string) {
+  async confirm(actor: SessionUser, id: string, role: string, signature?: HandoverSignature) {
     this.permission(actor, Permission.AuditsClose);
     return this.db.transaction(async c => {
       const a = await this.locked(c, actor, id);
       if (a.status !== Status.Counted) throw new ConflictException("Phải xác nhận kết quả kiểm đếm trước.");
       const isGiver = role === Confirmation.Giver;
       if (actor.id !== (isGiver ? a.giver_id : a.receiver_id)) throw new ForbiddenException("Chỉ người được chỉ định mới được xác nhận vai trò này.");
-      await c.query(`UPDATE sasco.inventory_audits SET ${isGiver ? "giver_confirmed_at" : "receiver_confirmed_at"}=clock_timestamp(),updated_by=$2 WHERE id=$1`, [id, actor.id]);
-      await writeEvent(c, id, actor.id, Event.HandoverConfirmed, { role });
+      const confirmedAt = isGiver ? "giver_confirmed_at" : "receiver_confirmed_at";
+      const signatureColumn = isGiver ? "giver_signature" : "receiver_signature";
+      if (a[confirmedAt] && (!signature || a[signatureColumn])) return { id };
+      await c.query(`UPDATE sasco.inventory_audits SET ${confirmedAt}=clock_timestamp(), ${signatureColumn}=$3, updated_by=$2 WHERE id=$1`,
+        [id, actor.id, signature ? JSON.stringify(signature) : null]);
+      await writeEvent(c, id, actor.id, Event.HandoverConfirmed, { role, signed: !!signature });
+      await c.query("SELECT pg_notify($1,$2)", [Realtime.Channel, id]);
       return { id };
     });
   }
@@ -508,6 +519,7 @@ export class InventoryAuditService {
       if (current.length !== ids.size || current.some(t => !ids.has(t.id))) throw new ConflictException("Tồn RFID đã thay đổi sau khi chụp số liệu. Cần đối soát trước khi chốt.");
       await c.query("UPDATE sasco.inventory_audits SET status=$2,handover_basis=$3,closed_at=clock_timestamp(),closed_by=$4,updated_by=$4 WHERE id=$1", [id, Status.Closed, basis, actor.id]);
       await writeEvent(c, id, actor.id, Event.Closed, { basis });
+      await c.query("SELECT pg_notify($1,$2)", [Realtime.Channel, id]);
       return { id };
     });
   }

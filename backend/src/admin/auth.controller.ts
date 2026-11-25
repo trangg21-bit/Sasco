@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Post, Put, Req, Res, UnauthorizedException, UseGuards } from "@nestjs/common";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { AuthService } from "./auth.service";
-import { avatarSchema, changePasswordSchema, identitySchema, loginSchema } from "./contracts";
+import { avatarSchema, changePasswordSchema, identitySchema, loginSchema, updateProfileSchema } from "./contracts";
 import { AuthRoute, SecurityKey } from "./keys";
 import { OriginGuard, sessionToken } from "./security";
 
@@ -28,6 +28,21 @@ export class AuthController {
     const user = await this.auth.session(sessionToken(req));
     if (!user) throw new UnauthorizedException("Phiên đăng nhập đã hết hạn.");
     return this.auth.profile(user.id);
+  }
+
+  @Get(AuthRoute.ProfileWarehouses)
+  async profileWarehouses(@Req() req: IncomingMessage, @Res({ passthrough: true }) response: ServerResponse) {
+    response.setHeader("Cache-Control", "no-store");
+    const user = await this.auth.session(sessionToken(req));
+    if (!user) throw new UnauthorizedException("Phiên đăng nhập đã hết hạn.");
+    return this.auth.profileWarehouses(user);
+  }
+
+  @Put(AuthRoute.Profile)
+  async updateProfile(@Req() req: IncomingMessage, @Body() body: unknown) {
+    const user = await this.auth.session(sessionToken(req));
+    if (!user) throw new UnauthorizedException("Phiên đăng nhập đã hết hạn.");
+    return this.auth.updateProfile(user.id, updateProfileSchema.parse(body).name);
   }
 
   @Put(AuthRoute.Avatar)

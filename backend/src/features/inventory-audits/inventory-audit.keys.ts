@@ -9,6 +9,7 @@ export const InventoryAuditOpeningSource = {
 } as const;
 export const InventoryAuditHandoverBasis = { System: "system", AdjustedActual: "adjusted_actual" } as const;
 export const InventoryAuditSnapshotKind = { Opening: "opening", Expected: "expected", Handover: "handover" } as const;
+export const InventoryAuditRealtime = { Path: "/api/inventory-audits/realtime", Channel: "sasco_audit_handover", Changed: "changed" } as const;
 export const InventoryAuditMovementBucket = {
   Receipt: "receipt", Return: "return", Sale: "sale", Issue: "issue", Adjustment: "adjustment",
 } as const;

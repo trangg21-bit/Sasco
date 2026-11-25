@@ -1,4 +1,4 @@
-import { useRef, type ComponentType, type ReactNode } from "react";
+import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import { format } from "date-fns";
 import {
   CalendarDays,
@@ -17,8 +17,9 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { UserAvatar } from "@/components/app/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { AVATAR_ACCEPT, WAREHOUSE_TYPE_LABEL } from "@/constants/profile.constants";
-import { useProfile, useUpdateAvatar } from "@/hooks/profile.hooks";
+import { useProfile, useUpdateAvatar, useUpdateProfileName } from "@/hooks/profile.hooks";
 import { getErrorMessage } from "@/lib/admin-api";
 import { fileToAvatarDataUrl } from "@/lib/avatar-image";
 import type { UserProfile } from "@/types/profile.types";
@@ -143,6 +144,8 @@ export function ProfileDialog({
   const auth = useAuth();
   const profile = useProfile(open);
   const updateAvatar = useUpdateAvatar();
+  const updateName = useUpdateProfileName();
+  const [draftName, setDraftName] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const user = auth.user;
   const data = profile.data;
@@ -159,13 +162,15 @@ export function ProfileDialog({
 
   if (!user) return null;
   const active = data?.active ?? user.active;
+  const currentName = data?.name ?? user.name;
+  const name = draftName ?? currentName;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={value => { if (!value) setDraftName(null); onOpenChange(value); }}>
       <DialogContent className="max-w-xl gap-0 overflow-y-auto p-0 [&>button]:z-10 [&>button]:text-primary-foreground [&>button]:opacity-90">
         <DialogTitle className="sr-only">Thông tin cá nhân</DialogTitle>
         <DialogDescription className="sr-only">
-          Xem thông tin tài khoản và đổi ảnh đại diện.
+          Xem thông tin tài khoản, cập nhật họ tên hiển thị và ảnh đại diện.
         </DialogDescription>
 
         <div className="relative h-28 shrink-0 overflow-hidden bg-primary">
@@ -196,7 +201,7 @@ export function ProfileDialog({
             </div>
             <div className="min-w-0 pb-[5px]">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="truncate text-xl font-semibold leading-tight">{user.name}</h2>
+                <h2 className="truncate text-xl font-semibold leading-tight">{currentName}</h2>
                 <StatusBadge
                   status={active ? "Hoạt động" : "Đã khóa"}
                   tone={active ? "success" : "neutral"}
@@ -205,6 +210,20 @@ export function ProfileDialog({
               <p className="truncate text-sm text-muted-foreground">{user.email}</p>
             </div>
           </div>
+
+          <form className="mt-5 grid gap-2" onSubmit={event => {
+            event.preventDefault();
+            if (name.trim() && name.trim() !== currentName && !updateName.isPending) {
+              updateName.mutate(name.trim(), { onSuccess: () => setDraftName(null) });
+            }
+          }}>
+            <label htmlFor="profile-display-name" className="text-sm font-medium">Họ tên hiển thị</label>
+            <div className="flex gap-2">
+              <Input id="profile-display-name" value={name} maxLength={150} required disabled={updateName.isPending}
+                onChange={event => setDraftName(event.target.value)} />
+              <Button type="submit" disabled={updateName.isPending || !name.trim() || name.trim() === currentName}>Lưu họ tên</Button>
+            </div>
+          </form>
 
           <input
             ref={fileInput}
