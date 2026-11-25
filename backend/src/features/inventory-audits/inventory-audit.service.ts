@@ -15,7 +15,7 @@ import {
   InventoryAuditConfirmation as Confirmation,
 } from "./inventory-audit.keys";
 import { AuditTable as Table, camelRow, insertRecord, writeEvent } from "./inventory-audit.store";
-import type { CreateAudit } from "./dto/inventory-audit.dto";
+import type { CreateAudit, HandoverSignature } from "./dto/inventory-audit.dto";
 
 @Injectable()
 export class InventoryAuditService {
@@ -323,7 +323,7 @@ export class InventoryAuditService {
         throw new ConflictException("Phiên có đề nghị điều chỉnh. Hãy xử lý trước; đã áp dụng điều chỉnh thì không quét lại.");
       if (audit.status === Status.Counted) await c.query("UPDATE sasco.inventory_audits SET status=$2 WHERE id=$1", [id, Status.Reconciling]);
       if (![Status.Draft, Status.Reconciling, Status.Counted].includes(audit.status)) throw new ConflictException("Phiên đang có lượt quét.");
-      await c.query("UPDATE sasco.inventory_audits SET status=$2,giver_confirmed_at=NULL,receiver_confirmed_at=NULL,counted_at=NULL,counted_by=NULL,updated_by=$3 WHERE id=$1", [id, Status.Counting, actor.id]);
+      await c.query("UPDATE sasco.inventory_audits SET status=$2,giver_confirmed_at=NULL,receiver_confirmed_at=NULL,giver_signature=NULL,receiver_signature=NULL,counted_at=NULL,counted_by=NULL,updated_by=$3 WHERE id=$1", [id, Status.Counting, actor.id]);
       const runNo = (await c.query("SELECT coalesce(max(run_no),0)+1 AS n FROM sasco.inventory_audit_scan_runs WHERE audit_id=$1", [id])).rows[0].n;
       const run = await insertRecord(c, Table.Runs, { audit_id: id, run_no: runNo, device_code: deviceCode, started_at: new Date() }, actor.id);
       await c.query("UPDATE sasco.inventory_audits SET selected_run_id=$2 WHERE id=$1", [id, run.id]);
@@ -477,15 +477,19 @@ export class InventoryAuditService {
       return { id };
     });
   }
-  async confirm(actor: SessionUser, id: string, role: string) {
+  async confirm(actor: SessionUser, id: string, role: string, signature?: HandoverSignature) {
     this.permission(actor, Permission.AuditsClose);
     return this.db.transaction(async c => {
       const a = await this.locked(c, actor, id);
       if (a.status !== Status.Counted) throw new ConflictException("Phải xác nhận kết quả kiểm đếm trước.");
       const isGiver = role === Confirmation.Giver;
       if (actor.id !== (isGiver ? a.giver_id : a.receiver_id)) throw new ForbiddenException("Chỉ người được chỉ định mới được xác nhận vai trò này.");
-      await c.query(`UPDATE sasco.inventory_audits SET ${isGiver ? "giver_confirmed_at" : "receiver_confirmed_at"}=clock_timestamp(),updated_by=$2 WHERE id=$1`, [id, actor.id]);
-      await writeEvent(c, id, actor.id, Event.HandoverConfirmed, { role });
+      const confirmedAt = isGiver ? "giver_confirmed_at" : "receiver_confirmed_at";
+      const signatureColumn = isGiver ? "giver_signature" : "receiver_signature";
+      if (a[confirmedAt] && (!signature || a[signatureColumn])) return { id };
+      await c.query(`UPDATE sasco.inventory_audits SET ${confirmedAt}=clock_timestamp(), ${signatureColumn}=$3, updated_by=$2 WHERE id=$1`,
+        [id, actor.id, signature ? JSON.stringify(signature) : null]);
+      await writeEvent(c, id, actor.id, Event.HandoverConfirmed, { role, signed: !!signature });
       return { id };
     });
   }

@@ -24,7 +24,12 @@ export const addEvidence = z.object({ discrepancyId: auditId, sourceSystem: text
   sourceId: text(100), occurredAt: z.string().datetime(), note: text(1000) }).strict();
 export const requestAdjustment = z.object({ discrepancyId: auditId, reason: text(1000) }).strict();
 export const reviewAdjustment = z.object({ adjustmentId: auditId, decision: z.nativeEnum(InventoryAuditDecision) }).strict();
-export const confirmAudit = z.object({ role: z.nativeEnum(InventoryAuditConfirmation) }).strict();
+const signaturePoint = z.tuple([z.number().int().min(0).max(1000), z.number().int().min(0).max(1000)]);
+const handoverSignature = z.array(z.array(signaturePoint).min(2).max(400)).min(1).max(30)
+  .refine(strokes => strokes.reduce((total, stroke) => total + stroke.length, 0) <= 400 &&
+    strokes.some(stroke => stroke.some(([x, y]) => x !== stroke[0]![0] || y !== stroke[0]![1])), "Chữ ký không hợp lệ.");
+export type HandoverSignature = z.infer<typeof handoverSignature>;
+export const confirmAudit = z.object({ role: z.nativeEnum(InventoryAuditConfirmation), signature: handoverSignature.optional() }).strict();
 export const closeAudit = z.object({ basis: z.nativeEnum(InventoryAuditHandoverBasis) }).strict();
 export const cancelAudit = z.object({ reason: text(500) }).strict();
 export const createArea = z.object({ warehouseId: auditId, code: text(30).transform(s => s.toUpperCase()), name: text(150) }).strict();

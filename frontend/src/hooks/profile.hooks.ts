@@ -18,6 +18,20 @@ export function useProfile(enabled: boolean) {
   });
 }
 
+export function useUpdateProfileName() {
+  const client = useQueryClient();
+  const key = useProfileKey();
+  const { refresh } = useAuth();
+  return useApiMutation<string, { name: string }>({
+    mutationFn: profileService.updateName,
+    success: "Đã cập nhật họ tên hiển thị",
+    onSuccess: ({ name }) => {
+      client.setQueryData<UserProfile>(key, old => old ? { ...old, name } : old);
+      void refresh();
+    },
+  });
+}
+
 /** Đổi mật khẩu của chính người dùng. */
 export function useChangePassword(onDone: () => void) {
   return useApiMutation<{ currentPassword: string; newPassword: string }, { success: boolean }>({

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database.service";
+import { listAssignedWarehouses } from "../common/warehouses";
 import { permissionKeys, SessionUser, UserProfile } from "./contracts";
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -66,7 +67,7 @@ export class AuthService {
 
   async session(token: string): Promise<SessionUser | null> {
     if (!/^[a-f0-9]{64}$/.test(token)) return null;
-    const result = await this.db.pool.query(`SELECT u.id,u.name,u.email,u.active,u.shift_id AS "shiftId",u.last_login AS "lastLogin",
+    const result = await this.db.pool.query(`SELECT u.id,COALESCE(u.display_name,u.name) AS name,u.email,u.active,u.shift_id AS "shiftId",u.last_login AS "lastLogin",
       ARRAY(SELECT group_id FROM sasco.user_groups WHERE user_id=u.id) AS "groupIds",
       ARRAY(SELECT warehouse_id FROM sasco.user_warehouses WHERE user_id=u.id) AS "warehouseIds",
       ARRAY(SELECT DISTINCT unnest(g.permissions) FROM sasco.groups g JOIN sasco.user_groups ug ON ug.group_id=g.id WHERE ug.user_id=u.id) AS permissions
@@ -78,7 +79,7 @@ export class AuthService {
   /** Thông tin cá nhân của người dùng: ca làm việc, nhóm và kho / cửa hàng được gán. */
   async profile(userId: string): Promise<UserProfile> {
     const [user, groups, warehouses] = await Promise.all([
-      this.db.pool.query(`SELECT u.name, u.email, u.active, u.last_login AS "lastLogin", u.created_at AS "createdAt", u.avatar,
+      this.db.pool.query(`SELECT COALESCE(u.display_name,u.name) AS name, u.email, u.active, u.last_login AS "lastLogin", u.created_at AS "createdAt", u.avatar,
           s.code AS "shiftCode", s.name AS "shiftName", s.start_time AS "startTime", s.end_time AS "endTime"
         FROM sasco.users u LEFT JOIN sasco.shifts s ON s.id = u.shift_id WHERE u.id = $1`, [userId]),
       this.db.pool.query(`SELECT g.name, g.description FROM sasco.user_groups ug JOIN sasco.groups g ON g.id = ug.group_id
@@ -92,6 +93,16 @@ export class AuthService {
       shift: u.shiftCode ? { code: u.shiftCode, name: u.shiftName, startTime: u.startTime, endTime: u.endTime } : null,
       groups: groups.rows, warehouses: warehouses.rows,
     };
+  }
+
+  profileWarehouses(user: SessionUser) {
+    return listAssignedWarehouses(this.db.pool, user);
+  }
+
+  async updateProfile(userId: string, name: string) {
+    const result = await this.db.pool.query("UPDATE sasco.users SET display_name=$2 WHERE id=$1 AND active RETURNING display_name AS name", [userId, name]);
+    if (!result.rowCount) throw new UnauthorizedException("Tài khoản không còn hoạt động.");
+    return result.rows[0] as { name: string };
   }
 
   /** Đặt hoặc xóa (null) ảnh đại diện của chính người dùng. */

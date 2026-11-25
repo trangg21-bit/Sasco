@@ -9,7 +9,7 @@ import { DatabaseService } from "../../database.service";
 import { LabelTemplatesService } from "../label-templates/label-templates.service";
 import { SkusService } from "../skus/skus.service";
 import { SkuOption } from "../skus/entities/sku.entity";
-import { AssignLabelInput, ChangeStatusInput, GenerateRfidInput, RfidListQuery, UpdateRfidInput } from "./dto/rfid.dto";
+import { AssignmentCatalogQuery, AssignLabelInput, ChangeStatusInput, GenerateRfidInput, RfidListQuery, ScanTagInput, UpdateRfidInput } from "./dto/rfid.dto";
 import { RFID_TRANSITIONS, RfidStatus, RfidStatusValue, RfidTagView } from "./entities/rfid-tag.entity";
 
 const STATUS_LABEL: Record<RfidStatusValue, string> = {
@@ -82,6 +82,27 @@ export class RfidService {
 
   myWarehouses(actor: SessionUser) { return listAssignedWarehouses(this.db.pool, actor); }
 
+  async assignmentCatalog(query: AssignmentCatalogQuery, productId?: string): Promise<Page<SkuOption>> {
+    const activeSku = `s.active AND ${notDeleted("s")}`;
+    const activeProduct = `p.active AND ${notDeleted("p")}`;
+    const from = productId
+      ? `FROM sasco.skus s JOIN sasco.products p ON p.id = s.product_id
+         WHERE ${activeSku} AND ${activeProduct} AND p.id = $2`
+      : `FROM sasco.products p WHERE ${activeProduct}
+         AND EXISTS (SELECT 1 FROM sasco.skus s WHERE s.product_id = p.id AND ${activeSku})`;
+    const alias = productId ? "s" : "p";
+    const filter = `${from} AND ($1::text IS NULL OR ${alias}.code ILIKE $1 OR ${alias}.name ILIKE $1)`;
+    const values = [query.q ? likeContains(query.q) : null];
+    if (productId) values.push(productId);
+    const { rows: totals } = await this.db.pool.query(`SELECT count(*) ${filter}`, values);
+    const { rows } = await this.db.pool.query<SkuOption>(
+      `SELECT ${alias}.id, ${alias}.code, ${alias}.name ${filter}
+       ORDER BY ${alias}.code, ${alias}.id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+      [...values, query.pageSize, offsetOf(query.page, query.pageSize)],
+    );
+    return { items: rows, total: Number(totals[0].count), page: query.page, pageSize: query.pageSize };
+  }
+
   async myAreas(actor: SessionUser): Promise<{ id: string; warehouseId: string; code: string; name: string }[]> {
     const hasAreas = (await this.db.pool.query("SELECT to_regclass('sasco.warehouse_areas') IS NOT NULL AS present")).rows[0].present;
     if (!hasAreas) return [];
@@ -109,11 +130,16 @@ export class RfidService {
    * Kiểm tra thông tin sản phẩm, trạng thái thẻ (in_stock, sold, lost, created, void),
    * và số lượng hàng tồn kho thực tế.
    */
-  async scan(actor: SessionUser, input: { epc: string; warehouseId?: string }) {
+  async scan(actor: SessionUser, input: ScanTagInput) {
+    if (input.warehouseId && !actor.warehouseIds.includes(input.warehouseId)) {
+      throw new ForbiddenException("Bạn không được phân quyền kho này.");
+    }
     const rawCode = input.epc.trim();
-    // 1. Tìm theo EPC hoặc SKU code
-    const query = `${SELECT} WHERE (t.epc = $1 OR UPPER(t.epc) = UPPER($1) OR k.code = $1) LIMIT 1`;
-    const res = await this.db.pool.query(query, [rawCode]);
+    const epcMatch = "UPPER(t.epc) = UPPER($1)";
+    const match = input.epcOnly ? epcMatch : `(${epcMatch} OR k.code = $1)`;
+    const query = `${SELECT} WHERE ${match} AND ${visible(2)}
+      ORDER BY (${epcMatch}) DESC, t.epc LIMIT 1`;
+    const res = await this.db.pool.query(query, [rawCode, actor.warehouseIds]);
 
     if (!res.rowCount) {
       return {
@@ -146,8 +172,8 @@ export class RfidService {
       }
     } else {
       const balanceRes = await this.db.pool.query(
-        `SELECT COALESCE(SUM(quantity), 0) AS quantity FROM sasco.inventory_balances WHERE sku_id = $1`,
-        [tag.skuId],
+        `SELECT COALESCE(SUM(quantity), 0) AS quantity FROM sasco.inventory_balances WHERE sku_id = $1 AND warehouse_id = ANY($2::uuid[])`,
+        [tag.skuId, actor.warehouseIds],
       );
       if (balanceRes.rowCount) {
         stockQuantity = Number(balanceRes.rows[0].quantity) || 0;
@@ -192,114 +218,53 @@ export class RfidService {
       await this.skus.assertUsable(client, [input.skuId]);
       const labelTemplateId = await this.labels.usableId(client, input.labelTemplateId);
 
-      const targetEpc = (input.epc ?? input.epcs?.[0])?.trim().toUpperCase();
-      if (!targetEpc && !input.quantity) {
-        throw new BadRequestException("Vui lòng nhập mã RFID.");
+      if (input.warehouseId) {
+        if (!actor.warehouseIds.includes(input.warehouseId)) throw new ForbiddenException("Bạn không được phân quyền kho này.");
+        const warehouse = await client.query("SELECT 1 FROM sasco.warehouses WHERE id = $1 AND active", [input.warehouseId]);
+        if (!warehouse.rowCount) throw new NotFoundException("Kho đang làm việc không còn hoạt động.");
       }
 
-      let items: { id: string; epc: string }[];
-      if (targetEpc) {
-        // 1. Kiểm tra mã RFID này đã tồn tại trong hệ thống chưa (kể cả void)
-        const existingEpcRes = await client.query(
-          `SELECT t.id, t.epc, t.sku_id, t.status, s.code AS sku_code, s.name AS sku_name
-           FROM sasco.rfid_tags t
-           JOIN sasco.skus s ON s.id = t.sku_id
-           WHERE t.epc = $1`,
-          [targetEpc],
-        );
-        const existingTagWithEpc = existingEpcRes.rows[0];
-
-        // 2. Kiểm tra sản phẩm (SKU) này đã có mã RFID nào chưa (Quy tắc: 1 sản phẩm chỉ gán 1 rfid)
-        const existingSkuRes = await client.query(
-          `SELECT t.id, t.epc, t.sku_id, t.status, s.code AS sku_code, s.name AS sku_name
-           FROM sasco.rfid_tags t
-           JOIN sasco.skus s ON s.id = t.sku_id
-           WHERE t.sku_id = $1 AND t.status <> 'void'
-           ORDER BY t.created_at DESC LIMIT 1`,
-          [input.skuId],
-        );
-        const existingTagForSku = existingSkuRes.rows[0];
-
-        // Trường hợp 1: Thẻ này đã được gán cho chính sản phẩm này
-        if (existingTagForSku && existingTagForSku.epc === targetEpc) {
-          return {
-            skuId: input.skuId,
-            quantity: 1,
-            labelTemplateId,
-            items: [{ id: existingTagForSku.id, epc: targetEpc }],
-          };
-        }
-
-        // Trường hợp 2: Sản phẩm này đã có mã RFID khác đang hoạt động
-        if (existingTagForSku && existingTagForSku.epc !== targetEpc) {
-          if (!input.override) {
-            throw new ConflictException(
-              `Sản phẩm "${existingTagForSku.sku_name}" (${existingTagForSku.sku_code}) đã được gán mã RFID "${existingTagForSku.epc}". Bạn có muốn đổi sang mã RFID mới không?`,
-            );
-          }
-          // Khi người dùng đồng ý đổi: vô hiệu hóa thẻ cũ của sản phẩm này
-          await client.query(
-            `UPDATE sasco.rfid_tags
-             SET status = 'void', void_reason = $1, updated_at = now(), updated_by = $2
-             WHERE id = $3`,
-            [`Đổi sang mã RFID mới: ${targetEpc}`, actor.id, existingTagForSku.id],
-          );
-        }
-
-        // Trường hợp 3: Mã RFID này đã được gán cho sản phẩm khác
-        if (existingTagWithEpc && existingTagWithEpc.sku_id !== input.skuId) {
-          if (existingTagWithEpc.status !== RfidStatus.Void) {
-            if (!input.override) {
-              throw new ConflictException(
-                `Mã RFID "${targetEpc}" đã được gán cho sản phẩm "${existingTagWithEpc.sku_name}" (${existingTagWithEpc.sku_code}). Bạn có muốn chuyển mã RFID này sang sản phẩm hiện tại không?`,
-              );
-            }
-          }
-          // Khi người dùng đồng ý đổi (hoặc thẻ cũ trước đó là void): Cập nhật gán thẻ cho SKU mới
-          await client.query(
-            `UPDATE sasco.rfid_tags
-             SET sku_id = $1, status = 'created', void_reason = NULL, label_template_id = COALESCE($2, label_template_id), updated_at = now(), updated_by = $3
-             WHERE id = $4`,
-            [input.skuId, labelTemplateId, actor.id, existingTagWithEpc.id],
-          );
-          return {
-            skuId: input.skuId,
-            quantity: 1,
-            labelTemplateId,
-            items: [{ id: existingTagWithEpc.id, epc: targetEpc }],
-          };
-        }
-
-        // Trường hợp 4: Mã RFID này đã tồn tại nhưng cho chính SKU này và đang void -> Tái kích hoạt
-        if (existingTagWithEpc && existingTagWithEpc.sku_id === input.skuId) {
-          await client.query(
-            `UPDATE sasco.rfid_tags
-             SET status = 'created', void_reason = NULL, label_template_id = COALESCE($2, label_template_id), updated_at = now(), updated_by = $3
-             WHERE id = $4`,
-            [input.skuId, labelTemplateId, actor.id, existingTagWithEpc.id],
-          );
-          return {
-            skuId: input.skuId,
-            quantity: 1,
-            labelTemplateId,
-            items: [{ id: existingTagWithEpc.id, epc: targetEpc }],
-          };
-        }
-
-        // Trường hợp 5: Thẻ hoàn toàn mới -> chèn mới
-        items = await this.insertCustomTags(client, {
-          skuId: input.skuId,
-          epcs: input.epcs?.length ? input.epcs.map(e => e.trim().toUpperCase()) : [targetEpc],
-          status: RfidStatus.Created,
-          labelTemplateId,
-          actorId: actor.id,
-        });
-      } else {
-        items = await this.insertTags(client, { skuId: input.skuId, quantity: input.quantity ?? 1, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });
-      }
+      const epcs = input.epcs ?? (input.epc ? [input.epc] : []);
+      const items = epcs.length
+        ? await this.assignExistingEpcs(client, actor, input, epcs, labelTemplateId)
+        : await this.insertTags(client, { skuId: input.skuId, quantity: input.quantity ?? 1, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });
 
       return { skuId: input.skuId, quantity: items.length, labelTemplateId, items };
     });
+  }
+
+  private async assignExistingEpcs(client: PoolClient, actor: SessionUser, input: GenerateRfidInput, epcs: string[], labelTemplateId: string | null) {
+    const { rows } = await client.query<{
+      id: string; epc: string; sku_id: string; status: RfidStatusValue; sku_name: string;
+      warehouse_id: string | null; receipt_line_id: string | null; stocked_at: Date | null;
+    }>(`SELECT t.id, t.epc, t.sku_id, t.status, t.warehouse_id, t.receipt_line_id, t.stocked_at, s.name AS sku_name
+        FROM sasco.rfid_tags t JOIN sasco.skus s ON s.id = t.sku_id
+        WHERE t.epc = ANY($1::varchar[]) ORDER BY t.epc FOR UPDATE OF t`, [epcs]);
+    const existing = new Map(rows.map(tag => [tag.epc, tag]));
+    const updates: string[] = [];
+    for (const tag of rows) {
+      if (tag.warehouse_id && (!actor.warehouseIds.includes(tag.warehouse_id) || (input.warehouseId && tag.warehouse_id !== input.warehouseId))) {
+        throw new ConflictException(`EPC "${tag.epc}" thuộc kho khác kho đang làm việc.`);
+      }
+      if (tag.sku_id === input.skuId && tag.status !== RfidStatus.Void) continue;
+      if ((tag.status !== RfidStatus.Created && tag.status !== RfidStatus.Void) || tag.warehouse_id || tag.receipt_line_id || tag.stocked_at) {
+        throw new ConflictException(`EPC "${tag.epc}" đã phát sinh ghi nhận tồn kho và không thể đổi SKU tại bước gán RFID.`);
+      }
+      if (tag.status !== RfidStatus.Void && (epcs.length !== 1 || !input.override)) {
+        const action = epcs.length === 1 ? "Bạn có muốn đổi EPC này sang SKU hiện tại không?" : "Bỏ chọn EPC này hoặc xử lý riêng.";
+        throw new ConflictException(`EPC "${tag.epc}" đã được gán cho SKU "${tag.sku_name}". ${action}`);
+      }
+      updates.push(tag.id);
+    }
+    if (updates.length) {
+      await client.query(`UPDATE sasco.rfid_tags
+        SET sku_id = $2, status = $3, void_reason = NULL, label_template_id = COALESCE($4, label_template_id), ${updateAudit(5)}
+        WHERE id = ANY($1::uuid[])`, [updates, input.skuId, RfidStatus.Created, labelTemplateId, actor.id]);
+    }
+    const missing = epcs.filter(epc => !existing.has(epc));
+    const inserted = await this.insertCustomTags(client, { skuId: input.skuId, epcs: missing, status: RfidStatus.Created, labelTemplateId, actorId: actor.id });
+    const ids = new Map([...rows, ...inserted].map(tag => [tag.epc, tag.id]));
+    return epcs.map(epc => ({ epc, id: ids.get(epc)! }));
   }
 
   /**
