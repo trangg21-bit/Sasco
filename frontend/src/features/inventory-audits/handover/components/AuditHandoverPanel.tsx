@@ -1,9 +1,17 @@
 import { useState } from "react";
-import { CheckCheck, Download, LockKeyhole, UserCheck } from "lucide-react";
+import { CheckCheck, Download, History, LockKeyhole, UserCheck } from "lucide-react";
 import { CommonTable, ComboSelect, FormDialog } from "@/components/common";
 import { Panel } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Permission } from "@/lib/admin-api";
 import {
@@ -30,6 +38,7 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
     a.handoverBasis ?? (applied ? AuditBasis.AdjustedActual : AuditBasis.System),
   );
   const [closing, setClosing] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const mutation = useAuditMutation();
   const terminal = a.status === AuditStatus.Closed || a.status === AuditStatus.Cancelled;
   const unresolved = detail.differences.filter(
@@ -124,10 +133,16 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
           <h2 className="font-semibold">Biên bản kiểm kê & bàn giao</h2>
-          <Button variant="outline" onClick={exportMinutes}>
-            <Download />
-            Xuất biên bản CSV
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => setHistoryOpen(true)}>
+              <History />
+              Lịch sử thao tác
+            </Button>
+            <Button variant="outline" onClick={exportMinutes}>
+              <Download />
+              Xuất biên bản CSV
+            </Button>
+          </div>
         </div>
         <div className="grid gap-5 p-5 lg:grid-cols-2">
           <div className="space-y-4">
@@ -272,24 +287,41 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
           ]}
         />
       </Panel>
-      <Panel className="mt-4">
-        <h3 className="border-b px-5 py-4 font-semibold">Lịch sử thao tác</h3>
-        <CommonTable
-          data={detail.events}
-          rowKey="id"
-          minHeight={0}
-          columns={[
-            { key: "eventType", title: "Thao tác", valueMap: AUDIT_EVENT_LABEL },
-            { key: "createdAt", title: "Thời điểm", type: "datetime" },
-            { key: "actorName", title: "Người thao tác" },
-          ]}
-        />
-      </Panel>
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-0">
+          <DialogHeader className="px-6 pt-6 pb-2">
+            <div className="flex items-center gap-2">
+              <History className="size-5 text-primary" />
+              <DialogTitle>Lịch sử thao tác</DialogTitle>
+            </div>
+            <DialogDescription>
+              Nhật ký toàn bộ các sự kiện và thao tác diễn ra trong phiên giao ca {a.code}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex-1 overflow-auto px-6 py-2">
+            <CommonTable
+              data={detail.events}
+              rowKey="id"
+              minHeight={0}
+              emptyText="Chưa có thao tác nào được ghi nhận."
+              columns={[
+                { key: "eventType", title: "Thao tác", valueMap: AUDIT_EVENT_LABEL },
+                { key: "createdAt", title: "Thời điểm", type: "datetime" },
+                { key: "actorName", title: "Người thao tác" },
+              ]}
+            />
+          </div>
+          <DialogFooter className="border-t px-6 py-3">
+            <Button variant="outline" onClick={() => setHistoryOpen(false)}>
+              Đóng
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <FormDialog
         open={closing}
         onOpenChange={setClosing}
         saving={mutation.isPending}
-        width="lg"
         config={{
           defaultColumns: 12,
           title: "Xác nhận chốt giao ca",
