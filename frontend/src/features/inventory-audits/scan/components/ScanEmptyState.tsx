@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 
 const scanColumns: TableColumn<Record<string, unknown>>[] = [
   { key: "epc", title: "EPC" },
+  { key: "warehouseName", title: "Kho" },
+  { key: "areaName", title: "Quầy" },
   { key: "classification", title: "Kết quả" },
   { key: "readCount", title: "Lần đọc" },
   { key: "firstReadAt", title: "Đọc lần đầu" },

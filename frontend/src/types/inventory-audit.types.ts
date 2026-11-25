@@ -103,6 +103,11 @@ export interface AuditReadRow {
   readCount: number;
   firstReadAt: string;
   lastReadAt: string;
+  warehouseName?: string | null;
+  areaName?: string | null;
+  skuName?: string | null;
+  skuCode?: string | null;
+  productName?: string | null;
 }
 export interface AuditDifference {
   id: string;

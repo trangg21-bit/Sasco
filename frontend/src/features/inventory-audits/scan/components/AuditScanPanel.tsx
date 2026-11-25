@@ -45,10 +45,27 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
   const reads = detail.reads.filter((r) => r.runId === run?.id);
   const valid = reads.filter((r) => r.classification === AuditRead.Valid).length;
   const expected = detail.lines.reduce((n, l) => n + l.expectedQuantity, 0);
+
+  const getWarehouse = (r: (typeof detail.reads)[number]) =>
+    r.warehouseName ||
+    (r.classification !== AuditRead.Unknown ? detail.audit.warehouseName : null) ||
+    "—";
+
+  const getArea = (r: (typeof detail.reads)[number]) => {
+    if (r.areaName) return r.areaName;
+    if (r.classification === AuditRead.Unknown) return "—";
+    const tag = detail.tags.find((t) => t.epc === r.epc);
+    if (tag?.lastSeenLocation) return tag.lastSeenLocation;
+    if (detail.audit.areaName) return detail.audit.areaName;
+    return "—";
+  };
+
   const q = String(filters["q"] ?? "").toUpperCase();
   const rows = reads.filter(
     (r) =>
-      r.epc.includes(q) &&
+      (r.epc.includes(q) ||
+        getWarehouse(r).toUpperCase().includes(q) ||
+        getArea(r).toUpperCase().includes(q)) &&
       (!filters["classification"] || r.classification === filters["classification"]),
   );
   const batch = epcs
@@ -237,7 +254,7 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
       <Panel className="mt-4">
         <FilterBar
           filters={[
-            { key: "q", type: "text", placeholder: "Tìm EPC" },
+            { key: "q", type: "text", placeholder: "Tìm EPC, kho, quầy" },
             {
               key: "classification",
               type: "select",
@@ -253,11 +270,20 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
         <CommonTable
           data={rows}
           rowKey="id"
-          minWidth={800}
+          minWidth={950}
           minHeight={250}
           emptyText="Chưa nhận EPC trong lượt quét này."
           columns={[
             { key: "epc", title: "EPC", primary: true, allowCopy: true },
+            { key: "warehouseName", title: "Kho", render: (r) => getWarehouse(r) },
+            {
+              key: "areaName",
+              title: "Quầy",
+              render: (r) => {
+                const area = getArea(r);
+                return area === "—" ? <span className="text-muted-foreground">—</span> : area;
+              },
+            },
             { key: "classification", title: "Kết quả", type: "status", statusMap: AUDIT_READ_MAP },
             { key: "readCount", title: "Lần đọc", type: "number" },
             { key: "firstReadAt", title: "Đọc lần đầu", type: "datetime" },
