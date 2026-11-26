@@ -160,7 +160,12 @@ export class ReceiptsService {
       await this.lockDraft(client, actor, id, "Chỉ quét nhận hàng cho phiếu nháp.");
       const tag = (await client.query("SELECT id,sku_id,status FROM sasco.rfid_tags WHERE epc=$1 FOR UPDATE", [epc])).rows[0];
       if (!tag) throw new BadRequestException("EPC chưa được gán cho SKU. Tạo đợt tem và gán EPC trước khi nhận hàng.");
-      if ((await client.query("SELECT 1 FROM sasco.receipt_tag_reads WHERE receipt_id=$1 AND tag_id=$2", [id, tag.id])).rowCount) return this.reads(actor, id, client);
+      const existing = await client.query("SELECT 1 FROM sasco.receipt_tag_reads WHERE receipt_id=$1 AND tag_id=$2", [id, tag.id]);
+      if (existing.rowCount) {
+        // A repeated physical read confirms the same item; record its latest scan without counting it twice.
+        await client.query("UPDATE sasco.receipt_tag_reads SET scanned_at=now(),scanned_by=$3 WHERE receipt_id=$1 AND tag_id=$2", [id, tag.id, actor.id]);
+        return this.reads(actor, id, client);
+      }
       if (tag.status !== RfidStatus.Created) throw new ConflictException("Tem đã nhập kho, đã bán, thất lạc hoặc bị hủy; không thể nhận lại.");
       const line = (await client.query("SELECT id FROM sasco.receipt_lines WHERE receipt_id=$1 AND sku_id=$2", [id, tag.sku_id])).rows[0];
       if (!line) throw new BadRequestException("SKU của EPC không nằm trong phiếu nhập. Thẻ không được tính vào số lượng nhận.");

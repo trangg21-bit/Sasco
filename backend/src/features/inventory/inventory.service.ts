@@ -63,11 +63,20 @@ export class InventoryService {
       throw error;
     }
     const audit = insertAudit(9);
-    await client.query(
-      `INSERT INTO sasco.inventory_movements (id, warehouse_id, sku_id, type, quantity_change, quantity_after, ref_type, ref_id, note, ${audit.columns})
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10, ${audit.values})`,
-      [change.movementId ?? newEntityId(), change.warehouseId, change.skuId, change.type, change.quantityChange, after, change.refType, change.refId, change.actorId, change.note ?? null],
-    );
+    try {
+      await client.query(
+        `INSERT INTO sasco.inventory_movements (id, warehouse_id, sku_id, type, quantity_change, quantity_after, ref_type, ref_id, note, ${audit.columns})
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10, ${audit.values})`,
+        [change.movementId ?? newEntityId(), change.warehouseId, change.skuId, change.type, change.quantityChange, after, change.refType, change.refId, change.actorId, change.note ?? null],
+      );
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "23514"
+        && "message" in error && typeof error.message === "string"
+        && error.message.includes("Kho đang kiểm kê cuối ca")) {
+        throw new ConflictException("Kho đang có phiên kiểm kê cuối ca chờ bàn giao. Hoàn tất ký bàn giao hoặc hủy phiên kiểm kê trước khi nhập kho.");
+      }
+      throw error;
+    }
     return after;
   }
 
