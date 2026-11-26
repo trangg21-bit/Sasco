@@ -20,7 +20,6 @@ import { getErrorMessage } from "@/lib/admin-api";
 import { rfidService } from "@/services/rfid.service";
 import { receiptService } from "@/services/receipt.service";
 import { RFID_STATUS_LABEL } from "@/constants/rfid.constants";
-import { ReceiptStatus } from "@/types/receipt.types";
 import type { AssignedWarehouse } from "@/types/warehouse.types";
 import type { RfidTag } from "@/types/rfid.types";
 import {
@@ -138,15 +137,12 @@ function LocationWorkspace({
     onDone();
     onClose();
   });
-  const isReceiptCompleted = receipt?.status === ReceiptStatus.Completed;
   const availableAreas = areas.filter((a) => a.warehouseId === warehouseId);
   const areaNames = new Map(availableAreas.map((area) => [area.id, area.name]));
   const warehouse = warehouses.find((w) => w.id === warehouseId);
   const eligible = rows.filter((r) => checkLocation(r, warehouseId, "") === LocationCheck.Ready);
   const invalid = rows.filter((r) => checkLocation(r, warehouseId, "") !== LocationCheck.Ready);
-  const selected = isReceiptCompleted
-    ? new Set<string>()
-    : new Set(eligible.filter((r) => selection?.has(r.epc) ?? true).map((r) => r.epc));
+  const selected = new Set(eligible.filter((r) => selection?.has(r.epc) ?? true).map((r) => r.epc));
   const ready = eligible.filter((r) => destinations.has(r.epc) &&
     checkLocation(r, warehouseId, destinations.get(r.epc)!) === LocationCheck.Ready);
   const shelfCounts = new Map<string, number>();
@@ -263,24 +259,22 @@ function LocationWorkspace({
             ? `Đưa hàng lên kệ · Phiếu ${receipt.code}`
             : "Đưa hàng đã nhập kho vào quầy/kệ để kiểm kê theo khu vực",
           data: {},
-          actions: isReceiptCompleted
-            ? []
-            : [
-                {
-                  key: LocationAction.Save,
-                  label: `Xếp ${ready.length} sản phẩm vào quầy/kệ`,
-                  icon: <MapPin />,
-                  disabled: () =>
-                    blocked ||
-                    !!optionsError ||
-                    !warehouse ||
-                    [...shelfCounts.keys()].some((area) => !areaNames.has(area)) ||
-                    !ready.length ||
-                    invalid.length > 0 ||
-                    !!error,
-                  onClick: () => void submit(),
-                },
-              ],
+          actions: [
+            {
+              key: LocationAction.Save,
+              label: `Xếp ${ready.length} sản phẩm vào quầy/kệ`,
+              icon: <MapPin />,
+              disabled: () =>
+                blocked ||
+                !!optionsError ||
+                !warehouse ||
+                [...shelfCounts.keys()].some((area) => !areaNames.has(area)) ||
+                !ready.length ||
+                invalid.length > 0 ||
+                !!error,
+              onClick: () => void submit(),
+            },
+          ],
           content: (
             <div className="space-y-4">
               <div className="space-y-1.5">
@@ -300,15 +294,9 @@ function LocationWorkspace({
                   placeholder="Chọn kho đang chứa hàng"
                 />
               </div>
-              {isReceiptCompleted ? (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  Phiếu nhập đã ở trạng thái <strong>Hoàn tất</strong>, không thể gán hoặc thay đổi vị trí quầy/kệ nữa.
-                </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Tích các sản phẩm ở bảng dưới rồi bấm &quot;Gán vào kệ&quot; để chọn quầy/kệ đích tạm thời. Lặp lại cho từng kệ, sau đó bấm nút &quot;Xếp sản phẩm vào quầy/kệ&quot; để lưu vào hệ thống.
-                </p>
-              )}
+              <p className="text-sm text-muted-foreground">
+                Tích các sản phẩm ở bảng dưới rồi bấm &quot;Gán vào kệ&quot; để chọn quầy/kệ đích tạm thời. Lặp lại cho từng kệ, sau đó bấm nút &quot;Xếp sản phẩm vào quầy/kệ&quot; để lưu vào hệ thống.
+              </p>
             {!!optionsError && (
               <p role="alert" className="text-sm text-destructive">
                 Không tải được danh sách kho/quầy/kệ: {getErrorMessage(optionsError)}
@@ -336,15 +324,13 @@ function LocationWorkspace({
                 </Button>
               </div>
             )}
-            {!isReceiptCompleted && (
-              <EpcScanInput
-                autoScan
-                hideControls
-                key={scanRevision}
-                onScan={(epc) => add(epc)}
-                disabled={loading || saving || assign.isPending}
-              />
-            )}
+            <EpcScanInput
+              autoScan
+              hideControls
+              key={scanRevision}
+              onScan={(epc) => add(epc)}
+              disabled={loading || saving || assign.isPending}
+            />
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <StatusBadge status={`${rows.length} món trong danh sách`} tone="neutral" />
               <StatusBadge status={`${selected.size} đang tích`} tone="neutral" />
@@ -355,7 +341,7 @@ function LocationWorkspace({
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={blocked || isReceiptCompleted}
+                    disabled={blocked}
                     onClick={() => remove(invalid.map((r) => r.epc))}
                   >
                     Gỡ thẻ không hợp lệ
@@ -363,7 +349,7 @@ function LocationWorkspace({
                 </>
               )}
               {busy && <span className="text-muted-foreground">Đang đối chiếu…</span>}
-              {!isReceiptCompleted && selected.size > 0 && (
+              {selected.size > 0 && (
                 <Button
                   type="button"
                   size="sm"
@@ -385,7 +371,7 @@ function LocationWorkspace({
                   <tr>
                     <Th>
                       <Checkbox aria-label="Chọn tất cả món hợp lệ"
-                        disabled={blocked || isReceiptCompleted || !eligible.length}
+                        disabled={blocked || !eligible.length}
                         checked={selected.size === eligible.length && eligible.length > 0 ? true : selected.size ? "indeterminate" : false}
                         onCheckedChange={(checked) => selectRows(eligible.map((row) => row.epc), checked === true)} />
                     </Th>
@@ -424,7 +410,7 @@ function LocationWorkspace({
                         <tr key={row.epc}>
                           <td>
                             <Checkbox aria-label={`Chọn EPC ${row.epc}`} checked={selected.has(row.epc)}
-                              disabled={blocked || isReceiptCompleted || (check !== LocationCheck.Ready && check !== LocationCheck.AlreadyPlaced)}
+                              disabled={blocked || (check !== LocationCheck.Ready && check !== LocationCheck.AlreadyPlaced)}
                               onCheckedChange={(checked) => selectRows([row.epc], checked === true)} />
                           </td>
                           <td>
@@ -467,7 +453,7 @@ function LocationWorkspace({
                               size="sm"
                               variant="ghost"
                               aria-label={`Gỡ EPC ${row.epc}`}
-                              disabled={blocked || isReceiptCompleted}
+                              disabled={blocked}
                               onClick={() => remove([row.epc])}
                             >
                               <Trash2 />
