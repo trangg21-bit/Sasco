@@ -1,9 +1,14 @@
 import { api, HttpMethod } from "@/lib/admin-api";
+import { downloadFile, uploadFile } from "@/lib/api-file";
 import { toQuery, type Page } from "@/lib/paged";
 import type { AssignLabelInput, ChangeStatusInput, GenerateRfidInput, GenerateRfidResult, LookupResult, RfidTag, UpdateRfidInput } from "@/types/rfid.types";
 import type { AssignedWarehouse } from "@/types/warehouse.types";
+import type { ImportCheck } from "@/types/import.types";
 
 const base = "/rfid";
+const RfidImportRoute = { Check: `${base}/import`, Commit: `${base}/import/commit`, Template: `${base}/import-template` } as const;
+export type RfidImportRow = { row: number; epc: string; skuCode: string };
+type RfidImportResult = ImportCheck & { rows: RfidImportRow[] };
 
 export interface RfidListParams {
   q?: unknown;
@@ -19,6 +24,9 @@ export interface RfidListParams {
 
 /** Các lời gọi API RFID (`/api/rfid`). Không chứa logic giao diện. */
 export const rfidService = {
+  importCheck: (file: File) => uploadFile<RfidImportResult>(RfidImportRoute.Check, file),
+  importCommit: (rows: RfidImportRow[]) => api<{ assigned: number; skipped: number }>(RfidImportRoute.Commit, HttpMethod.Post, { rows }),
+  downloadImportTemplate: () => downloadFile(RfidImportRoute.Template, "mau-import-rfid.xlsx"),
   list: (params: RfidListParams) => api<Page<RfidTag>>(`${base}${toQuery({ ...params })}`),
   lookup: (epcs: string[]) => api<LookupResult>(`${base}/lookup${toQuery({ epc: epcs.join(",") })}`),
   generate: (input: GenerateRfidInput) => api<GenerateRfidResult>(`${base}/generate`, HttpMethod.Post, input),

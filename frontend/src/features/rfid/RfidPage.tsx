@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowRightLeft, Eye, Pencil, Printer, Tag, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, Eye, FileSpreadsheet, Pencil, Printer, Tag, Trash2, X } from "lucide-react";
 import { ConfirmDialog, SubHeader, type CommonTableHandle, type FilterValues, type RowAction, type ViewAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
@@ -13,6 +13,7 @@ import { EditRfidDialog } from "./components/EditRfidDialog";
 import { PrintLabelsDialog, type PrintSkuTarget } from "./components/PrintLabelsDialog";
 import { RfidDetail } from "./components/RfidDetail";
 import { RfidFilter } from "./components/RfidFilter";
+import { RfidImportDialog } from "./components/RfidImportDialog";
 import { RfidTable } from "./components/RfidTable";
 import { RFID_TRANSITIONS } from "@/constants/rfid.constants";
 import { useDeleteBatchRfid, useDeleteRfid, useMyWarehouses } from "@/hooks/rfid.hooks";
@@ -32,6 +33,7 @@ export function RfidPage() {
   const [rows, setRows] = useState<RfidTag[]>([]);
   const [selected, setSelected] = useState<RfidTag[]>([]);
   const [generating, setGenerating] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [printSku, setPrintSku] = useState<PrintSkuTarget | null>(null);
   const [editingTag, setEditingTag] = useState<RfidTag | null>(null);
   const [deletingTag, setDeletingTag] = useState<RfidTag | null>(null);
@@ -95,6 +97,7 @@ export function RfidPage() {
       <SubHeader
         title="Quản lý RFID"
         description="Theo dõi trạng thái, vị trí kho và tra cứu thông tin thẻ RFID trên toàn hệ thống."
+        actions={canWrite ? [{ label: "Import Excel", icon: <FileSpreadsheet />, onClick: () => setImportOpen(true) }] : []}
       />
       <Panel>
         <RfidFilter warehouses={warehouses} templates={templates} onSearch={setFilters} />
@@ -128,6 +131,7 @@ export function RfidPage() {
       </Panel>
 
       <RfidDetail tag={t} onClose={detail.close} actions={detailActions} />
+      {canWrite && <RfidImportDialog open={importOpen} onOpenChange={setImportOpen} onDone={refresh} />}
       <PrintLabelsDialog open={generating} onOpenChange={(open) => { setGenerating(open); if (!open) setPrintSku(null); }} templates={templates} onDone={refresh} targetSku={printSku} />
       <EditRfidDialog tag={editingTag} onClose={() => setEditingTag(null)} templates={templates} warehouses={warehouses} onDone={refresh} />
       <ChangeStatusDialog tag={statusTag} onClose={() => setStatusTag(null)} warehouses={warehouses} onDone={refresh} />
