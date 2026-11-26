@@ -530,7 +530,6 @@ export class InventoryAuditService {
       const a = await this.locked(c, actor, id);
       if (a.status !== Status.Counted) throw new ConflictException("Phải xác nhận kết quả kiểm đếm trước.");
       const isGiver = role === Confirmation.Giver;
-      if (actor.id !== (isGiver ? a.giver_id : a.receiver_id)) throw new ForbiddenException("Chỉ người được chỉ định mới được xác nhận vai trò này.");
       const confirmedAt = isGiver ? "giver_confirmed_at" : "receiver_confirmed_at";
       const signatureColumn = isGiver ? "giver_signature" : "receiver_signature";
       if (a[confirmedAt] && (!signature || a[signatureColumn])) return { id };
