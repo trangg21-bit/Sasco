@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { DatabaseService } from "../database.service";
 import { listAssignedWarehouses } from "../common/warehouses";
@@ -68,6 +68,8 @@ export class AuthService {
   async session(token: string): Promise<SessionUser | null> {
     if (!/^[a-f0-9]{64}$/.test(token)) return null;
     const result = await this.db.pool.query(`SELECT u.id,COALESCE(u.display_name,u.name) AS name,u.email,u.active,u.shift_id AS "shiftId",u.last_login AS "lastLogin",
+      CASE WHEN EXISTS (SELECT 1 FROM sasco.user_warehouses uw JOIN sasco.warehouses w ON w.id=uw.warehouse_id AND w.active
+        WHERE uw.user_id=u.id AND uw.warehouse_id=u.preferred_warehouse_id) THEN u.preferred_warehouse_id ELSE NULL END AS "preferredWarehouseId",
       ARRAY(SELECT group_id FROM sasco.user_groups WHERE user_id=u.id) AS "groupIds",
       ARRAY(SELECT warehouse_id FROM sasco.user_warehouses WHERE user_id=u.id) AS "warehouseIds",
       ARRAY(SELECT DISTINCT unnest(g.permissions) FROM sasco.groups g JOIN sasco.user_groups ug ON ug.group_id=g.id WHERE ug.user_id=u.id) AS permissions
@@ -97,6 +99,16 @@ export class AuthService {
 
   profileWarehouses(user: SessionUser) {
     return listAssignedWarehouses(this.db.pool, user);
+  }
+
+  async setPreferredWarehouse(userId: string, warehouseId: string) {
+    const result = await this.db.pool.query(`UPDATE sasco.users u SET preferred_warehouse_id=$2
+      WHERE u.id=$1 AND EXISTS (
+        SELECT 1 FROM sasco.user_warehouses uw JOIN sasco.warehouses w ON w.id=uw.warehouse_id
+        WHERE uw.user_id=u.id AND uw.warehouse_id=$2 AND w.active
+      ) RETURNING preferred_warehouse_id AS "preferredWarehouseId"`, [userId, warehouseId]);
+    if (!result.rowCount) throw new ForbiddenException("Kho / cửa hàng không được phân quyền cho tài khoản.");
+    return result.rows[0] as { preferredWarehouseId: string };
   }
 
   async updateProfile(userId: string, name: string) {

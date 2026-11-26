@@ -46,6 +46,7 @@ export const changePasswordSchema = z.object({
 }).strict();
 export const identitySchema = z.object({ name, email, password }).strict();
 export const updateProfileSchema = z.object({ name }).strict();
+export const preferredWarehouseSchema = z.object({ warehouseId: z.string().uuid() }).strict();
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase(),
   password: z.string(),
@@ -94,7 +95,7 @@ export interface PublicUser {
   id: string; name: string; email: string; active: boolean; shiftId: string | null;
   groupIds: string[]; warehouseIds: string[]; lastLogin: string | null;
 }
-export interface SessionUser extends PublicUser { permissions: string[] }
+export interface SessionUser extends PublicUser { permissions: string[]; preferredWarehouseId: string | null }
 /** Thông tin cá nhân của người đang đăng nhập, đã tra tên ca / nhóm / kho. */
 export interface UserProfile {
   name: string; email: string; active: boolean; lastLogin: string | null; createdAt: string; avatar: string | null;

@@ -117,6 +117,7 @@ export interface AdminUser {
 }
 export interface SessionUser extends AdminUser {
   permissions: string[];
+  preferredWarehouseId: string | null;
 }
 export interface AdminGroup {
   id: string;

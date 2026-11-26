@@ -16,7 +16,7 @@ export const Permission = {
 } as const;
 export const WarehouseType = { Warehouse: "warehouse", Store: "store" } as const;
 export const AdminResource = { Users: "users", Groups: "groups", Shifts: "shifts", Warehouses: "warehouses", Areas: "areas" } as const;
-export const AuthRoute = { Root: "auth", Status: "status", Setup: "setup", Login: "login", MobileLogin: "mobile-login", Logout: "logout", Profile: "profile", ProfileWarehouses: "profile/warehouses", Avatar: "profile/avatar", Password: "password" } as const;
+export const AuthRoute = { Root: "auth", Status: "status", Setup: "setup", Login: "login", MobileLogin: "mobile-login", Logout: "logout", Profile: "profile", ProfileWarehouses: "profile/warehouses", PreferredWarehouse: "profile/preferred-warehouse", Avatar: "profile/avatar", Password: "password" } as const;
 export const AdminRoute = { Root: "admin", Data: "data", Id: ":id" } as const;
 export const UserAction = { Active: "active" } as const;
 export const SecurityKey = { Permission: "permission", SessionCookie: "sasco_session" } as const;

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Post, Put, Req, Res, UnauthorizedException, UseGuards } from "@nestjs/common";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { AuthService } from "./auth.service";
-import { avatarSchema, changePasswordSchema, identitySchema, loginSchema, updateProfileSchema } from "./contracts";
+import { avatarSchema, changePasswordSchema, identitySchema, loginSchema, preferredWarehouseSchema, updateProfileSchema } from "./contracts";
 import { AuthRoute, SecurityKey } from "./keys";
 import { OriginGuard, sessionToken } from "./security";
 
@@ -43,6 +43,13 @@ export class AuthController {
     const user = await this.auth.session(sessionToken(req));
     if (!user) throw new UnauthorizedException("Phiên đăng nhập đã hết hạn.");
     return this.auth.updateProfile(user.id, updateProfileSchema.parse(body).name);
+  }
+
+  @Put(AuthRoute.PreferredWarehouse)
+  async preferredWarehouse(@Req() req: IncomingMessage, @Body() body: unknown) {
+    const user = await this.auth.session(sessionToken(req));
+    if (!user) throw new UnauthorizedException("Phiên đăng nhập đã hết hạn.");
+    return this.auth.setPreferredWarehouse(user.id, preferredWarehouseSchema.parse(body).warehouseId);
   }
 
   @Put(AuthRoute.Avatar)
