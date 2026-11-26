@@ -6,14 +6,14 @@ import { WorkspaceScope } from "@/constants/warehouse.constants";
 import { useWorkspace } from "./workspace";
 
 export function WorkspaceSelector() {
-  const { warehouse, warehouses, setWarehouse, loading, lockReason } = useWorkspace();
+  const { warehouse, warehouses, setWarehouse, loading, saving, lockReason } = useWorkspace();
   const [pending, setPending] = useState<string | null>(null);
   if (!loading && warehouses.length === 0) return null;
   return <>
     <div title={lockReason || "Kho/cửa hàng đang làm việc"} className="min-w-0">
       <Select
         value={warehouse === WorkspaceScope.Unselected ? "" : warehouse}
-        disabled={loading || warehouses.length < 2 || !!lockReason}
+        disabled={loading || saving || warehouses.length < 2 || !!lockReason}
         onValueChange={value => {
           if (value === warehouse) return;
           if (warehouse === WorkspaceScope.Unselected) setWarehouse(value);

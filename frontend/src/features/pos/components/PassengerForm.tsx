@@ -10,6 +10,8 @@ import {
   Barcode,
   BookOpen,
   ScanLine,
+  UserRound,
+  Plane,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,12 @@ interface PassengerFormProps {
   loading: boolean;
   onSubmit: (data: Record<string, unknown>) => void;
 }
+
+const PASSENGER_TYPE_LABEL: Record<string, string> = {
+  [PosPassengerType.Departure]: "Xuất cảnh",
+  [PosPassengerType.Transit]: "Quá cảnh",
+  [PosPassengerType.Arrival]: "Nhập cảnh",
+};
 
 const PRESET_GD1 = {
   passengerName: "NGUYEN VAN ANH",
@@ -180,135 +188,89 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
     const isArrival = order.passengerType === PosPassengerType.Arrival;
     const isUnder18 = age !== null && age < 18;
 
+    const passengerTypeLabel = order.passengerType ? PASSENGER_TYPE_LABEL[order.passengerType] : undefined;
+
     return (
-      <div className="rounded-xl border border-slate-200/90 bg-white shadow-xs">
-        {/* Hàng tóm tắt gọn - mã đơn, tên khách, hộ chiếu, chuyến bay */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 pt-3 pb-2.5 border-b border-slate-100">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
-            <span className="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200/70">
-              {order.code}
-            </span>
-            <div className="flex items-center gap-1">
-              <span className="text-muted-foreground">Khách:</span>
-              <strong className="text-slate-900">{order.passengerName || "Chưa có"}</strong>
-            </div>
-            <div className="flex items-center gap-1 font-mono">
-              <span className="text-muted-foreground">HC:</span>
-              <span className="font-semibold text-slate-800">{order.passportNumber || "Chưa có"}</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="text-muted-foreground">Chuyến bay:</span>
-              <span className="font-mono font-semibold text-slate-800">{order.flightNumber || "N/A"}</span>
-              <span className="text-muted-foreground">({order.flightDestination || "N/A"})</span>
-            </div>
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-              {order.passengerType === PosPassengerType.Departure
-                ? "Xuất cảnh"
-                : order.passengerType === PosPassengerType.Transit
-                ? "Quá cảnh"
-                : "Nhập cảnh"}
-            </span>
-            {isUnder18 && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
-                <AlertTriangle className="size-3 text-amber-700" /> Dưới 18t (Không bán rượu/thuốc lá)
-              </span>
-            )}
+      <section aria-label="Thông tin khách hàng" className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-4 pt-5">
+          <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <UserRound className="size-5" />
           </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium text-muted-foreground">Thông tin khách hàng</p>
+            <h2 className="mt-0.5 break-words text-xl font-semibold leading-tight">
+              {order.passengerName || "Chưa có tên khách"}
+            </h2>
+          </div>
+          {passengerTypeLabel && (
+            <span className="rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary">
+              {passengerTypeLabel}
+            </span>
+          )}
+        </header>
 
-          <div className="flex items-center gap-2">
-            {isDepartureOrTransit && (
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-50 border border-amber-300/80 text-[11px] text-amber-950 font-medium">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-600 text-white uppercase">
-                  <Megaphone className="size-2.5" /> Nhắc khách
-                </span>
-                <span>Hải quan {order.flightDestination || "nước đến"}</span>
+        <div className="space-y-4 px-5 pb-5">
+          <div className="flex items-center gap-3 rounded-lg border border-primary/15 bg-primary/5 px-3.5 py-3">
+            <Plane className="size-4 shrink-0 text-primary" />
+            <div className="shrink-0">
+              <p className="text-xs text-muted-foreground">Chuyến bay</p>
+              <p className="mt-0.5 font-mono text-sm font-semibold">{order.flightNumber || "—"}</p>
+            </div>
+            {order.flightDestination && (
+              <div className="min-w-0 border-l border-primary/15 pl-3">
+                <p className="text-xs text-muted-foreground">Điểm đến</p>
+                <p className="mt-0.5 break-words text-sm font-medium">{order.flightDestination}</p>
               </div>
             )}
           </div>
-        </div>
 
-        {/* Thông tin chi tiết — luôn hiển thị */}
-        <div className="p-4 space-y-3">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <div>
-              <span className="text-muted-foreground">Họ tên:</span>
-              <p className="font-semibold text-slate-900">{order.passengerName || "Chưa có"}</p>
+              <dt className="text-xs text-muted-foreground">Số hộ chiếu</dt>
+              <dd className="mt-0.5 break-words font-mono font-medium">{order.passportNumber || "Chưa có"}</dd>
             </div>
             <div>
-              <span className="text-muted-foreground">Số hộ chiếu:</span>
-              <p className="font-mono font-medium text-slate-900">{order.passportNumber || "Chưa có"}</p>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Hạn hộ chiếu:</span>
-              <p className={`font-medium ${isExpired ? "text-destructive font-bold" : "text-slate-900"}`}>
+              <dt className="text-xs text-muted-foreground">Hạn hộ chiếu</dt>
+              <dd className={isExpired ? "mt-0.5 font-semibold text-destructive" : "mt-0.5 font-medium"}>
                 {order.passportExpiry ? displayDate(order.passportExpiry) : "Không xác định"}
-              </p>
+                {isExpired && " · Hết hạn"}
+              </dd>
             </div>
             <div>
-              <span className="text-muted-foreground">Loại khách:</span>
-              <p className="font-medium text-primary capitalize">
-                {order.passengerType === PosPassengerType.Departure
-                  ? "Xuất cảnh"
-                  : order.passengerType === PosPassengerType.Transit
-                  ? "Quá cảnh"
-                  : "Nhập cảnh"}
-              </p>
+              <dt className="text-xs text-muted-foreground">Quốc tịch</dt>
+              <dd className="mt-0.5 break-words font-medium">{order.nationality || "Chưa có"}</dd>
             </div>
             <div>
-              <span className="text-muted-foreground">Số hiệu bay:</span>
-              <p className="font-mono font-medium text-slate-900">{order.flightNumber || "Chưa có"}</p>
+              <dt className="text-xs text-muted-foreground">Thu ngân</dt>
+              <dd className="mt-0.5 break-words font-medium">{order.cashierName}</dd>
             </div>
-            <div>
-              <span className="text-muted-foreground">Điểm đến:</span>
-              <p className="font-medium text-slate-900">{order.flightDestination || "Chưa có"}</p>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Quốc tịch:</span>
-              <p className="font-medium text-slate-900">{order.nationality || "Chưa có"}</p>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Thu ngân:</span>
-              <p className="font-medium text-slate-900">{order.cashierName}</p>
-            </div>
-          </div>
+          </dl>
 
-          {isDepartureOrTransit ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950">
-              <div className="flex items-start gap-2.5">
-                <ShieldCheck className="size-4.5 shrink-0 text-emerald-600 mt-0.5" />
-                <div className="leading-relaxed">
-                  <span className="font-bold text-emerald-900">
-                    Khách {order.passengerType === PosPassengerType.Departure ? "Xuất cảnh" : "Quá cảnh"}: Đủ điều kiện mua hàng
-                  </span>
-                  <p className="text-[11px] text-emerald-800 mt-0.5">
-                    • <strong>Không giới hạn số lượng và trị giá hàng hóa bán ra tại quầy.</strong>
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start sm:items-center gap-2 rounded-lg border border-amber-300/80 bg-amber-50/90 px-3 py-2 text-xs text-amber-950">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-bold bg-amber-600 text-white shrink-0 tracking-wide uppercase">
-                  <Megaphone className="size-3" /> Thu ngân nhắc khách
-                </span>
-                <span className="text-[11px] text-amber-900 font-medium leading-tight">
-                  Vui lòng nhắc khách hàng tự kiểm tra quy định và hạn mức hải quan của nước đến: <strong>{order.flightDestination || "quốc gia đến"}</strong>.
-                </span>
-              </div>
+          {isUnder18 && (
+            <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs font-medium text-amber-950">
+              <AlertTriangle className="size-4 shrink-0" /> Khách dưới 18 tuổi. Không bán rượu hoặc thuốc lá.
+            </p>
+          )}
+          {isDepartureOrTransit && (
+            <div className="space-y-2 rounded-lg border border-border p-3 text-xs leading-relaxed">
+              <p className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
+                <ShieldCheck className="size-4 shrink-0" /> Đủ điều kiện mua hàng miễn thuế
+              </p>
+              <p className="pl-6 text-muted-foreground">Không giới hạn số lượng và trị giá hàng hóa bán tại quầy.</p>
+              <p className="flex items-start gap-2 border-t border-border pt-2 text-amber-800 dark:text-amber-300">
+                <Megaphone className="mt-0.5 size-4 shrink-0" />
+                <span>Nhắc khách kiểm tra quy định và hạn mức hải quan tại <strong>{order.flightDestination || "nước đến"}</strong>.</span>
+              </p>
             </div>
-          ) : isArrival ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
-              <div className="flex items-start gap-2.5">
-                <Info className="size-4.5 shrink-0 text-amber-600 mt-0.5" />
-                <div className="leading-relaxed">
-                  <span className="font-bold text-amber-900">Khách Nhập cảnh: Áp dụng định mức tiêu chuẩn</span>
-                  <p className="text-[11px] text-amber-800 mt-0.5">
-                    • Hàng hóa áp dụng định mức hành lý miễn thuế theo Nghị định 134/2016/NĐ-CP của Hải quan Việt Nam.
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : null}
+          )}
+          {isArrival && (
+            <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+              <Info className="mt-0.5 size-4 shrink-0" />
+              <span><strong>Áp dụng định mức nhập cảnh.</strong> Hàng hóa áp dụng định mức hành lý miễn thuế theo Nghị định 134/2016/NĐ-CP của Hải quan Việt Nam.</span>
+            </p>
+          )}
         </div>
-      </div>
+      </section>
     );
   }
 

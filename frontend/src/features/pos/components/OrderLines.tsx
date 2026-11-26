@@ -83,7 +83,13 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
   }
   const scannedRows = Array.from(rowsByEpc.values());
   const orderEpcs = new Set(order.lines.flatMap((line) => line.epcs));
-  const invalidCount = scannedRows.filter((item) => !orderEpcs.has(item.epc) && item.status === PosScanStatus.Rejected).length;
+  const unknownRows = scannedRows.filter((item) => !item.tagId &&
+    !orderEpcs.has(item.epc) && item.status === PosScanStatus.Rejected);
+  const unknownEpcs = new Set(unknownRows.map((item) => item.epc));
+  const productRows = scannedRows.filter((item) => !unknownEpcs.has(item.epc));
+  const rejectedRows = productRows.filter((item) => !orderEpcs.has(item.epc) && item.status === PosScanStatus.Rejected);
+  const invalidCount = rejectedRows.length;
+  const rejectionReasons = [...new Set(rejectedRows.flatMap((item) => item.reason ? [item.reason] : []))];
 
   const header = (
     <header className="flex items-center justify-between gap-3 border-b border-slate-200/70 bg-slate-50/50 px-5 py-4">
@@ -154,16 +160,37 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
       )}
 
       <div className="p-4">
-        {scannedRows.length === 0 ? (
+        {unknownRows.length > 0 && (
+          <details className="mb-3 rounded-lg border border-border bg-muted/35 px-3.5 py-2.5 text-sm">
+            <summary className="cursor-pointer font-medium">
+              Nhật ký quét · {unknownRows.length} mã RFID chưa nhận dạng
+            </summary>
+            <ul className="mt-2 max-h-40 divide-y divide-border overflow-y-auto text-xs">
+              {unknownRows.map(({ epc, reason }) => (
+                <li key={epc} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
+                  <code className="break-all font-semibold">{epc}</code>
+                  <span className="text-muted-foreground">{reason || "Mã RFID chưa được đăng ký trong hệ thống"}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {productRows.length === 0 ? (
           <div className="py-6 text-center text-xs text-muted-foreground">
             Chưa có sản phẩm. Hãy quét hoặc dán mã RFID ở ô bên trên để thêm vào đơn hàng.
           </div>
         ) : (
           <div className="space-y-4">
             {invalidCount > 0 && (
-              <div className="flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
-                <AlertTriangle className="size-4 shrink-0" />
-                Có {invalidCount} mã RFID không hợp lệ. Xem lý do trong danh sách bên dưới.
+              <div role="status" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                <div className="space-y-1">
+                  <p className="font-semibold">{invalidCount} mã RFID bị từ chối</p>
+                  {rejectionReasons.slice(0, 3).map((reason) => <p key={reason}>{reason}</p>)}
+                  {(rejectionReasons.length > 3 || !rejectionReasons.length) && (
+                    <p>Xem lý do theo từng mã trong danh sách bên dưới.</p>
+                  )}
+                </div>
               </div>
             )}
             <div className="overflow-x-auto max-h-[380px] overflow-y-auto border border-slate-200/80 rounded-lg">
@@ -180,7 +207,7 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {scannedRows.map((item) => {
+                  {productRows.map((item) => {
                     const includedInOrder = orderEpcs.has(item.epc);
                     const isInvalid = !includedInOrder && item.status === PosScanStatus.Rejected;
                     return (
@@ -221,7 +248,7 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
                                 <AlertTriangle className="size-3.5 shrink-0" /> Không hợp lệ
                               </div>
                               <div className="text-[11px] text-rose-700">
-                                {item.reason ? item.reason.replace(/\btem\b/gi, "Mã RFID") : "Không đủ điều kiện bán"}
+                                {item.reason || "Không đủ điều kiện bán"}
                               </div>
                             </div>
                           )}

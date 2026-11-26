@@ -100,7 +100,7 @@ export class SkusService {
    * Sinh các SKU còn thiếu của một sản phẩm từ đặc tính (tích Descartes các giá trị). SKU đã có (theo mã) giữ nguyên.
    * Gọi trong giao dịch của sản phẩm (tạo SKU tự động, thêm / import sản phẩm).
    */
-  async insertVariants(client: Pick<PoolClient, "query">, actor: SessionUser, productId: string, product: { code: string; name: string; attributes: ProductAttribute[] }): Promise<{ created: number; skipped: number }> {
+  async insertVariants(client: Pick<PoolClient, "query">, actor: SessionUser, productId: string, product: { code: string; name: string; attributes: ProductAttribute[] }, salePrice?: number): Promise<{ created: number; skipped: number }> {
     const variants = buildVariants(product);
     const audit = insertAudit(8);
     const inserted = await client.query(
@@ -115,6 +115,7 @@ export class SkusService {
          price = COALESCE(EXCLUDED.price, sasco.skus.price),
          updated_by = $8,
          updated_at = now()
+       WHERE sasco.skus.product_id = EXCLUDED.product_id
        RETURNING (xmax = 0) AS is_new`,
       [
         productId,
@@ -123,9 +124,11 @@ export class SkusService {
         variants.map(v => v.name),
         variants.map(v => JSON.stringify(v.attributes)),
         variants.map(v => v.costPrice ?? null),
-        variants.map(v => v.price ?? null),
+        variants.map(v => salePrice ?? v.price ?? null),
         actor.id,
       ]);
+    if (inserted.rows.length !== variants.length)
+      throw new ConflictException("Mã SKU được sinh đã thuộc sản phẩm khác.");
     const created = inserted.rows.filter(r => r.is_new).length;
     return { created, skipped: variants.length - created };
   }

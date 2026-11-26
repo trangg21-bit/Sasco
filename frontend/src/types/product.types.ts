@@ -72,7 +72,12 @@ export interface ProductInput {
 export type UpdateProductInput = Omit<ProductInput, "code" | "generateSkus">;
 
 /** Dòng hợp lệ của file import. */
-export interface ImportedProduct extends ProductInput {
+export interface ImportProductInput extends ProductInput {
+  salePrice?: number;
+  imageUrl?: string;
+}
+
+export interface ImportedProduct extends ImportProductInput {
   row: number;
   productGroupName: string;
   unitName: string;

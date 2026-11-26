@@ -16,7 +16,7 @@ import {
   InventoryAuditRealtime as Realtime,
 } from "./inventory-audit.keys";
 import { AuditTable as Table, camelRow, insertRecord, writeEvent } from "./inventory-audit.store";
-import type { AuditListQuery, CreateAudit, HandoverSignature } from "./dto/inventory-audit.dto";
+import type { AssignLocations, AuditListQuery, CreateAudit, HandoverSignature } from "./dto/inventory-audit.dto";
 
 @Injectable()
 export class InventoryAuditService {
@@ -178,25 +178,29 @@ export class InventoryAuditService {
     result.tags = [...result.tags as Record<string, unknown>[], ...current.map(t => camelRow({ ...t,
       id: t.tag_id, snapshot_kind: Snapshot.Expected }))];
   }
-  async assignLocations(actor: SessionUser, input: { warehouseId: string; areaId: string; epcs: string[] }) {
+  async assignLocations(actor: SessionUser, input: AssignLocations) {
     if (!actor.permissions.includes(Permission.AuditsWrite) && !actor.permissions.includes(Permission.RfidWrite)) {
       throw new ForbiddenException("Bạn không có quyền thực hiện thao tác này.");
     }
     this.warehouse(actor, input.warehouseId);
+    const placements = "placements" in input ? input.placements : [input];
+    const areaByEpc = new Map(placements.flatMap(({ areaId, epcs }) =>
+      epcs.map((epc) => [epc, areaId] as const)));
+    const areaIds = [...new Set(areaByEpc.values())];
     return this.db.transaction(async c => {
       if (!(await c.query("SELECT 1 FROM sasco.warehouses WHERE id=$1 AND active FOR SHARE", [input.warehouseId])).rowCount)
         throw new BadRequestException("Kho/cửa hàng không tồn tại hoặc đã ngừng hoạt động.");
-      if (!(await c.query("SELECT 1 FROM sasco.warehouse_areas WHERE id=$1 AND warehouse_id=$2 AND active FOR SHARE", [input.areaId, input.warehouseId])).rowCount)
+      if ((await c.query("SELECT id FROM sasco.warehouse_areas WHERE id=ANY($1::uuid[]) AND warehouse_id=$2 AND active ORDER BY id FOR SHARE", [areaIds, input.warehouseId])).rowCount !== areaIds.length)
         throw new BadRequestException("Khu vực không thuộc kho hoặc đã ngừng hoạt động.");
       if ((await c.query("SELECT 1 FROM sasco.inventory_audits WHERE warehouse_id=$1 AND status<>ALL($2::text[])", [input.warehouseId, [Status.Scheduled, Status.Working, Status.Closed, Status.Cancelled]])).rowCount)
         throw new ConflictException("Không thay đổi phân khu khi kho đang kiểm kê.");
-      const epcs = [...new Set(input.epcs)];
-      const tags = (await c.query("SELECT id FROM sasco.rfid_tags WHERE epc=ANY($1::text[]) AND warehouse_id=$2 AND status=$3 ORDER BY id FOR UPDATE", [epcs, input.warehouseId, RfidStatus.InStock])).rows;
+      const epcs = [...areaByEpc.keys()];
+      const tags = (await c.query<{ id: string; epc: string }>("SELECT id,epc FROM sasco.rfid_tags WHERE epc=ANY($1::text[]) AND warehouse_id=$2 AND status=$3 ORDER BY id FOR UPDATE", [epcs, input.warehouseId, RfidStatus.InStock])).rows;
       if (tags.length !== epcs.length) throw new BadRequestException("Mọi EPC phải đang tồn trong kho được chọn.");
       for (const tag of tags) await c.query(`INSERT INTO sasco.inventory_tag_locations
         (tag_id,warehouse_id,area_id,last_seen_at,device_code,created_by,updated_by) VALUES ($1,$2,$3,clock_timestamp(),$4,$5,$5)
         ON CONFLICT(tag_id) DO UPDATE SET warehouse_id=excluded.warehouse_id,area_id=excluded.area_id,last_seen_at=excluded.last_seen_at,device_code=excluded.device_code,updated_by=$5`,
-        [tag.id, input.warehouseId, input.areaId, Reference.Audit, actor.id]);
+        [tag.id, input.warehouseId, areaByEpc.get(tag.epc), Reference.Audit, actor.id]);
       return { assigned: tags.length };
     });
   }

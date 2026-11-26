@@ -176,7 +176,7 @@ export class PosService {
            WHERE t.epc = $1`, [epc]
         )).rows[0];
         if (!tag) {
-          results.push({ epc, status: PosScanStatus.Rejected, reason: "Mã tem RFID chưa được đăng ký trong hệ thống" }); continue;
+          results.push({ epc, status: PosScanStatus.Rejected, reason: "Mã RFID chưa được đăng ký trong hệ thống" }); continue;
         }
         const itemInfo = {
           skuId: tag.sku_id,
@@ -217,7 +217,7 @@ export class PosService {
           results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: "Sản phẩm thuộc cửa hàng khác, không bán được tại đây" }); continue;
         }
         if (!tag.price) {
-          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: "Sản phẩm chưa được cài đặt giá bán" }); continue;
+          results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: `SKU ${tag.sku_code} chưa có giá bán. Cập nhật giá bán của SKU rồi quét lại.` }); continue;
         }
 
         // Kiểm tra tồn kho sản phẩm: Nếu đã có sổ kho và số tồn <= 0 thì chặn bán

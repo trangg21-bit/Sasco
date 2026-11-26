@@ -35,8 +35,20 @@ export const confirmAudit = z.object({ role: z.nativeEnum(InventoryAuditConfirma
 export const closeAudit = z.object({ basis: z.nativeEnum(InventoryAuditHandoverBasis) }).strict();
 export const cancelAudit = z.object({ reason: text(500) }).strict();
 export const createArea = z.object({ warehouseId: auditId, code: text(30).transform(s => s.toUpperCase()), name: text(150) }).strict();
-export const assignLocations = z.object({ warehouseId: auditId, areaId: auditId,
+const locationAssignment = z.object({ areaId: auditId,
   epcs: z.array(text(64).transform(s => s.toUpperCase())).min(1).max(500) }).strict();
+export const assignLocations = z.union([
+  locationAssignment.extend({ warehouseId: auditId }).strict(),
+  z.object({ warehouseId: auditId, placements: z.array(locationAssignment).min(1).max(500) }).strict()
+    .superRefine(({ placements }, context) => {
+      const epcs = placements.flatMap((placement) => placement.epcs);
+      if (epcs.length > 500 || new Set(epcs).size !== epcs.length) {
+        context.addIssue({ code: z.ZodIssueCode.custom, path: ["placements"],
+          message: "Tối đa 500 EPC và mỗi EPC chỉ được xếp vào một kệ." });
+      }
+    }),
+]);
+export type AssignLocations = z.infer<typeof assignLocations>;
 export const sourceEvent = z.object({ warehouseId: auditId, areaId: auditId.nullable().default(null), sourceSystem: text(50), sourceId: text(100),
   bucket: z.enum([InventoryAuditMovementBucket.Receipt, InventoryAuditMovementBucket.Return, InventoryAuditMovementBucket.Sale, InventoryAuditMovementBucket.Issue]),
   documentCode: text(100), effectiveAt: z.string().datetime(), counterCode: z.string().trim().max(100).nullable().default(null),

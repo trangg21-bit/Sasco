@@ -6,6 +6,7 @@ export interface ImportError {
 
 /** Phần chung của mọi kết quả kiểm tra file import. */
 export interface ImportCheck {
+  skipped?: number;
   errors: ImportError[];
   totalRows: number;
 }

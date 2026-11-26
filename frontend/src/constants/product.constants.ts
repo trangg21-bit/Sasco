@@ -1,6 +1,6 @@
 import type { Tone } from "@/components/app/StatusBadge";
 import type { CategoryKind } from "@/types/category.types";
-import { ImportDuplicate, ProductStatus } from "@/types/product.types";
+import { ProductStatus } from "@/types/product.types";
 
 export enum ProductApi {
   Base = "/products",
@@ -70,11 +70,6 @@ export const PRODUCT_STATUS_MAP = Object.fromEntries(
 );
 
 export const PRODUCT_STATUS_OPTIONS = Object.values(ProductStatus).map((s) => ({ value: s, label: PRODUCT_STATUS_LABEL[s] }));
-
-export const IMPORT_DUPLICATE_LABEL: Record<ImportDuplicate, string> = {
-  [ImportDuplicate.Error]: "Báo lỗi dòng có mã sản phẩm đã tồn tại",
-  [ImportDuplicate.Skip]: "Bỏ qua dòng có mã sản phẩm đã tồn tại",
-};
 
 /** Giới hạn khớp backend. */
 export const MAX_PRODUCT_IMPORT_ROWS = 1000;

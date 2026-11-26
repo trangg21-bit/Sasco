@@ -5,7 +5,7 @@ import { downloadFile, uploadFile } from "@/lib/api-file";
 import { toQuery, type Page } from "@/lib/paged";
 import type { CategoryKind, CategoryOption } from "@/types/category.types";
 import type {
-  ImportDuplicate, Product, ProductImportCommit, ProductImportResult, ProductInput, ProductStatus, ProductSummary, UpdateProductInput,
+  ImportDuplicate, ImportProductInput, Product, ProductImportCommit, ProductImportResult, ProductInput, ProductStatus, ProductSummary, UpdateProductInput,
 } from "@/types/product.types";
 
 /** Bộ lọc dùng chung cho danh sách, thẻ KPI và xuất Excel. */
@@ -48,7 +48,7 @@ export const productService = {
   categoryOptions: (kind: CategoryKind) => api<CategoryOption[]>(productCategoryPath(kind)),
   uploadImage: (file: File) => uploadFile<{ url: string }>(ProductApi.UploadImage, file),
   importCheck: (file: File, duplicates: ImportDuplicate) => uploadFile<ProductImportResult>(`${ProductApi.Import}${toQuery({ duplicates })}`, file),
-  importCommit: (rows: ProductInput[]) => api<ProductImportCommit>(ProductApi.ImportCommit, HttpMethod.Post, { rows }),
+  importCommit: (rows: ImportProductInput[]) => api<ProductImportCommit>(ProductApi.ImportCommit, HttpMethod.Post, { rows }),
   downloadImportTemplate: () => downloadFile(ProductApi.ImportTemplate, ProductFile.ImportTemplate),
   exportList: (params: ProductFilterParams) => downloadFile(`${ProductApi.Export}${toQuery({ ...params })}`, ProductFile.Export),
 };

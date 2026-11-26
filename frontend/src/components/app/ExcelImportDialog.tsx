@@ -6,8 +6,6 @@ import { MODAL_WIDTH_CLASS } from "@/components/common/layout";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { IMPORT_FILE_EXTENSION, MAX_IMPORT_FILE_BYTES } from "@/constants/import.constants";
 import type { ImportCheck, ImportError } from "@/types/import.types";
 
@@ -32,8 +30,6 @@ export interface ExcelImportDialogProps<TResult extends ImportCheck, TDuplicate 
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
-  /** Cách xử lý dòng trùng: nhãn của từng lựa chọn (khóa là giá trị gửi lên API). Bỏ trống để ẩn phần chọn và luôn dùng `defaultDuplicate`. */
-  duplicateLabels?: Record<TDuplicate, string>;
   defaultDuplicate: TDuplicate;
   /** Kiểm tra file (chưa ghi gì) */
   check: CheckMutation<TResult, TDuplicate>;
@@ -47,11 +43,10 @@ export interface ExcelImportDialogProps<TResult extends ImportCheck, TDuplicate 
 
 /** Hộp thoại import file Excel dùng chung: chọn file → kiểm tra, xem lỗi theo dòng → áp dụng các dòng hợp lệ. */
 export function ExcelImportDialog<TResult extends ImportCheck, TDuplicate extends string>({
-  open, onOpenChange, title, description, duplicateLabels, defaultDuplicate, check, template, validCount, applyLabel, applying = false, onApply,
+  open, onOpenChange, title, description, defaultDuplicate, check, template, validCount, applyLabel, applying = false, onApply,
 }: ExcelImportDialogProps<TResult, TDuplicate>) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [duplicates, setDuplicates] = useState<TDuplicate>(defaultDuplicate);
   const result = check.data;
 
   const pick = (picked: File | undefined) => {
@@ -78,18 +73,12 @@ export function ExcelImportDialog<TResult extends ImportCheck, TDuplicate extend
             {file && <span className="min-w-0 truncate text-sm">{file.name}</span>}
             <Button type="button" variant="ghost" className="ml-auto" disabled={template.isPending} onClick={() => template.mutate()}><Download />Tải file mẫu</Button>
           </div>
-          {duplicateLabels && Object.keys(duplicateLabels).length > 0 && (
-            <RadioGroup value={duplicates} onValueChange={(v) => setDuplicates(v as TDuplicate)} className="flex flex-wrap gap-x-5 gap-y-2">
-              {(Object.keys(duplicateLabels) as TDuplicate[]).map((mode) => (
-                <Label key={mode} className="flex cursor-pointer items-center gap-2 text-sm font-normal"><RadioGroupItem value={mode} />{duplicateLabels[mode]}</Label>
-              ))}
-            </RadioGroup>
-          )}
           {result && (
             <div className="space-y-2">
               <p className="text-sm">
                 <span className="font-medium text-success">{valid.toLocaleString("vi-VN")} dòng hợp lệ</span>
                 {result.errors.length > 0 && <>, <span className="font-medium text-destructive">{result.errors.length.toLocaleString("vi-VN")} dòng lỗi</span></>}
+                {!!result.skipped && <>, <span className="font-medium text-muted-foreground">{result.skipped.toLocaleString("vi-VN")} dòng bỏ qua do mã đã tồn tại</span></>}
                 {" "}trên tổng {result.totalRows.toLocaleString("vi-VN")} dòng.
               </p>
               {result.errors.length > 0 && (
@@ -102,7 +91,7 @@ export function ExcelImportDialog<TResult extends ImportCheck, TDuplicate extend
           )}
         </div>
         <DialogFooter className="items-center border-t border-border px-6 py-3">
-          <Button type="button" variant={result ? "outline" : "default"} disabled={!file || check.isPending || applying} onClick={() => check.mutate({ file: file!, duplicates })}>
+          <Button type="button" variant={result ? "outline" : "default"} disabled={!file || check.isPending || applying} onClick={() => check.mutate({ file: file!, duplicates: defaultDuplicate })}>
             {check.isPending ? <Loader2 className="animate-spin" /> : <FileCheck2 />}Kiểm tra file
           </Button>
           {result && valid > 0 && (

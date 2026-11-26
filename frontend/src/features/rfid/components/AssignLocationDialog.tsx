@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, MapPin, Trash2 } from "lucide-react";
+import { MapPin, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ComboSelect, ViewDialog } from "@/components/common";
 import { DataTable, Th } from "@/components/app/table-kit";
 import { EpcScanInput } from "@/components/app/EpcScanInput";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useAssignLocation } from "@/hooks/rfid.hooks";
 import { getErrorMessage } from "@/lib/admin-api";
 import { rfidService } from "@/services/rfid.service";
@@ -70,7 +71,8 @@ function LocationWorkspace({
   const [warehouseId, setWarehouseId] = useState(
     sourceWarehouse ?? (warehouses.length === 1 ? warehouses[0]!.id : ""),
   );
-  const [areaId, setAreaId] = useState("");
+  const [destinations, setDestinations] = useState<Map<string, string>>(() => new Map());
+  const [selection, setSelection] = useState<Set<string> | null>(null);
   const [rows, setRows] = useState<LocationRow[]>([]);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
@@ -126,19 +128,41 @@ function LocationWorkspace({
     onClose();
   });
   const availableAreas = areas.filter((a) => a.warehouseId === warehouseId);
-  const target = availableAreas.find((a) => a.id === areaId);
+  const areaNames = new Map(availableAreas.map((area) => [area.id, area.name]));
   const warehouse = warehouses.find((w) => w.id === warehouseId);
-  const ready = rows.filter((r) => checkLocation(r, warehouseId, areaId) === LocationCheck.Ready);
-  const already = rows.filter(
-    (r) => checkLocation(r, warehouseId, areaId) === LocationCheck.AlreadyPlaced,
-  );
-  const invalid = rows.filter(
-    (r) =>
-      ![LocationCheck.Ready, LocationCheck.AlreadyPlaced].some(
-        (status) => status === checkLocation(r, warehouseId, areaId),
-      ),
-  );
+  const eligible = rows.filter((r) => checkLocation(r, warehouseId, "") === LocationCheck.Ready);
+  const invalid = rows.filter((r) => checkLocation(r, warehouseId, "") !== LocationCheck.Ready);
+  const selected = new Set(eligible.filter((r) => selection?.has(r.epc) ?? true).map((r) => r.epc));
+  const ready = eligible.filter((r) => destinations.has(r.epc) &&
+    checkLocation(r, warehouseId, destinations.get(r.epc)!) === LocationCheck.Ready);
+  const shelfCounts = new Map<string, number>();
+  for (const row of ready) {
+    const area = destinations.get(row.epc)!;
+    shelfCounts.set(area, (shelfCounts.get(area) ?? 0) + 1);
+  }
+  const groups = new Map<string, LocationRow[]>();
+  for (const row of rows) {
+    const key = row.tag?.skuId ?? row.epc;
+    const group = groups.get(key) ?? [];
+    group.push(row);
+    groups.set(key, group);
+  }
   const blocked = loading || optionsLoading || busy || saving || assign.isPending;
+  const selectRows = (epcs: string[], checked: boolean) => {
+    const next = new Set(selected);
+    for (const epc of epcs) {
+      if (checked) next.add(epc);
+      else next.delete(epc);
+    }
+    setSelection(next);
+  };
+  const chooseShelf = (area: string) => {
+    if (!area || !selected.size) return;
+    const next = new Map(destinations);
+    for (const epc of selected) next.set(epc, area);
+    setDestinations(next);
+    setSelection(new Set());
+  };
   const add = (raw: string) => {
     const task = queue.current.then(async () => {
       if (!mounted.current) return;
@@ -167,6 +191,8 @@ function LocationWorkspace({
     const next = rowsRef.current.filter((r) => !epcs.includes(r.epc));
     rowsRef.current = next;
     setRows(next);
+    setDestinations((previous) => new Map([...previous].filter(([epc]) => !epcs.includes(epc))));
+    if (selection) setSelection(new Set([...selection].filter((epc) => !epcs.includes(epc))));
     setScanRevision((n) => n + 1);
   };
   const submit = async () => {
@@ -179,23 +205,31 @@ function LocationWorkspace({
       if (
         latest.some(
           (r) =>
-            ![LocationCheck.Ready, LocationCheck.AlreadyPlaced].some(
-              (status) => status === checkLocation(r, warehouseId, areaId),
-            ),
+            checkLocation(r, warehouseId, "") !== LocationCheck.Ready,
         )
       )
         throw new Error(
           "Trạng thái hoặc kho của một số thẻ đã thay đổi. Kiểm tra và gỡ các dòng không hợp lệ.",
         );
-      const epcs = latest
-        .filter((r) => checkLocation(r, warehouseId, areaId) === LocationCheck.Ready)
-        .map((r) => r.epc);
-      if (!epcs.length) {
+      const byShelf = new Map<string, string[]>();
+      for (const row of latest) {
+        const areaId = destinations.get(row.epc);
+        if (!areaId) continue;
+        if (!areaNames.has(areaId)) throw new Error("Quầy/kệ đã đổi. Chọn lại vị trí trước khi lưu.");
+        if (checkLocation(row, warehouseId, areaId) !== LocationCheck.Ready) continue;
+        const epcs = byShelf.get(areaId) ?? [];
+        epcs.push(row.epc);
+        byShelf.set(areaId, epcs);
+      }
+      const placements = [...byShelf].map(([areaId, epcs]) => ({ areaId, epcs }));
+      if (!placements.length) {
         toast.info("Các món hàng đã ở quầy/kệ được chọn.");
         return;
       }
       sent = true;
-      await assign.mutateAsync({ warehouseId, areaId, epcs });
+      await assign.mutateAsync(placements.length === 1
+        ? { warehouseId, ...placements[0]! }
+        : { warehouseId, placements });
     } catch (e) {
       if (!sent) toast.error(getErrorMessage(e));
     } finally {
@@ -207,7 +241,7 @@ function LocationWorkspace({
     <ViewDialog
       open
       onOpenChange={(value) => !value && !blocked && onClose()}
-      className="max-w-4xl"
+      className="max-w-5xl"
       config={{
         title: "Phân khu RFID",
         subtitle: receipt
@@ -223,7 +257,7 @@ function LocationWorkspace({
               blocked ||
               !!optionsError ||
               !warehouse ||
-              !target ||
+              [...shelfCounts.keys()].some((area) => !areaNames.has(area)) ||
               !ready.length ||
               invalid.length > 0 ||
               !!error,
@@ -232,16 +266,6 @@ function LocationWorkspace({
         ],
         content: (
           <div className="space-y-4">
-            <div className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm">
-              <p className="font-semibold">
-                Nhập kho <ArrowRight className="mx-1 inline size-3" /> Đưa hàng lên kệ{" "}
-                <ArrowRight className="mx-1 inline size-3" /> Kiểm kê theo khu vực
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Mỗi EPC tương ứng một món hàng. Phân khu cập nhật vị trí, không cộng hoặc trừ tồn
-                kho. Đưa hàng đến đúng quầy/kệ thực tế trước khi xác nhận.
-              </p>
-            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label htmlFor="location-warehouse" className="text-sm font-medium">
@@ -253,7 +277,8 @@ function LocationWorkspace({
                   disabled={blocked || !!receipt}
                   onChange={(v) => {
                     setWarehouseId(String(v ?? ""));
-                    setAreaId("");
+                    setDestinations(new Map());
+                    setSelection(null);
                   }}
                   options={warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))}
                   placeholder="Chọn kho đang chứa hàng"
@@ -265,9 +290,9 @@ function LocationWorkspace({
                 </label>
                 <ComboSelect
                   id="location-area"
-                  value={areaId}
-                  disabled={blocked || !warehouseId}
-                  onChange={(v) => setAreaId(String(v ?? ""))}
+                  value=""
+                  disabled={blocked || !selected.size}
+                  onChange={(v) => chooseShelf(String(v ?? ""))}
                   options={availableAreas.map((a) => ({
                     value: a.id,
                     label: `${a.code} · ${a.name}`,
@@ -276,6 +301,10 @@ function LocationWorkspace({
                 />
               </div>
             </div>
+            <p className="text-sm text-muted-foreground">
+              Tích các món muốn xếp chung, rồi chọn kệ đích. Lặp lại cho từng kệ.
+              Đối chiếu EPC trên tem trước khi lưu.
+            </p>
             {!!optionsError && (
               <p role="alert" className="text-sm text-destructive">
                 Không tải được danh sách kho/quầy/kệ: {getErrorMessage(optionsError)}
@@ -311,11 +340,9 @@ function LocationWorkspace({
               disabled={loading || saving || assign.isPending}
             />
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <StatusBadge status={`${rows.length} món đã chọn`} tone="neutral" />
+              <StatusBadge status={`${rows.length} món trong danh sách`} tone="neutral" />
+              <StatusBadge status={`${selected.size} đang tích`} tone="neutral" />
               <StatusBadge status={`${ready.length} chờ xếp kệ`} tone="brand" />
-              {already.length > 0 && (
-                <StatusBadge status={`${already.length} đã đúng vị trí`} tone="success" />
-              )}
               {invalid.length > 0 && warehouseId && (
                 <>
                   <StatusBadge status={`${invalid.length} không hợp lệ`} tone="danger" />
@@ -335,88 +362,110 @@ function LocationWorkspace({
               <DataTable minWidth={640}>
                 <thead>
                   <tr>
+                    <Th>
+                      <Checkbox aria-label="Chọn tất cả món hợp lệ"
+                        disabled={blocked || !eligible.length}
+                        checked={selected.size === eligible.length && eligible.length > 0 ? true : selected.size ? "indeterminate" : false}
+                        onCheckedChange={(checked) => selectRows(eligible.map((row) => row.epc), checked === true)} />
+                    </Th>
                     <Th>Sản phẩm / EPC</Th>
                     <Th>Vị trí hiện tại</Th>
-                    <Th>Đối chiếu</Th>
+                    <Th>Kệ đích / đối chiếu</Th>
                     <Th />
                   </tr>
                 </thead>
                 <tbody>
                   {!rows.length && (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-muted-foreground">
+                      <td colSpan={5} className="py-8 text-center text-muted-foreground">
                         Chọn hàng từ danh sách RFID hoặc quét EPC trên các món cần đưa lên kệ.
                       </td>
                     </tr>
                   )}
-                  {rows.map((row) => {
-                    const check = checkLocation(row, warehouseId, areaId);
-                    const label = !warehouseId
-                      ? "Chọn kho để đối chiếu"
-                      : check === LocationCheck.Unknown
-                        ? "Không tìm thấy EPC"
-                        : check === LocationCheck.NotInStock
-                          ? `Không thể xếp kệ · ${RFID_STATUS_LABEL[row.tag!.status]}`
-                          : check === LocationCheck.WrongWarehouse
-                            ? "Không thuộc kho đã chọn"
-                            : check === LocationCheck.AlreadyPlaced
-                              ? "Đã đúng vị trí"
-                              : "Sẵn sàng xếp kệ";
-                    return (
-                      <tr key={row.epc}>
-                        <td>
-                          <p className="text-sm font-semibold">
-                            {row.tag?.skuName ?? "Thẻ chưa được nhận diện"}
-                          </p>
-                          {row.tag && (
-                            <p className="text-xs text-muted-foreground">{row.tag.skuCode}</p>
-                          )}
-                          <p className="mt-1 font-mono text-xs">{row.epc}</p>
-                        </td>
-                        <td>
-                          <p className="text-xs">{row.tag?.warehouseName ?? "—"}</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {row.tag?.areaName ?? "Chưa phân khu"}
-                          </p>
-                        </td>
-                        <td>
-                          <StatusBadge
-                            status={label}
-                            tone={
-                              !warehouseId
-                                ? "neutral"
-                                : check === LocationCheck.Ready
-                                  ? "brand"
-                                  : check === LocationCheck.AlreadyPlaced
-                                    ? "success"
-                                    : "danger"
-                            }
-                          />
-                        </td>
-                        <td>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Gỡ EPC ${row.epc}`}
-                            disabled={blocked}
-                            onClick={() => remove([row.epc])}
-                          >
-                            <Trash2 />
-                          </Button>
-                        </td>
-                      </tr>
-                    );
+                  {[...groups.values()].flatMap((group) => {
+                    const groupEpcs = group.filter((item) =>
+                      checkLocation(item, warehouseId, "") === LocationCheck.Ready).map((item) => item.epc);
+                    return group.map((row, index) => {
+                      const areaId = destinations.get(row.epc) ?? "";
+                      const check = checkLocation(row, warehouseId, areaId);
+                      const label = !warehouseId
+                        ? "Chọn kho để đối chiếu"
+                        : check === LocationCheck.Unknown
+                          ? "Không tìm thấy EPC"
+                          : check === LocationCheck.NotInStock
+                            ? `Không thể xếp kệ · ${RFID_STATUS_LABEL[row.tag!.status]}`
+                            : check === LocationCheck.WrongWarehouse
+                              ? "Không thuộc kho đã chọn"
+                              : check === LocationCheck.AlreadyPlaced
+                                ? "Đã đúng vị trí"
+                                : areaId ? areaNames.get(areaId) ?? "Chọn lại kệ đích" : "Chưa chọn kệ";
+                      return (
+                        <tr key={row.epc}>
+                          <td>
+                            <Checkbox aria-label={`Chọn EPC ${row.epc}`} checked={selected.has(row.epc)}
+                              disabled={blocked || (check !== LocationCheck.Ready && check !== LocationCheck.AlreadyPlaced)}
+                              onCheckedChange={(checked) => selectRows([row.epc], checked === true)} />
+                          </td>
+                          <td>
+                            <p className="text-sm font-semibold">
+                              {row.tag?.skuName ?? "Thẻ chưa được nhận diện"}
+                            </p>
+                            {row.tag && (
+                              <p className="text-xs text-muted-foreground">{row.tag.skuCode}</p>
+                            )}
+                            {index === 0 && groupEpcs.length > 1 && (
+                              <button type="button" className="text-xs font-medium text-primary underline underline-offset-2 disabled:opacity-50"
+                                disabled={blocked} onClick={() => selectRows(groupEpcs, true)}>
+                                Chọn cả {groupEpcs.length} món cùng SKU
+                              </button>
+                            )}
+                            <p className="mt-1 font-mono text-xs">{row.epc}</p>
+                          </td>
+                          <td>
+                            <p className="text-xs">{row.tag?.warehouseName ?? "—"}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {row.tag?.areaName ?? "Chưa phân khu"}
+                            </p>
+                          </td>
+                          <td>
+                            <StatusBadge
+                              status={label}
+                              tone={
+                                !warehouseId
+                                  ? "neutral"
+                                  : check === LocationCheck.Ready
+                                    ? "brand"
+                                    : check === LocationCheck.AlreadyPlaced
+                                      ? "success"
+                                      : "danger"
+                              }
+                            />
+                          </td>
+                          <td>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Gỡ EPC ${row.epc}`}
+                              disabled={blocked}
+                              onClick={() => remove([row.epc])}
+                            >
+                              <Trash2 />
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    });
                   })}
                 </tbody>
               </DataTable>
             </div>
-            {target && warehouse && (
-              <p className="text-sm text-muted-foreground">
-                Vị trí sau khi lưu:{" "}
-                <strong className="text-foreground">
-                  {warehouse.name} / {target.name}
-                </strong>
-              </p>
+            {shelfCounts.size > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm">
+                <span className="font-medium">Sẽ xếp vào</span>
+                {[...shelfCounts].map(([area, count]) => (
+                  <StatusBadge key={area} status={`${areaNames.get(area) ?? "Kệ không còn khả dụng"} · ${count} món`} tone="brand" />
+                ))}
+              </div>
             )}
             {invalid.length > 0 && warehouseId && (
               <p role="alert" className="text-xs text-destructive">

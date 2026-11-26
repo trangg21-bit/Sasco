@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useAuth } from "./AuthProvider";
-import { api } from "@/lib/admin-api";
+import { api, getErrorMessage, HttpMethod, QueryKey, type AuthStatus } from "@/lib/admin-api";
 import { WarehouseQueryKey, WarehouseRoute, WorkspaceScope } from "@/constants/warehouse.constants";
 import type { AssignedWarehouse } from "@/types/warehouse.types";
 
@@ -12,6 +13,7 @@ type Ctx = {
   lockReason: string;
   setLockReason: (reason: string) => void;
   loading: boolean;
+  saving: boolean;
   error: boolean;
   retry: () => void;
 };
@@ -19,6 +21,7 @@ const WorkspaceContext = createContext<Ctx | null>(null);
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const client = useQueryClient();
   const [selection, setSelection] = useState({ userId: user?.id, warehouse: WorkspaceScope.Unselected as string });
   const [lock, setLock] = useState({ userId: user?.id, reason: "" });
   const query = useQuery({
@@ -27,22 +30,37 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     enabled: !!user,
   });
   const warehouses = (query.data ?? []).filter(w => user?.warehouseIds.includes(w.id));
-  const warehouse = selection.userId === user?.id && warehouses.some(w => w.id === selection.warehouse)
-    ? selection.warehouse
-    : warehouses.length === 1 ? warehouses[0].id : WorkspaceScope.Unselected;
+  const selectedId = selection.userId === user?.id && warehouses.some(w => w.id === selection.warehouse)
+    ? selection.warehouse : user?.preferredWarehouseId;
+  const warehouse = warehouses.find(w => w.id === selectedId)?.id
+    ?? (warehouses.length === 1 ? warehouses[0].id : WorkspaceScope.Unselected);
   const lockReason = lock.userId === user?.id ? lock.reason : "";
   const setLockReason = useCallback((reason: string) => {
     setLock({ userId: user?.id, reason });
   }, [user?.id]);
+  const saveWarehouse = useMutation({
+    mutationFn: ({ warehouseId }: { warehouseId: string; userId: string }) =>
+      api<{ preferredWarehouseId: string }>(WarehouseRoute.Preferred, HttpMethod.Put, { warehouseId }),
+    onSuccess: async ({ preferredWarehouseId }, { userId }) => {
+      await client.cancelQueries({ queryKey: [QueryKey.Auth], exact: true });
+      client.setQueryData<AuthStatus>([QueryKey.Auth], current =>
+        current?.user?.id === userId
+          ? { ...current, user: { ...current.user, preferredWarehouseId } }
+          : current,
+      );
+      setSelection({ userId, warehouse: preferredWarehouseId });
+    },
+    onError: error => toast.error(`Không lưu được kho/cửa hàng. ${getErrorMessage(error)}`),
+  });
   const setWarehouse = (value: string) => {
-    if (lockReason || (value !== WorkspaceScope.Unselected && !warehouses.some(w => w.id === value))) return;
-    setSelection({ userId: user?.id, warehouse: value });
+    if (!user || lockReason || saveWarehouse.isPending || value === warehouse || !warehouses.some(w => w.id === value)) return;
+    saveWarehouse.mutate({ userId: user.id, warehouseId: value });
   };
   return (
     <WorkspaceContext.Provider value={{
       warehouse, warehouses, setWarehouse, lockReason,
       setLockReason,
-      loading: query.isLoading, error: query.isError, retry: () => { void query.refetch(); },
+      loading: query.isLoading, saving: saveWarehouse.isPending, error: query.isError, retry: () => { void query.refetch(); },
     }}>
       {children}
     </WorkspaceContext.Provider>

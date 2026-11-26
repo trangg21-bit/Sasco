@@ -4,7 +4,7 @@ import { SkuQueryKey } from "@/constants/sku.constants";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { productService, type ProductFilterParams } from "@/services/product.service";
 import type { CategoryKind } from "@/types/category.types";
-import type { ImportDuplicate, Product, ProductInput, ProductStatus, UpdateProductInput } from "@/types/product.types";
+import type { ImportDuplicate, ImportProductInput, Product, ProductInput, ProductStatus, UpdateProductInput } from "@/types/product.types";
 
 /** Danh mục đang dùng (loại, nhóm, đơn vị tính) cho form và bộ lọc sản phẩm. */
 export function useProductCategoryOptions(kind: CategoryKind, enabled: boolean) {
@@ -83,7 +83,7 @@ export function useImportProductsCheck() {
 export function useImportProductsCommit(onSuccess?: () => void) {
   const done = useAfterWrite(onSuccess);
   return useApiMutation({
-    mutationFn: (rows: ProductInput[]) => productService.importCommit(rows),
+    mutationFn: (rows: ImportProductInput[]) => productService.importCommit(rows),
     success: (r) => ({ title: `Đã thêm ${r.created.toLocaleString("vi-VN")} sản phẩm`, ...skuNote(r.skusCreated) }),
     onSuccess: done,
   });

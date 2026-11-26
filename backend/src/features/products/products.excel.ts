@@ -2,14 +2,12 @@ import { BadRequestException } from "@nestjs/common";
 import * as ExcelJS from "exceljs";
 import { ExcelCell, findColumn, ImportError, normalizeHeader, styleHeaderRow, workbookToBuffer } from "../../common/excel";
 import type { ProductAttribute } from "../skus/entities/sku.entity";
-import { ImportDuplicate, MAX_IMPORT_ROWS, ProductInput, productSchema } from "./dto/product.dto";
+import { ImportDuplicate, MAX_IMPORT_ROWS, ImportProductInput, importProductSchema } from "./dto/product.dto";
 import { ProductStatus } from "./entities/product.entity";
 
 export const ATTRIBUTE_SEPARATOR = ";";
 export const ATTRIBUTE_NAME_SEPARATOR = ":";
 export const ATTRIBUTE_VALUE_SEPARATOR = "|";
-const GENERATE_YES = ["có", "co", "yes", "true", "x", "1"];
-const GENERATE_NO = ["không", "khong", "no", "false", "0"];
 
 /** Tên cột chấp nhận trong file import (không phân biệt hoa thường). */
 const HEADERS = {
@@ -20,18 +18,19 @@ const HEADERS = {
   unit: ["mã đơn vị tính", "ma don vi tinh", "mã đơn vị", "đơn vị tính"],
   description: ["mô tả", "mo ta", "description"],
   attributes: ["đặc tính", "dac tinh", "attributes"],
-  generate: ["tạo sku", "tao sku", "generate sku"],
+  salePrice: ["giá bán (vnd)", "giá bán", "gia ban", "price"],
+  imageUrl: ["url ảnh", "url anh", "image url", "ảnh"],
 } as const;
 
 /** Giữ chỗ để dùng lại `productSchema` khi kiểm tra dòng import (nhóm / đơn vị thật được tra sau). */
 const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
 
 /** Dòng Excel đã kiểm tra định dạng; mã loại / nhóm / đơn vị tính còn là mã người dùng nhập, chưa tra database. */
-export interface ParsedProductRow { row: number; typeCode: string; groupCode: string; unitCode: string; product: ProductInput }
+export interface ParsedProductRow { row: number; typeCode: string; groupCode: string; unitCode: string; product: ImportProductInput }
 export interface ParsedProducts { parsed: ParsedProductRow[]; errors: ImportError[]; totalRows: number }
 
 /** Sản phẩm trong kết quả import: dữ liệu để ghi + tên danh mục để hiển thị. */
-export interface ImportedProduct extends ProductInput { row: number; productGroupName: string; unitName: string }
+export interface ImportedProduct extends ImportProductInput { row: number; productGroupName: string; unitName: string }
 export interface ProductImportResult { rows: ImportedProduct[]; errors: ImportError[]; skipped: number; totalRows: number }
 
 /** Danh mục tra được từ database; khóa là mã viết thường. */
@@ -78,12 +77,16 @@ export function parseProductRows(rows: ExcelCell[][]): ParsedProducts {
     let attributes: ProductAttribute[];
     try { attributes = parseAttributesText(text(cells, "attributes") || null); } catch (e) { errors.push({ row, message: (e as Error).message }); continue; }
 
-    const generateText = text(cells, "generate").toLowerCase();
-    if (generateText !== "" && !GENERATE_YES.includes(generateText) && !GENERATE_NO.includes(generateText)) { errors.push({ row, message: 'Cột Tạo SKU chỉ nhận "Có" hoặc "Không"' }); continue; }
+    const price = text(cells, "salePrice");
+    if (price && !/^\d+$/.test(price)) {
+      errors.push({ row, message: "Giá bán phải là số nguyên dương (VND)." });
+      continue;
+    }
 
-    const checked = productSchema.safeParse({
+    const checked = importProductSchema.safeParse({
       code: text(cells, "code"), name: text(cells, "name"), productGroupId: PLACEHOLDER_ID, unitId: PLACEHOLDER_ID,
-      description: text(cells, "description"), attributes, generateSkus: GENERATE_YES.includes(generateText),
+      description: text(cells, "description"), attributes, generateSkus: true,
+      salePrice: price ? Number(price) : undefined, imageUrl: text(cells, "imageUrl") || undefined,
     });
     if (!checked.success) { errors.push({ row, message: checked.error.issues[0]?.message ?? "Dòng không hợp lệ" }); continue; }
     parsed.push({ row, typeCode, groupCode, unitCode, product: checked.data });
@@ -131,9 +134,20 @@ export async function buildProductImportTemplate(): Promise<Buffer> {
     { header: "Mã sản phẩm", key: "code", width: 18 }, { header: "Tên sản phẩm", key: "name", width: 30 },
     { header: "Mã loại", key: "type", width: 18 }, { header: "Mã nhóm", key: "group", width: 18 }, { header: "Mã đơn vị tính", key: "unit", width: 16 },
     { header: "Mô tả", key: "description", width: 30 },
-    { header: "Đặc tính", key: "attributes", width: 40 }, { header: "Tạo SKU", key: "generate", width: 10 },
+    { header: "Đặc tính", key: "attributes", width: 40 },
+    { header: "Giá bán (VND)", key: "salePrice", width: 18, style: { numFmt: "#,##0" } },
+    { header: "URL ảnh", key: "imageUrl", width: 46 },
   ];
-  sheet.addRow({ code: "AO-THUN", name: "Áo thun SASCO", type: "HANG-MIEN-THUE", group: "THOI-TRANG", unit: "CAI", description: "", attributes: "Size: S|M|L; Màu: Đỏ|Xanh", generate: "Có" });
+  sheet.addRow({ code: "AO-THUN", name: "Áo thun SASCO", type: "HANG-MIEN-THUE", group: "THOI-TRANG", unit: "CAI", description: "", attributes: "Size: S|M|L; Màu: Đỏ|Xanh", salePrice: 250000 });
+  const guide = wb.addWorksheet("Hướng dẫn");
+  guide.columns = [{ header: "Cột", width: 24 }, { header: "Cách nhập", width: 96 }];
+  guide.addRows([
+    ["Mã loại, nhóm, đơn vị", "Dùng các mã đang hoạt động trong danh mục SASCO."],
+    ["Đặc tính", "Nhập ít nhất một đặc tính, ví dụ Khối lượng: 200 g. SASCO tự sinh SKU theo các giá trị đã nhập."],
+    ["Giá bán (VND)", "Nhập số nguyên dương. Giá được áp dụng cho tất cả SKU sinh từ dòng sản phẩm."],
+    ["URL ảnh", "Dán URL trực tiếp của ảnh PNG, JPG hoặc WebP, tối đa 5 MB. Có thể để trống."],
+  ]);
+  styleHeaderRow(guide);
   styleHeaderRow(sheet);
   return workbookToBuffer(wb);
 }

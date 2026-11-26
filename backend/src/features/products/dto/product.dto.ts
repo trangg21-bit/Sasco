@@ -49,10 +49,20 @@ export enum ImportDuplicate {
 export const importQuery = z.object({ duplicates: z.nativeEnum(ImportDuplicate).default(ImportDuplicate.Error) }).strict();
 
 /** Các dòng đã kiểm tra, gửi lại để ghi. Server kiểm tra lại toàn bộ trước khi ghi. */
-export const importCommitSchema = z.object({ rows: z.array(productSchema).min(1, "Không có dòng nào để thêm").max(MAX_IMPORT_ROWS, `Tối đa ${MAX_IMPORT_ROWS} dòng`) }).strict();
+export const importProductSchema = productSchema.extend({
+  salePrice: z.number().int("Giá bán phải là số nguyên (VND).")
+    .positive("Giá bán phải lớn hơn 0.")
+    .max(999_999_999_999_999, "Giá bán tối đa 15 chữ số.").optional(),
+  imageUrl: z.string().trim().max(2048).url().refine(value => {
+    const url = URL.parse(value);
+    return !!url && ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+  }, "URL ảnh phải dùng HTTP hoặc HTTPS").optional(),
+});
+export const importCommitSchema = z.object({ rows: z.array(importProductSchema).min(1, "Không có dòng nào để thêm").max(MAX_IMPORT_ROWS, `Tối đa ${MAX_IMPORT_ROWS} dòng`) }).strict();
 
 export const productIdSchema = id;
 export type ProductInput = z.infer<typeof productSchema>;
+export type ImportProductInput = z.infer<typeof importProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type ProductListQuery = z.infer<typeof productListQuery>;
 export type ProductFilterQuery = z.infer<typeof productFilterQuery>;

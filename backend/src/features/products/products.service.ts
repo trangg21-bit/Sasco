@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { PoolClient } from "pg";
 import { SessionUser } from "../../admin/contracts";
 import { readSheetRows } from "../../common/excel";
+import { downloadProductImage } from "../../common/download-product-image";
 import { auditColumns, notDeleted, softDelete, softDeleteColumns, updateAudit } from "../../common/entities";
 import { likeContains, offsetOf, orderBy, Page } from "../../common/pagination";
 import { DatabaseService } from "../../database.service";
@@ -9,7 +10,7 @@ import { StorageService, UploadedFileDto } from "../../common/storage.service";
 import { CategoriesService } from "../categories/categories.service";
 import { CategoryKind, CategoryOption } from "../categories/entities/category.entity";
 import { SkusService } from "../skus/skus.service";
-import { ImportQuery, ProductFilterQuery, ProductInput, ProductListQuery, UpdateProductInput } from "./dto/product.dto";
+import { ImportProductInput, ImportQuery, ProductFilterQuery, ProductInput, ProductListQuery, UpdateProductInput } from "./dto/product.dto";
 import { ProductStatus, ProductSkuView, ProductSummary, ProductView } from "./entities/product.entity";
 import { findProductIdByCode, insertProduct, resolveCategories, updateProduct } from "./product.repository";
 import { buildProductExport, buildProductImportTemplate, GroupRef, parseProductRows, ProductImportResult, resolveProductRows, TypeRef, UnitRef } from "./products.excel";
@@ -177,14 +178,33 @@ export class ProductsService {
   }
 
   /** Ghi các dòng đã kiểm tra trong MỘT giao dịch: mã đã tồn tại hoặc lỗi bất ngờ thì không ghi dòng nào. */
-  async importCommit(actor: SessionUser, rows: ProductInput[]): Promise<{ created: number; skusCreated: number }> {
+  async importCommit(actor: SessionUser, rows: ImportProductInput[]): Promise<{ created: number; skusCreated: number }> {
     const codes = rows.map(r => r.code.toLowerCase());
     if (new Set(codes).size !== codes.length) throw new BadRequestException("Có mã sản phẩm trùng nhau trong danh sách.");
-    return this.db.transaction(async client => {
-      let skusCreated = 0;
-      for (const row of rows) skusCreated += (await this.insertOne(client, actor, row)).skusCreated;
-      return { created: rows.length, skusCreated };
-    });
+    const uploaded = new Map<string, string>();
+    try {
+      for (const row of rows) {
+        if (!row.imageUrl || uploaded.has(row.imageUrl)) continue;
+        try {
+          const file = await downloadProductImage(row.imageUrl);
+          uploaded.set(row.imageUrl, await this.storage.uploadProductImage(file));
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Không tải được ảnh.";
+          throw new BadRequestException(`Ảnh sản phẩm ${row.code}: ${message}`);
+        }
+      }
+      return await this.db.transaction(async client => {
+        let skusCreated = 0;
+        for (const row of rows) {
+          const image = row.imageUrl ? uploaded.get(row.imageUrl) ?? null : row.image ?? null;
+          skusCreated += (await this.insertOne(client, actor, { ...row, image }, row.salePrice)).skusCreated;
+        }
+        return { created: rows.length, skusCreated };
+      });
+    } catch (error) {
+      await Promise.allSettled([...uploaded.values()].map(url => this.storage.removeProductImage(url)));
+      throw error;
+    }
   }
 
   importTemplate() { return buildProductImportTemplate(); }
@@ -203,11 +223,11 @@ export class ProductsService {
   /* ───────────── Nội bộ ───────────── */
 
   /** Thêm một sản phẩm (mã phải chưa có) và tự động sinh SKU cho sản phẩm. Trả về id và số SKU đã tạo. */
-  private async insertOne(client: PoolClient, actor: SessionUser, input: ProductInput): Promise<{ id: string; skusCreated: number }> {
+  private async insertOne(client: PoolClient, actor: SessionUser, input: ProductInput, salePrice?: number): Promise<{ id: string; skusCreated: number }> {
     if (await findProductIdByCode(client, input.code)) throw new ConflictException(`Mã sản phẩm "${input.code}" đã tồn tại.`);
     const { productTypeId, unitName } = await resolveCategories(this.categories, client, input.productGroupId, input.unitId);
     const id = await insertProduct(client, actor, { code: input.code, name: input.name, productGroupId: input.productGroupId, productTypeId, unitId: input.unitId, unitName, description: input.description, attributes: input.attributes, image: input.image ?? null });
-    const skusCreated = (await this.skus.insertVariants(client, actor, id, { code: input.code, name: input.name, attributes: input.attributes })).created;
+    const skusCreated = (await this.skus.insertVariants(client, actor, id, { code: input.code, name: input.name, attributes: input.attributes }, salePrice)).created;
     return { id, skusCreated };
   }
 

@@ -68,7 +68,9 @@ beforeEach(() => {
       } else if (u.pathname.endsWith("/inventory-audits/locations")) {
         const body = JSON.parse(String(init!.body));
         posts.push(body);
-        data = { assigned: body.epcs.length };
+        data = { assigned: body.epcs?.length ?? body.placements.reduce(
+          (total: number, placement: { epcs: string[] }) => total + placement.epcs.length, 0,
+        ) };
       } else if (u.pathname.endsWith("/receipts/r1/reads"))
         data = [{ tagId: "t1", epc: "AABB", lineId: "l1" }];
       else throw new Error(`Unexpected API ${url}`);
@@ -134,7 +136,7 @@ it("clears target shelf when changing warehouse and blocks cross-warehouse place
   expect(screen.getByRole("combobox", { name: "Quầy / kệ đích" })).toHaveTextContent(
     "Chọn vị trí đặt hàng",
   );
-  await chooseArea("B1 · Kệ kho khác");
+  expect(screen.getByRole("combobox", { name: "Quầy / kệ đích" })).toBeDisabled();
   expect(screen.getByText("Không thuộc kho đã chọn")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Xếp 0 sản phẩm/ })).toBeDisabled();
   expect(posts).toHaveLength(0);
@@ -170,6 +172,27 @@ it("accepts a scanned EPC once and identifies an unregistered EPC before saving"
   await act(async()=>{emit({raw:"",pc:"",epc:"AABB"});emit({raw:"",pc:"",epc:"FFFF"});});
   await screen.findByText("Không tìm thấy EPC");
   await chooseArea();
-  expect(screen.getByText("2 món đã chọn")).toBeInTheDocument();
+  expect(screen.getByText("2 món trong danh sách")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Xếp 1 sản phẩm/ })).toBeDisabled();
+});
+
+it("assigns three EPCs of one SKU to one shelf and the fourth to another in one request", async () => {
+  const epcs = ["AABB", "BBDD", "EEFF", "FFAA"];
+  for (const epc of epcs) records[epc] = tag(epc);
+  show(epcs.map((epc) => records[epc]!));
+  const fourth = await screen.findByRole("checkbox", { name: "Chọn EPC FFAA" });
+  fireEvent.click(fourth);
+  await chooseArea();
+  fireEvent.click(fourth);
+  await chooseArea("NH · Quầy nước hoa");
+  expect(screen.getByText("Quầy bánh kẹo · 3 món")).toBeInTheDocument();
+  expect(screen.getByText("Quầy nước hoa · 1 món")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Xếp 4 sản phẩm/ }));
+  await waitFor(() => expect(posts).toEqual([{
+    warehouseId: "w1",
+    placements: [
+      { areaId: "a1", epcs: epcs.slice(0, 3) },
+      { areaId: "a2", epcs: epcs.slice(3) },
+    ],
+  }]));
 });

@@ -10,6 +10,7 @@ export interface UploadedFileDto {
 }
 
 const ALLOWED_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const PRODUCT_IMAGE_FOLDER = "products";
 const MIME_TO_EXT: Record<string, string> = {
   "image/png": ".png",
   "image/jpeg": ".jpg",
@@ -36,7 +37,7 @@ export class StorageService {
       throw new BadRequestException("Chỉ chấp nhận tệp hình ảnh định dạng PNG, JPG, WebP.");
     }
 
-    const folder = "products";
+    const folder = PRODUCT_IMAGE_FOLDER;
     const targetDir = path.join(this.uploadRootDir, folder);
     if (!fs.existsSync(targetDir)) {
       fs.mkdirSync(targetDir, { recursive: true });
@@ -48,6 +49,10 @@ export class StorageService {
 
     await fs.promises.writeFile(filePath, file.buffer);
     return `/api/uploads/${folder}/${filename}`;
+  }
+
+  async removeProductImage(uploadUrl: string): Promise<void> {
+    await fs.promises.rm(path.join(this.uploadRootDir, PRODUCT_IMAGE_FOLDER, path.posix.basename(uploadUrl)), { force: true });
   }
 }
 
