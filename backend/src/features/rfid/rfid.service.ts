@@ -9,7 +9,8 @@ import { DatabaseService } from "../../database.service";
 import { LabelTemplatesService } from "../label-templates/label-templates.service";
 import { SkusService } from "../skus/skus.service";
 import { SkuOption } from "../skus/entities/sku.entity";
-import { AssignmentCatalogQuery, AssignLabelInput, ChangeStatusInput, GenerateRfidInput, RfidListQuery, ScanTagInput, UpdateRfidInput } from "./dto/rfid.dto";
+import { AssignmentCatalogQuery, AssignLabelInput, ChangeStatusInput, GenerateRfidInput, RfidImportRow, RfidListQuery, ScanTagInput, UpdateRfidInput } from "./dto/rfid.dto";
+import { parseRfidImport } from "./rfid.excel";
 import { RFID_TRANSITIONS, RfidStatus, RfidStatusValue, RfidTagView } from "./entities/rfid-tag.entity";
 
 const STATUS_LABEL: Record<RfidStatusValue, string> = {
@@ -210,6 +211,82 @@ export class RfidService {
         ? `Sản phẩm "${tag.productName || tag.skuName}" đang có sẵn trong kho (${stockQuantity} ${tag.unit || 'đơn vị'}).`
         : `Sản phẩm "${tag.productName || tag.skuName}" hiện trạng thái: ${statusLabel} (Tồn kho: ${stockQuantity}).`,
     };
+  }
+
+  async importCheck(actor: SessionUser, buffer: Buffer) {
+    const input = await parseRfidImport(buffer);
+    const checked = await this.checkImportRows(this.db.pool, actor, input.rows);
+    return {
+      ...checked,
+      rows: checked.rows.map(({ skuId: _skuId, ...row }) => row),
+      errors: [...input.errors, ...checked.errors].sort((a, b) => a.row - b.row),
+      totalRows: input.totalRows,
+    };
+  }
+
+  async importCommit(actor: SessionUser, input: RfidImportRow[]) {
+    return this.db.transaction(async client => {
+      const checked = await this.checkImportRows(client, actor, input, true);
+      const firstError = checked.errors[0];
+      if (firstError) throw new ConflictException(`Dòng ${firstError.row}: ${firstError.message} Kiểm tra lại file trước khi lưu.`);
+      const bySku = new Map<string, string[]>();
+      for (const { skuId, epc } of checked.rows) {
+        const epcs = bySku.get(skuId) ?? [];
+        epcs.push(epc);
+        bySku.set(skuId, epcs);
+      }
+      for (const [skuId, epcs] of bySku) {
+        await this.assignExistingEpcs(client, actor, { skuId }, epcs, null);
+      }
+      return { assigned: checked.rows.length, skipped: checked.skipped };
+    });
+  }
+
+  private async checkImportRows(client: Pick<PoolClient, "query">, actor: SessionUser, input: RfidImportRow[], lock = false) {
+    const skuCodes = [...new Set(input.map(row => row.skuCode.toLowerCase()))];
+    const epcs = [...new Set(input.map(row => row.epc))];
+    const skus = await client.query<{ id: string; code: string }>(
+      `SELECT s.id, lower(s.code) AS code FROM sasco.skus s
+       JOIN sasco.products p ON p.id = s.product_id
+       WHERE lower(s.code) = ANY($1::text[]) AND s.active AND p.active
+         AND ${notDeleted("s")} AND ${notDeleted("p")}
+       ORDER BY s.id ${lock ? "FOR SHARE OF s, p" : ""}`, [skuCodes]);
+    const tags = await client.query<{
+      epc: string; sku_id: string | null; warehouse_id: string | null; status: RfidStatusValue;
+      receipt_line_id: string | null; stocked_at: Date | null;
+    }>(`SELECT epc, sku_id, warehouse_id, status, receipt_line_id, stocked_at
+       FROM sasco.rfid_tags WHERE epc = ANY($1::varchar[])
+       ORDER BY epc ${lock ? "FOR UPDATE" : ""}`, [epcs]);
+    const skuByCode = new Map(skus.rows.map(sku => [sku.code, sku.id]));
+    const tagByEpc = new Map(tags.rows.map(tag => [tag.epc, tag]));
+    const firstRowByEpc = new Map<string, number>();
+    const rows: (RfidImportRow & { skuId: string })[] = [];
+    const errors: { row: number; message: string }[] = [];
+    let skipped = 0;
+
+    for (const item of input) {
+      const { row, epc, skuCode } = item;
+      const firstRow = firstRowByEpc.get(epc);
+      if (firstRow !== undefined) {
+        errors.push({ row, message: `EPC ${epc} trùng với dòng ${firstRow}.` });
+        continue;
+      }
+      firstRowByEpc.set(epc, row);
+      const skuId = skuByCode.get(skuCode.toLowerCase());
+      const tag = tagByEpc.get(epc);
+      if (!skuId) {
+        errors.push({ row, message: `SKU ${skuCode} không tồn tại hoặc đã ngừng hoạt động.` });
+      } else if (tag?.warehouse_id && !actor.warehouseIds.includes(tag.warehouse_id)) {
+        errors.push({ row, message: `EPC ${epc} thuộc kho ngoài phạm vi được phép.` });
+      } else if (tag?.sku_id === skuId && tag.status !== RfidStatus.Void) {
+        skipped++;
+      } else if (tag && (tag.sku_id || tag.status !== RfidStatus.Created || tag.receipt_line_id || tag.stocked_at)) {
+        errors.push({ row, message: `EPC ${epc} đã có SKU hoặc không còn ở trạng thái có thể gán.` });
+      } else {
+        rows.push({ ...item, skuId });
+      }
+    }
+    return { rows, errors, skipped };
   }
 
   /** Mỗi đơn vị hàng có một EPC duy nhất; một SKU có nhiều EPC. */

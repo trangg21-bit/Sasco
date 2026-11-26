@@ -18,14 +18,14 @@ const errorColumns: TableColumn<ImportErrorRow>[] = [
 ];
 
 /** Phần của một mutation mà hộp thoại cần (khớp kết quả `useMutation`). */
-interface CheckMutation<TResult, TDuplicate extends string> {
+interface CheckMutation<TResult, TDuplicate extends string | undefined> {
   mutate: (vars: { file: File; duplicates: TDuplicate }) => void;
   reset: () => void;
   isPending: boolean;
   data: TResult | undefined;
 }
 
-export interface ExcelImportDialogProps<TResult extends ImportCheck, TDuplicate extends string> {
+export interface ExcelImportDialogProps<TResult extends ImportCheck, TDuplicate extends string | undefined> {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -42,7 +42,7 @@ export interface ExcelImportDialogProps<TResult extends ImportCheck, TDuplicate 
 }
 
 /** Hộp thoại import file Excel dùng chung: chọn file → kiểm tra, xem lỗi theo dòng → áp dụng các dòng hợp lệ. */
-export function ExcelImportDialog<TResult extends ImportCheck, TDuplicate extends string>({
+export function ExcelImportDialog<TResult extends ImportCheck, TDuplicate extends string | undefined>({
   open, onOpenChange, title, description, defaultDuplicate, check, template, validCount, applyLabel, applying = false, onApply,
 }: ExcelImportDialogProps<TResult, TDuplicate>) {
   const input = useRef<HTMLInputElement>(null);

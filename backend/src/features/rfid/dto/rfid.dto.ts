@@ -9,6 +9,18 @@ const epc = z.string().trim().toUpperCase().regex(/^[0-9A-Z]{1,64}$/, "Mã RFID 
 export const MAX_GENERATE = 5000;
 export const MAX_LOOKUP = 100;
 export const MAX_ASSIGN = 1000;
+export const MAX_RFID_IMPORT_ROWS = 500;
+
+export const RfidImportRoute = { Template: "import-template", Check: "import", Commit: "import/commit" } as const;
+export const rfidImportRowSchema = z.object({
+  row: z.number().int().min(2),
+  epc,
+  skuCode: z.string().trim().min(1, "Thiếu mã SKU.").max(80).toUpperCase(),
+}).strict();
+export const rfidImportCommitSchema = z.object({
+  rows: z.array(rfidImportRowSchema).min(1).max(MAX_RFID_IMPORT_ROWS),
+}).strict();
+export type RfidImportRow = z.infer<typeof rfidImportRowSchema>;
 
 /** Mỗi đơn vị hàng mang một EPC riêng, một SKU có thể có nhiều EPC. */
 export const generateRfidSchema = z.object({
