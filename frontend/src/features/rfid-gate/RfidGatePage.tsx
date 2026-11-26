@@ -6,9 +6,10 @@ import { GateAlertHistoryTable } from "./components/GateAlertHistoryTable";
 import { GateDiagnostics } from "./components/GateDiagnostics";
 import { RealtimeReadStream } from "./components/RealtimeReadStream";
 import { useGateMonitoring } from "./gate-monitoring-context";
+import { CARINA_BAUD_RATES } from "@/lib/carina-reader";
 
 export function RfidGatePage() {
-  const { canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, setResolvingAlert, setPlaybackAlert, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, lastReceivedAt, frameCount, connect, disconnect, handleToggleSound } = useGateMonitoring();
+  const { canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, setResolvingAlert, setPlaybackAlert, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, rawHexPreview, lastReceivedAt, frameCount, baudRate, setBaudRate, connect, disconnect, handleToggleSound } = useGateMonitoring();
   const [activeTab, setActiveTab] = useState<"realtime" | "history">("realtime");
 
   if (!canRead) {
@@ -102,11 +103,11 @@ export function RfidGatePage() {
                   connected ? "text-emerald-700" : "text-slate-700",
                 )}
               >
-                {connected ? "ĐÃ MỞ CỔNG · ĐANG CHỜ THẺ" : "CHƯA KẾT NỐI"}
+                {connected ? "ĐÃ MỞ CỔNG SERIAL" : "CHƯA KẾT NỐI"}
               </span>
             </div>
             <p className="text-[11px] text-slate-400 truncate mt-0.5">
-              {connected ? "Baud 9600 · 8N1 · Sẵn sàng" : "Bấm Kết nối để mở cổng"}
+              {connected ? `Baud ${baudRate} · 8N1` : "Bấm Kết nối để mở cổng"}
             </p>
           </div>
         </div>
@@ -148,7 +149,7 @@ export function RfidGatePage() {
               {readItems.length} thẻ
             </p>
             <p className="text-[11px] text-slate-400 truncate mt-0.5">
-              {lastReceivedAt ? `Lần đọc cuối: ${lastReceivedAt.toLocaleTimeString("vi-VN")}` : "Chưa nhận tín hiệu thẻ"}
+              {connected && frameCount > 0 ? `${frameCount} bản tin EPC hợp lệ` : "Chưa nhận EPC trong kết nối hiện tại"}
             </p>
           </div>
         </div>
@@ -209,7 +210,21 @@ export function RfidGatePage() {
         </div>
 
         {/* Trạng thái cổng Carina & nút hành động */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+            Baud (bps)
+            <select
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-slate-800 disabled:opacity-60"
+              value={baudRate}
+              disabled={connected || connecting}
+              onChange={(event) => {
+                const rate = CARINA_BAUD_RATES.find(value => String(value) === event.target.value);
+                if (rate !== undefined) setBaudRate(rate);
+              }}
+            >
+              {CARINA_BAUD_RATES.map(rate => <option key={rate} value={rate}>{rate}</option>)}
+            </select>
+          </label>
           <div
             className={cn(
               "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border",
@@ -226,7 +241,11 @@ export function RfidGatePage() {
             />
             <span>
               {connected
-                ? "Đầu đọc RFID đang truyền nhận"
+                ? frameCount > 0
+                  ? "Đã nhận EPC hợp lệ"
+                  : lastReceivedAt
+                    ? "Có dữ liệu serial · Chưa nhận EPC hợp lệ"
+                    : "Đã mở cổng · Chưa nhận dữ liệu"
                 : "Thiết bị chưa kết nối"}
             </span>
           </div>
@@ -322,7 +341,9 @@ export function RfidGatePage() {
           <GateDiagnostics
             warehouseId={selectedWarehouseId}
             connected={connected}
+            baudRate={baudRate}
             lastRaw={lastRaw}
+            rawHexPreview={rawHexPreview}
             lastReceivedAt={lastReceivedAt}
             frameCount={frameCount}
           />

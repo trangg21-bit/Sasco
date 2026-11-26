@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { Camera, ChevronDown, Cpu, Terminal, Radio } from "lucide-react";
 import { api, ApiRoute, type CameraView } from "@/lib/admin-api";
-import { CARINA_SERIAL_OPTIONS } from "@/lib/carina-reader";
+import type { CarinaBaudRate } from "@/lib/carina-reader";
 import { CameraPlayer } from "@/features/cameras/components/CameraPlayer";
 import { CameraLocationType } from "@/features/cameras/types";
 
-export function GateDiagnostics({ warehouseId, connected, lastRaw, lastReceivedAt, frameCount }: {
+export function GateDiagnostics({ warehouseId, connected, baudRate, lastRaw, rawHexPreview, lastReceivedAt, frameCount }: {
   warehouseId?: string;
   connected: boolean;
+  baudRate: CarinaBaudRate;
   lastRaw: string;
+  rawHexPreview: string;
   lastReceivedAt: Date | null;
   frameCount: number;
 }) {
@@ -53,7 +55,7 @@ export function GateDiagnostics({ warehouseId, connected, lastRaw, lastReceivedA
             </div>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 p-4">
               {[
-                ["Tốc độ truyền", `${CARINA_SERIAL_OPTIONS.baudRate.toLocaleString("vi-VN")} bps`],
+                ["Tốc độ truyền", `${baudRate.toLocaleString("vi-VN")} bps`],
                 ["Cấu hình", "8N1 · Không handshake"],
                 ["Bản tin hợp lệ", frameCount.toLocaleString("vi-VN")],
                 ["Nhận gần nhất", lastReceivedAt?.toLocaleTimeString("vi-VN") ?? "Chưa có dữ liệu"],
@@ -62,7 +64,13 @@ export function GateDiagnostics({ warehouseId, connected, lastRaw, lastReceivedA
           </div>
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <h3 className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-primary"><Terminal className="size-4" />Bản tin gần nhất</h3>
-            <div className="mx-3 mb-3 rounded-lg bg-slate-950 px-3 py-4 font-mono text-xs leading-relaxed"><code className={lastRaw ? "break-all text-emerald-300" : "text-slate-400"}>{lastRaw || "Đang chờ dữ liệu từ thiết bị…"}</code></div>
+            <div className="mx-3 mb-3 rounded-lg bg-slate-950 px-3 py-4 font-mono text-xs leading-relaxed"><code className={lastRaw ? "break-all text-emerald-300" : "text-slate-400"}>{lastRaw || (lastReceivedAt ? "Đã nhận byte serial, chưa có dòng hoàn chỉnh." : "Đang chờ dữ liệu từ thiết bị…")}</code></div>
+            {rawHexPreview && (
+              <div className="px-4 pb-3 text-xs text-muted-foreground">
+                <p>Byte nhận gần nhất (HEX)</p>
+                <code className="mt-1 block break-words text-foreground">{rawHexPreview}</code>
+              </div>
+            )}
             <p className="px-4 pb-3 text-xs text-muted-foreground">Cấu trúc: <span className="font-mono">&gt;T · PC · EPC · CRLF</span></p>
           </div>
         </div>

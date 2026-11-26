@@ -76,7 +76,7 @@ export function RealtimeReadStream({
                     </div>
                     <p className="font-semibold text-slate-800 text-sm">
                       {readerConnected
-                        ? "Cổng đang mở, thiết bị sẵn sàng đón nhận thẻ RFID..."
+                        ? "Cổng serial đã mở. Chưa có thẻ trong nhật ký giám sát."
                         : "Thiết bị chưa kết nối. Bấm 'Kết nối thiết bị' ở thanh trên để bắt đầu."}
                     </p>
                     <p className="text-xs text-slate-500 max-w-md">

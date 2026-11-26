@@ -1,6 +1,9 @@
 /** Carina HRD0800F-3 ASCII reports observed on COM11: >T + PC word + EPC + CRLF. */
+export const CARINA_BAUD_RATES = [9600, 115200] as const;
+export type CarinaBaudRate = (typeof CARINA_BAUD_RATES)[number];
+
 export const CARINA_SERIAL_OPTIONS = {
-  baudRate: 9600,
+  baudRate: CARINA_BAUD_RATES[0],
   dataBits: 8,
   stopBits: 1,
   parity: "none",
@@ -45,7 +48,7 @@ export interface CarinaSerialPort {
   getInfo(): { usbVendorId?: number; usbProductId?: number };
   readable: ReadableStream<Uint8Array> | null;
   writable?: WritableStream<Uint8Array> | null;
-  open(options: typeof CARINA_SERIAL_OPTIONS): Promise<void>;
+  open(options: Omit<typeof CARINA_SERIAL_OPTIONS, "baudRate"> & { baudRate: CarinaBaudRate }): Promise<void>;
   close(): Promise<void>;
 }
 
