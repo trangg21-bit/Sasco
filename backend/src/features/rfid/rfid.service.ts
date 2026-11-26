@@ -55,7 +55,9 @@ export class RfidService {
     if (query.q) add("t.epc ILIKE ?", likeContains(query.q));
     if (query.skuId) add("t.sku_id = ?", query.skuId);
     if (query.status) add("t.status = ?", query.status);
-    if (query.warehouseId) add("t.warehouse_id = ?", query.warehouseId);
+    // RFID imported by SKU has no warehouse until it is stocked or assigned.
+    // Keep those unassigned tags visible in the selected workspace warehouse.
+    if (query.warehouseId) add("(t.warehouse_id = ? OR t.warehouse_id IS NULL)", query.warehouseId);
     if (query.labelTemplateId) add("t.label_template_id = ?", query.labelTemplateId);
     const clause = where.join(" AND ");
     const total = Number((await this.db.pool.query(`SELECT count(*) FROM sasco.rfid_tags t WHERE ${clause}`, values)).rows[0].count);

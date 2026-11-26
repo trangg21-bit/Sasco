@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { ProductThumbnail } from "@/components/app/Avatar";
-import { PosOrderStatus, PosScanStatus, RfidStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
+import { PosOrderStatus, PosScanStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
+import { RFID_STATUS_LABEL } from "@/constants/rfid.constants";
+import { RfidStatus } from "@/types/rfid.types";
 import { useDeviceManager } from "@/features/devices";
 import { cn } from "@/lib/utils";
 
@@ -19,12 +21,9 @@ interface OrderLinesProps {
   footer?: React.ReactNode | undefined;
 }
 
-const rfidStatusLabels: Record<string, string> = {
+const rfidStatusLabels: Record<RfidStatus, string> = {
+  ...RFID_STATUS_LABEL,
   [RfidStatus.Created]: "Chưa nhập kho",
-  [RfidStatus.InStock]: "Trong kho",
-  [RfidStatus.Sold]: "Đã bán",
-  [RfidStatus.Lost]: "Thất lạc",
-  [RfidStatus.Void]: "Ngưng sử dụng",
 };
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
@@ -234,7 +233,7 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
                                 ? "bg-emerald-50 text-emerald-700"
                                 : "bg-amber-50 text-amber-700"
                             }`}>
-                            {item.tagStatus ? rfidStatusLabels[item.tagStatus] ?? item.tagStatus : "Không tìm thấy mã RFID"}
+                            {item.tagStatus ? rfidStatusLabels[item.tagStatus] ?? "Trạng thái không xác định" : "Không tìm thấy mã RFID"}
                           </span>
                         </td>
                         <td className="py-3 px-3">

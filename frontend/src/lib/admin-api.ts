@@ -1,3 +1,5 @@
+import type { RfidStatus } from "@/types/rfid.types";
+
 export const Permission = {
   UsersRead: "users.read",
   UsersWrite: "users.write",
@@ -431,7 +433,6 @@ export const PosPaymentStatus = { Pending: "pending", Success: "success", Failed
 export const PosPassengerType = { Departure: "departure", Transit: "transit", Arrival: "arrival" } as const;
 export const PosPurchaseConditionRule = { DepartureTransitUnlimited: "departure_transit_unlimited" } as const;
 export const PosScanStatus = { Accepted: "accepted", Rejected: "rejected" } as const;
-export const RfidStatus = { Created: "created", InStock: "in_stock", Sold: "sold", Lost: "lost", Void: "void" } as const;
 export const PosRoute = { RemoveItem: "/pos/orders/:id/items/:tagId" } as const;
 
 export interface ScannedEpcResult {
@@ -445,7 +446,7 @@ export interface ScannedEpcResult {
   unitPrice?: number;
   productImage?: string | null | undefined;
   tagId?: string;
-  tagStatus?: typeof RfidStatus[keyof typeof RfidStatus];
+  tagStatus?: RfidStatus;
   warehouseId?: string | null;
 }
 
@@ -461,7 +462,7 @@ export interface SalesOrderLineView {
   lineTotal: number;
   productImage?: string | null | undefined;
   epcs: string[];
-  rfidTags: { epc: string; status: typeof RfidStatus[keyof typeof RfidStatus]; tagId: string }[];
+  rfidTags: { epc: string; status: RfidStatus; tagId: string }[];
 }
 
 export interface PaymentAttemptView {
