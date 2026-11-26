@@ -19,10 +19,11 @@ import { ImportLinesDialog } from "./ImportLinesDialog";
 export type ReceiptFormMode = { kind: "create" } | { kind: "edit"; id: string };
 
 /** Hộp thoại tạo mới hoặc sửa phiếu nhập (`mode` null = đóng). Sửa thì tải chi tiết phiếu trước khi hiện form. */
-export function ReceiptFormDialog({ mode, onClose, warehouses, onDone, onReceive }: {
+export function ReceiptFormDialog({ mode, onClose, warehouses, defaultWarehouseId, onDone, onReceive }: {
   mode: ReceiptFormMode | null;
   onClose: () => void;
   warehouses: AssignedWarehouse[];
+  defaultWarehouseId?: string;
   onDone: () => void;
   onReceive: (receipt: Receipt) => void;
 }) {
@@ -64,6 +65,7 @@ export function ReceiptFormDialog({ mode, onClose, warehouses, onDone, onReceive
         config={receiptFormConfig({
           receipt,
           warehouses,
+          ...(defaultWarehouseId ? { defaultWarehouseId } : {}),
           skuLabels,
           linesToolbar: ({ rows, setRows }) => (
             <div className="flex flex-wrap items-start gap-3">

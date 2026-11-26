@@ -152,6 +152,11 @@ export interface AuditEvent {
   createdBy: string;
   actorName: string;
 }
+export interface AuditSalesSummary {
+  orderCount: number;
+  itemCount: number;
+  revenue: number;
+}
 export interface AuditDetail {
   audit: AuditSession;
   lines: AuditLine[];
@@ -164,6 +169,7 @@ export interface AuditDetail {
   adjustments: AuditAdjustmentRow[];
   evidence: AuditEvidenceRow[];
   events: AuditEvent[];
+  salesSummary?: AuditSalesSummary;
 }
 export interface AuditOptions {
   warehouses: { id: string; code: string; name: string }[];

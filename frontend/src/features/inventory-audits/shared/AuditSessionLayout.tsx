@@ -6,6 +6,7 @@ import {
   PackageMinus,
   RefreshCw,
   ScanLine,
+  ShoppingBag,
   TriangleAlert,
 } from "lucide-react";
 import { ComboSelect, ConfirmDialog, FormDialog, SubHeader } from "@/components/common";
@@ -15,11 +16,13 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage, Permission } from "@/lib/admin-api";
+import { fmtVnd } from "@/lib/format";
 import { useAuditDetail, useAuditMutation } from "@/hooks/inventory-audit.hooks";
 import { inventoryAuditService } from "@/services/inventory-audit.service";
 import {
   AUDIT_STATUS_MAP,
   AuditAction,
+  AuditBucket,
   AuditDifferenceKind,
   AuditRead,
   AuditStatus,
@@ -33,6 +36,7 @@ export function AuditSessionLayout({
   children,
   warehouseId,
   chooseSession,
+  hideSummary = false,
 }: {
   id: string;
   back: () => void;
@@ -40,6 +44,7 @@ export function AuditSessionLayout({
   children: (detail: AuditDetail | undefined) => ReactNode;
   warehouseId: string | undefined;
   chooseSession: (id?: string) => void;
+  hideSummary?: boolean;
 }) {
   const auth = useAuth();
   const query = useAuditDetail(id);
@@ -140,6 +145,14 @@ export function AuditSessionLayout({
   ).length;
   const exceptionCount = isRunFinished ? exceptionDifferences : exceptionReads;
   const exceptionValue = a.selectedRunId ? exceptionCount.toLocaleString("vi-VN") : "0";
+  const saleMovements = detail.movements.filter((m) => m.bucket === AuditBucket.Sale);
+  const salesOrderCount =
+    detail.salesSummary?.orderCount ??
+    new Set(saleMovements.map((m) => m.documentCode || m.sourceId || m.id)).size;
+  const salesItemCount =
+    detail.salesSummary?.itemCount ??
+    saleMovements.reduce((n, m) => n + Math.abs(m.quantityChange), 0);
+  const salesRevenue = detail.salesSummary?.revenue ?? 0;
   const activeList: string[] = [
     AuditStatus.Working,
     AuditStatus.Counting,
@@ -221,7 +234,8 @@ export function AuditSessionLayout({
           </div>
         </Panel>
       )}
-      <KpiRow className="grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+      {!hideSummary && (
+      <KpiRow className="grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
         <KpiCard
           size="sm"
           icon={Boxes}
@@ -259,7 +273,20 @@ export function AuditSessionLayout({
           value={exceptionValue}
           tone="warning"
         />
+        <KpiCard
+          size="sm"
+          icon={ShoppingBag}
+          label="Đã bán trong ca"
+          value={scheduled ? "Chưa bắt đầu" : fmtVnd(salesRevenue)}
+          hint={
+            scheduled
+              ? undefined
+              : `${salesOrderCount.toLocaleString("vi-VN")} đơn · ${salesItemCount.toLocaleString("vi-VN")} sản phẩm`
+          }
+          tone="brand"
+        />
       </KpiRow>
+      )}
       {warehouseId && warehouseId !== a.warehouseId ? (
         <Panel>
           <p className="p-5 text-sm text-muted-foreground">

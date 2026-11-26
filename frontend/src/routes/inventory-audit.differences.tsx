@@ -1,7 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { DifferencesPage } from "@/features/inventory-audits/differences/DifferencesPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { AuditTab } from "@/constants/inventory-audit.constants";
+import { AppRoute } from "@/lib/admin-api";
 
 export const Route = createFileRoute("/inventory-audit/differences")({
-  head: () => ({ meta: [{ title: "Xử lý sai lệch · SASCO Quản lý kho" }] }),
-  component: DifferencesPage,
+  beforeLoad: ({ search }) => {
+    throw redirect({
+      to: AppRoute.InventoryAuditWorkspace,
+      search: { ...search, tab: AuditTab.Differences },
+      replace: true,
+    });
+  },
 });

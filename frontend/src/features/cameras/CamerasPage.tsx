@@ -13,6 +13,8 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/app/AuthProvider";
+import { useWorkspace } from "@/components/app/workspace";
+import { WorkspaceScope } from "@/constants/warehouse.constants";
 import { Button } from "@/components/ui/button";
 import { useMyWarehouses } from "@/hooks/rfid.hooks";
 import { api, ApiRoute, CameraView, Permission } from "@/lib/admin-api";
@@ -24,6 +26,7 @@ import { CameraStreamType } from "./types";
 
 export function CamerasPage() {
   const auth = useAuth();
+  const { warehouse: workspaceWarehouse } = useWorkspace();
   const canRead = auth.can(Permission.RfidRead, Permission.RfidWrite);
 
   const { data: warehouses = [] } = useMyWarehouses(canRead);
@@ -37,9 +40,15 @@ export function CamerasPage() {
 
   useEffect(() => {
     if (warehouses.length > 0 && !selectedWarehouseId) {
-      setSelectedWarehouseId(warehouses[0].id);
+      const preferred =
+        workspaceWarehouse &&
+        workspaceWarehouse !== WorkspaceScope.Unselected &&
+        warehouses.some((w) => w.id === workspaceWarehouse)
+          ? workspaceWarehouse
+          : warehouses[0].id;
+      setSelectedWarehouseId(preferred);
     }
-  }, [warehouses, selectedWarehouseId]);
+  }, [warehouses, selectedWarehouseId, workspaceWarehouse]);
 
   const loadCameras = () => {
     if (!selectedWarehouseId) return;

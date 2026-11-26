@@ -278,11 +278,11 @@ export function ReceiptDialog({
       <DialogContent
         className={
           isReceipt
-            ? "max-w-[880px] w-[95vw] p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-2xl bg-slate-100/90"
-            : "max-w-md w-[95vw] p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-2xl bg-slate-100/90"
+            ? "flex max-h-[90vh] max-w-[880px] w-[95vw] flex-col gap-0 p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-2xl bg-slate-100/90"
+            : "flex max-h-[90vh] max-w-md w-[95vw] flex-col gap-0 p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-2xl bg-slate-100/90"
         }
       >
-        <DialogHeader className="bg-white px-6 py-3 border-b border-slate-200 no-print">
+        <DialogHeader className="shrink-0 bg-white px-6 py-3 pr-12 border-b border-slate-200 no-print">
           <div className="flex items-center justify-between pr-6">
             <div className="flex items-center gap-2">
               <DialogTitle className="text-sm font-bold text-slate-900">
@@ -296,7 +296,7 @@ export function ReceiptDialog({
         </DialogHeader>
 
         {/* Khung chứa mẫu in */}
-        <div className="p-4 sm:p-6 max-h-[80vh] overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
           {isReceipt ? (
             /* BIÊN LAI BÁN HÀNG MIỄN THUẾ - KHỔ A5 NGANG */
             <div
@@ -342,7 +342,8 @@ export function ReceiptDialog({
                 <p>
                   <span className="text-slate-700">Đơn vị bán hàng: </span>
                   <span className="font-bold text-slate-950 uppercase">
-                    CÔNG TY CỔ PHẦN DỊCH VỤ HÀNG KHÔNG SÂN BAY TÂN SƠN NHẤT
+                    CÔNG TY CỔ PHẦN DỊCH VỤ HÀNG KHÔNG SÂN BAY{" "}
+                    <span className="whitespace-nowrap">TÂN SƠN NHẤT</span>
                   </span>
                 </p>
                 <p>
@@ -495,7 +496,8 @@ export function ReceiptDialog({
                   <img src={sascoLogo} alt="SASCO" className="h-7 w-auto object-contain" />
                 </div>
                 <h1 className="text-xs font-bold uppercase text-slate-900 leading-tight">
-                  CÔNG TY CỔ PHẦN DỊCH VỤ HÀNG KHÔNG SÂN BAY TÂN SƠN NHẤT
+                  CÔNG TY CỔ PHẦN DỊCH VỤ HÀNG KHÔNG SÂN BAY{" "}
+                  <span className="whitespace-nowrap">TÂN SƠN NHẤT</span>
                 </h1>
                 <p className="font-semibold text-slate-700 text-[11px]">SASCO DUTY FREE SHOP</p>
                 <p className="text-[10.5px] text-slate-500">
@@ -606,7 +608,7 @@ export function ReceiptDialog({
         </div>
 
         {/* Footer actions */}
-        <div className="px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-between no-print">
+        <div className="shrink-0 px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-between no-print">
           <Button
             type="button"
             variant="outline"

@@ -266,8 +266,8 @@ export function PosOrdersPage() {
 
       {/* Chi tiết đơn hàng Dialog */}
       <Dialog open={!!selectedOrderId} onOpenChange={(open) => !open && setSelectedOrderId(null)}>
-        <DialogContent className="max-w-4xl max-h-[88vh] overflow-y-auto sm:rounded-2xl border border-slate-200 shadow-xl outline-none focus:outline-none focus-visible:outline-none">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:rounded-2xl border border-slate-200 shadow-xl outline-none focus:outline-none focus-visible:outline-none">
+          <DialogHeader className="shrink-0 border-b border-slate-100 px-6 py-4 pr-12">
             <DialogTitle className="flex items-center justify-between pr-8">
               <span className="text-base font-bold text-slate-900">Chi tiết đơn hàng {orderDetail?.code}</span>
               {orderDetail && (
@@ -275,6 +275,8 @@ export function PosOrdersPage() {
               )}
             </DialogTitle>
           </DialogHeader>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
 
           {detailLoading || !orderDetail ? (
             <div className="py-12 text-center text-sm text-muted-foreground">Đang tải thông tin đơn hàng...</div>
@@ -427,8 +429,9 @@ export function PosOrdersPage() {
               )}
             </div>
           )}
+          </div>
 
-          <DialogFooter className="mt-4 gap-2">
+          <DialogFooter className="shrink-0 border-t border-slate-100 px-6 py-3 gap-2">
             {orderDetail && (orderDetail.status === PosOrderStatus.Draft || orderDetail.status === PosOrderStatus.PendingPayment) && (
               <>
                 <Button

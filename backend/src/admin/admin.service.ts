@@ -25,7 +25,9 @@ export class AdminService {
     const shifts = can(Permission.ShiftsRead, Permission.ShiftsWrite, Permission.UsersWrite, Permission.UsersRead)
       ? (await this.db.pool.query(`SELECT id,code,name,start_time AS "startTime",end_time AS "endTime",description FROM sasco.shifts ORDER BY code`)).rows : [];
     const warehouses = can(Permission.WarehousesRead, Permission.WarehousesWrite, Permission.UsersWrite, Permission.UsersRead)
-      ? (await this.db.pool.query(`SELECT w.*,
+      ? (await this.db.pool.query(`SELECT w.id,w.code,w.name,w.type,w.address,w.active,
+          w.airport,w.terminal,w.customs_code AS "customsCode",w.capacity,w.operating_hours AS "operatingHours",
+          w.manager_id AS "managerId",w.phone,w.email,w.description,
           ARRAY(SELECT user_id FROM sasco.user_warehouses WHERE warehouse_id=w.id ORDER BY user_id) AS "userIds"
           FROM sasco.warehouses w ORDER BY w.code`)).rows : [];
     const hasAreas = (await this.db.pool.query("SELECT to_regclass('sasco.warehouse_areas') IS NOT NULL AS present")).rows[0].present;
@@ -123,9 +125,40 @@ export class AdminService {
   async saveWarehouse(actor: SessionUser, input: WarehouseInput, id?: string) {
     return this.write(actor, Permission.WarehousesWrite, async client => {
       const warehouseId = id ?? randomUUID();
-      const values = [warehouseId, input.code, input.name, input.type, input.address, input.active];
-      if (id) await this.found(client, "UPDATE sasco.warehouses SET code=$2,name=$3,type=$4,address=$5,active=$6 WHERE id=$1 RETURNING id", values);
-      else await client.query("INSERT INTO sasco.warehouses(id,code,name,type,address,active) VALUES ($1,$2,$3,$4,$5,$6)", values);
+      const values = [
+        warehouseId,
+        input.code,
+        input.name,
+        input.type,
+        input.address,
+        input.airport,
+        input.terminal,
+        input.customsCode,
+        input.capacity,
+        input.operatingHours,
+        input.managerId ?? null,
+        input.phone,
+        input.email,
+        input.description,
+        input.active,
+      ];
+      if (id) {
+        await this.found(
+          client,
+          `UPDATE sasco.warehouses
+           SET code=$2,name=$3,type=$4,address=$5,airport=$6,terminal=$7,customs_code=$8,
+               capacity=$9,operating_hours=$10,manager_id=$11,phone=$12,email=$13,description=$14,active=$15
+           WHERE id=$1 RETURNING id`,
+          values,
+        );
+      } else {
+        await client.query(
+          `INSERT INTO sasco.warehouses
+           (id,code,name,type,address,airport,terminal,customs_code,capacity,operating_hours,manager_id,phone,email,description,active)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+          values,
+        );
+      }
       await client.query("DELETE FROM sasco.user_warehouses WHERE warehouse_id=$1", [warehouseId]);
       for (const userId of input.userIds) await client.query("INSERT INTO sasco.user_warehouses(user_id,warehouse_id) VALUES ($1,$2)", [userId, warehouseId]);
       return { id: warehouseId };

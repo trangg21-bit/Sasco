@@ -9,6 +9,10 @@ export enum WarehouseRoute {
 
 export const WorkspaceScope = { Unselected: "all" } as const;
 
+export const WorkspaceStorageKey = {
+  Session: "sasco.workspace.session",
+} as const;
+
 export enum WarehouseQueryKey {
   Assigned = "assigned-warehouses",
 }

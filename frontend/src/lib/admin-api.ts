@@ -88,6 +88,7 @@ export const AppRoute = {
   Transfers: "/transfers",
   InventoryAudit: "/inventory-audit",
   InventoryAuditSessions: "/inventory-audit/sessions",
+  InventoryAuditWorkspace: "/inventory-audit/workspace",
   InventoryAuditOpening: "/inventory-audit/opening",
   InventoryAuditSales: "/inventory-audit/sales",
   InventoryAuditExpected: "/inventory-audit/expected",
@@ -144,6 +145,15 @@ export interface AdminWarehouse {
   name: string;
   type: (typeof WarehouseType)[keyof typeof WarehouseType];
   address: string;
+  airport?: string;
+  terminal?: string;
+  customsCode?: string;
+  capacity?: string;
+  operatingHours?: string;
+  managerId?: string | null;
+  phone?: string;
+  email?: string;
+  description?: string;
   active: boolean;
   userIds: string[];
 }

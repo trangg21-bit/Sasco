@@ -12,6 +12,7 @@ export const AuditStatus = {
   Cancelled: "cancelled",
 } as const;
 export const AuditTab = {
+  Workspace: "workspace",
   Opening: "opening",
   Sales: "sales",
   Expected: "expected",
@@ -20,18 +21,32 @@ export const AuditTab = {
   Handover: "handover",
 } as const;
 export type AuditScreen = (typeof AuditTab)[keyof typeof AuditTab];
-export const AuditSearchKey = { Session: "auditId" } as const;
-export type AuditSearch = { auditId?: string | undefined };
+export type AuditWorkspaceTab =
+  | typeof AuditTab.Opening
+  | typeof AuditTab.Sales
+  | typeof AuditTab.Expected
+  | typeof AuditTab.Scan
+  | typeof AuditTab.Differences;
+export const AUDIT_WORKSPACE_TABS = [
+  { tab: AuditTab.Opening, label: "Tồn đầu ca" },
+  { tab: AuditTab.Sales, label: "Hàng bán trong ca" },
+  { tab: AuditTab.Expected, label: "Tồn dự kiến cuối ca" },
+  { tab: AuditTab.Scan, label: "Quét tồn thực tế cuối ca" },
+  { tab: AuditTab.Differences, label: "Xử lý sai lệch" },
+] as const;
+const WORKSPACE_TAB_SET = new Set<string>(AUDIT_WORKSPACE_TABS.map((t) => t.tab));
+export const AuditSearchKey = { Session: "auditId", Tab: "tab" } as const;
+export type AuditSearch = { auditId?: string | undefined; tab?: AuditWorkspaceTab | undefined };
 export const validateAuditSearch = (search: Record<string, unknown>): AuditSearch => {
   const session = search[AuditSearchKey.Session];
-  return { auditId: typeof session === "string" && session.trim() ? session.trim() : undefined };
+  const tab = search[AuditSearchKey.Tab];
+  return {
+    auditId: typeof session === "string" && session.trim() ? session.trim() : undefined,
+    tab: typeof tab === "string" && WORKSPACE_TAB_SET.has(tab) ? (tab as AuditWorkspaceTab) : undefined,
+  };
 };
 export const AUDIT_SCREENS = [
-  { screen: AuditTab.Opening, to: AppRoute.InventoryAuditOpening, label: "Tồn đầu ca" },
-  { screen: AuditTab.Sales, to: AppRoute.InventoryAuditSales, label: "Hàng bán trong ca" },
-  { screen: AuditTab.Expected, to: AppRoute.InventoryAuditExpected, label: "Tồn dự kiến cuối ca" },
-  { screen: AuditTab.Scan, to: AppRoute.InventoryAuditScan, label: "Quét tồn thực tế cuối ca" },
-  { screen: AuditTab.Differences, to: AppRoute.InventoryAuditDifferences, label: "Xử lý sai lệch" },
+  { screen: AuditTab.Workspace, to: AppRoute.InventoryAuditWorkspace, label: "Kiểm kê & đối chiếu" },
   { screen: AuditTab.Handover, to: AppRoute.InventoryAuditHandover, label: "Chốt tồn & giao ca" },
 ] as const;
 export const AuditSnapshot = {
@@ -139,7 +154,38 @@ export const AuditDialog = {
   Close: "close",
 } as const;
 
+export const AuditHandoverFilterKey = {
+  Query: "q",
+  MatchStatus: "matchStatus",
+  GroupName: "groupName",
+  AreaName: "areaName",
+} as const;
+export const AuditHandoverMatch = {
+  DiffOnly: "diff_only",
+  Matched: "matched",
+} as const;
+export const AUDIT_HANDOVER_MATCH_LABEL = {
+  [AuditHandoverMatch.DiffOnly]: "Có chênh lệch (lệch ≠ 0)",
+  [AuditHandoverMatch.Matched]: "Đã khớp sổ",
+} as const;
+export const AuditHandoverEpcState = {
+  Matched: "matched",
+  Missing: "missing",
+  Extra: "extra",
+  WrongArea: "wrong_area",
+  ExpectedOnly: "expected_only",
+  Handover: "handover",
+} as const;
+
 const status = (label: string, tone: Tone) => ({ label, tone });
+export const AUDIT_HANDOVER_EPC_MAP = {
+  [AuditHandoverEpcState.Matched]: status("Khớp thực tế", "success"),
+  [AuditHandoverEpcState.Missing]: status("Thiếu so với dự kiến", "danger"),
+  [AuditHandoverEpcState.Extra]: status("Dư / Ngoài dự kiến", "warning"),
+  [AuditHandoverEpcState.WrongArea]: status("Sai khu vực / trạng thái", "warning"),
+  [AuditHandoverEpcState.ExpectedOnly]: status("Dự kiến cuối ca", "brand"),
+  [AuditHandoverEpcState.Handover]: status("Đã bàn giao", "success"),
+};
 export const AUDIT_STATUS_MAP = {
   [AuditStatus.Scheduled]: status("Chưa bắt đầu", "neutral"),
   [AuditStatus.Working]: status("Đang làm việc", "brand"),

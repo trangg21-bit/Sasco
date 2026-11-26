@@ -65,8 +65,21 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ không hợp l
 export const shiftSchema = z.object({ code, name, startTime: time, endTime: time, description: z.string().trim().max(500) })
   .strict().refine(v => v.startTime !== v.endTime, "Giờ bắt đầu và kết thúc phải khác nhau");
 export const warehouseSchema = z.object({
-  code, name, type: z.enum([WarehouseType.Warehouse, WarehouseType.Store]), address: z.string().trim().max(500),
-  active: z.boolean(), userIds: ids,
+  code,
+  name,
+  type: z.enum([WarehouseType.Warehouse, WarehouseType.Store]),
+  address: z.string().trim().max(500),
+  airport: z.string().trim().max(150).optional().default(""),
+  terminal: z.string().trim().max(150).optional().default(""),
+  customsCode: z.string().trim().max(50).optional().default(""),
+  capacity: z.string().trim().max(100).optional().default(""),
+  operatingHours: z.string().trim().max(100).optional().default(""),
+  managerId: z.string().uuid().nullable().optional().default(null),
+  phone: z.string().trim().max(30).optional().default(""),
+  email: z.string().trim().max(255).optional().default(""),
+  description: z.string().trim().max(1000).optional().default(""),
+  active: z.boolean(),
+  userIds: ids,
 }).strict();
 export const areaSchema = z.object({
   warehouseId: z.string().uuid(),

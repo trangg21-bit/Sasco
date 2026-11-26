@@ -1,9 +1,11 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CheckCircle2, Eye, FileSpreadsheet, Pencil, Plus, MapPin, Trash2, Undo2, XCircle } from "lucide-react";
 import { ConfirmDialog, SubHeader, type CommonTableHandle, type FilterValues, type RowAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
+import { useWorkspace } from "@/components/app/workspace";
 import { Panel } from "@/components/app/PageHeader";
-import { WarehouseRoute } from "@/constants/warehouse.constants";
+import { ReceiptFilterKey } from "@/constants/receipt.constants";
+import { WarehouseRoute, WorkspaceScope } from "@/constants/warehouse.constants";
 import { useDeleteReceipt, useExportReceipts } from "@/hooks/receipt.hooks";
 import { useActiveRecord } from "@/hooks/use-active-record";
 import { useAssignedWarehouses } from "@/hooks/warehouse.hooks";
@@ -25,6 +27,8 @@ const isDraft = (r: Receipt) => r.status === ReceiptStatus.Draft;
 /** Màn hình Quản lý phiếu nhập: danh sách + lọc, xem chi tiết, tạo / sửa, hoàn tất (nhập kho), hủy, xóa, xuất Excel. */
 export function ReceiptPage() {
   const auth = useAuth();
+  const { warehouse } = useWorkspace();
+  const isScoped = warehouse !== WorkspaceScope.Unselected;
   const canRead = auth.can(Permission.ReceiptsRead, Permission.ReceiptsWrite);
   const canWrite = auth.can(Permission.ReceiptsWrite);
   const canLocate = auth.can(Permission.RfidRead, Permission.RfidWrite) && auth.can(Permission.RfidWrite);
@@ -32,17 +36,21 @@ export function ReceiptPage() {
 
   const table = useRef<CommonTableHandle<Receipt>>(null);
   const [filters, setFilters] = useState<FilterValues>({});
+  const scopedFilters = useMemo(
+    () => (isScoped ? { ...filters, [ReceiptFilterKey.Warehouse]: warehouse } : filters),
+    [filters, isScoped, warehouse],
+  );
   const [rows, setRows] = useState<Receipt[]>([]);
   const [formMode, setFormMode] = useState<ReceiptFormMode | null>(null);
   const [completing, setCompleting] = useState<Receipt | null>(null);
   const [cancelling, setCancelling] = useState<Receipt | null>(null);
   const [shelving, setShelving] = useState<Receipt | null>(null);
   const areaOptions = useMyAreas(canLocate);
-  const areas = areaOptions.data ?? [];
+  const areas = (areaOptions.data ?? []).filter((a) => !isScoped || a.warehouseId === warehouse);
   const [deleting, setDeleting] = useState<Receipt | null>(null);
   const detail = useActiveRecord(rows);
   const warehouseOptions = useAssignedWarehouses(WarehouseRoute.Receipts, canRead);
-  const warehouses = warehouseOptions.data;
+  const warehouses = (warehouseOptions.data ?? []).filter((w) => !isScoped || w.id === warehouse);
 
   const refresh = () => table.current?.reloadCurrentPage();
   const remove = useDeleteReceipt(refresh);
@@ -68,12 +76,12 @@ export function ReceiptPage() {
     <>
       <SubHeader title="Quản lý phiếu nhập" description="Ghi nhận hàng nhập vào kho/cửa hàng; hoàn tất phiếu để cộng tồn kho."
         actions={[
-          { label: "Xuất Excel", icon: <FileSpreadsheet />, variant: "outline", disabled: () => exportList.isPending, onClick: () => exportList.mutate(toReceiptListParams(filters)) },
+          { label: "Xuất Excel", icon: <FileSpreadsheet />, variant: "outline", disabled: () => exportList.isPending, onClick: () => exportList.mutate(toReceiptListParams(scopedFilters)) },
           ...(canWrite ? [{ label: "Tạo phiếu nhập", icon: <Plus />, onClick: () => setFormMode({ kind: "create" }) }] : []),
         ]} />
       <Panel>
-        <ReceiptFilter warehouses={warehouses ?? []} onSearch={setFilters} />
-        <ReceiptTable tableRef={table} params={filters} actions={rowActions} onRowClick={detail.open} onLoaded={setRows} />
+        <ReceiptFilter warehouses={warehouses} hideWarehouse={isScoped} onSearch={setFilters} />
+        <ReceiptTable tableRef={table} params={scopedFilters} actions={rowActions} onRowClick={detail.open} onLoaded={setRows} />
       </Panel>
 
       <ReceiptDetail
@@ -84,9 +92,16 @@ export function ReceiptPage() {
         onComplete={(r) => { setCompleting(r); detail.close(); }}
         onDelete={(r) => { setDeleting(r); detail.close(); }}
       />
-      <ReceiptFormDialog mode={formMode} onClose={() => setFormMode(null)} warehouses={warehouses ?? []} onDone={refresh} onReceive={setCompleting} />
+      <ReceiptFormDialog
+        mode={formMode}
+        onClose={() => setFormMode(null)}
+        warehouses={warehouses}
+        {...(isScoped ? { defaultWarehouseId: warehouse } : {})}
+        onDone={refresh}
+        onReceive={setCompleting}
+      />
       <CancelReceiptDialog receipt={cancelling} onClose={() => setCancelling(null)} onDone={refresh} />
-      <AssignLocationDialog optionsLoading={warehouseOptions.isPending || areaOptions.isPending} optionsError={warehouseOptions.error ?? areaOptions.error} open={!!shelving} receipt={shelving} warehouses={warehouses ?? []} areas={areas} onClose={() => setShelving(null)} onDone={refresh} />
+      <AssignLocationDialog optionsLoading={warehouseOptions.isPending || areaOptions.isPending} optionsError={warehouseOptions.error ?? areaOptions.error} open={!!shelving} receipt={shelving} warehouses={warehouses} areas={areas} onClose={() => setShelving(null)} onDone={refresh} />
       <ReceiveReceiptDialog id={completing?.id ?? null} onClose={() => setCompleting(null)} onDone={refresh} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} destructive confirmLabel="Xóa phiếu"
         title={`Xóa phiếu ${deleting?.code}?`} description="Phiếu nháp sẽ bị xóa khỏi danh sách."

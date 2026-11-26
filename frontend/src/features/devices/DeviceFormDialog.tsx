@@ -134,14 +134,15 @@ export function DeviceFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] max-w-lg flex-col gap-0 overflow-hidden p-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl">
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-12">
           <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
             {isEdit ? "Chỉnh sửa thông tin thiết bị" : "Đăng ký thiết bị ngoại vi mới"}
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -284,7 +285,9 @@ export function DeviceFormDialog({
             />
           </div>
 
-          <DialogFooter className="pt-2">
+          </div>
+
+          <DialogFooter className="shrink-0 border-t border-border px-6 py-3">
             <Button
               type="button"
               variant="outline"

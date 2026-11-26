@@ -123,11 +123,66 @@ export class InventoryAuditService {
           : `SELECT * FROM sasco.${table} WHERE audit_id=$1 ORDER BY created_at,id`, [id])).rows.map(camelRow);
       }
       if (audit.status === Status.Working) await this.workingView(c, audit, result);
+      result.salesSummary = await this.computeSalesSummary(c, audit, result.movements as Record<string, any>[]);
       await c.query("COMMIT");
       return result;
     } catch (error) { await c.query("ROLLBACK"); throw error; }
     finally { c.release(); }
   }
+  /** Tổng hợp số đơn, số sản phẩm và doanh thu đã bán trong phạm vi và khoảng thời gian của ca kiểm kê. */
+  private async computeSalesSummary(
+    c: PoolClient,
+    audit: Record<string, any>,
+    movements: Record<string, any>[],
+  ): Promise<{ orderCount: number; itemCount: number; revenue: number }> {
+    if (audit.status === Status.Scheduled) return { orderCount: 0, itemCount: 0, revenue: 0 };
+    const saleMovements = movements.filter(m => m.bucket === Bucket.Sale);
+    if (!saleMovements.length) return { orderCount: 0, itemCount: 0, revenue: 0 };
+
+    const docCodes = [...new Set(saleMovements.map(m => String(m.documentCode || m.sourceId || "")).filter(Boolean))];
+    const skuIds = [...new Set(saleMovements.map(m => String(m.skuId || "")).filter(Boolean))];
+
+    const [orderLineRows, skuRows] = await Promise.all([
+      docCodes.length
+        ? c.query(
+            `SELECT o.code AS order_code, l.sku_id,
+               (SUM(l.line_total)::float8 / NULLIF(SUM(l.quantity), 0)) AS unit_price
+             FROM sasco.sales_orders o
+             JOIN sasco.sales_order_lines l ON l.order_id = o.id
+             WHERE o.warehouse_id = $1 AND o.status = 'paid' AND o.code = ANY($2::text[])
+             GROUP BY o.code, l.sku_id`,
+            [audit.warehouse_id, docCodes],
+          )
+        : Promise.resolve({ rows: [] as { order_code: string; sku_id: string; unit_price: number | null }[] }),
+      skuIds.length
+        ? c.query(
+            `SELECT id, price::float8 AS price FROM sasco.skus WHERE id = ANY($1::uuid[])`,
+            [skuIds],
+          )
+        : Promise.resolve({ rows: [] as { id: string; price: number | null }[] }),
+    ]);
+
+    const linePrices = new Map(
+      orderLineRows.rows.map(r => [`${r.order_code}::${r.sku_id}`, Number(r.unit_price ?? 0)]),
+    );
+    const catalogPrices = new Map(
+      skuRows.rows.map(r => [r.id, Number(r.price ?? 0)]),
+    );
+
+    const orderKeys = new Set<string>();
+    let itemCount = 0;
+    let revenue = 0;
+    for (const m of saleMovements) {
+      const qty = Math.abs(Number(m.quantityChange ?? 0));
+      const doc = String(m.documentCode || m.sourceId || "");
+      orderKeys.add(doc || String(m.id));
+      itemCount += qty;
+      const unitPrice = linePrices.get(`${doc}::${m.skuId}`) ?? catalogPrices.get(String(m.skuId)) ?? 0;
+      revenue += qty * unitPrice;
+    }
+    return { orderCount: orderKeys.size, itemCount, revenue };
+  }
+
   async createArea(actor: SessionUser, input: { warehouseId: string; code: string; name: string }) {
     this.permission(actor, Permission.AuditsWrite); this.warehouse(actor, input.warehouseId);
     return this.db.transaction(async c => camelRow(await insertRecord(c, Table.Areas,

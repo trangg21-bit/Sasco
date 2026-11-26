@@ -1,7 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { OpeningStockPage } from "@/features/inventory-audits/opening/OpeningStockPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { AuditTab } from "@/constants/inventory-audit.constants";
+import { AppRoute } from "@/lib/admin-api";
 
 export const Route = createFileRoute("/inventory-audit/opening")({
-  head: () => ({ meta: [{ title: "Tồn đầu ca · SASCO Quản lý kho" }] }),
-  component: OpeningStockPage,
+  beforeLoad: ({ search }) => {
+    throw redirect({
+      to: AppRoute.InventoryAuditWorkspace,
+      search: { ...search, tab: AuditTab.Opening },
+      replace: true,
+    });
+  },
 });

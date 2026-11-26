@@ -32,7 +32,7 @@ export function KpiCard({
   size?: "default" | "sm";
 }) {
   const isSm = size === "sm";
-  const isTextValue = typeof value === "string" && !/^\d[\d.,\s]*$/.test(value.trim());
+  const isTextValue = typeof value === "string" && !/^[+-]?\d[\d.,\s]*₫?$/.test(value.trim());
 
   const body = (
     <>

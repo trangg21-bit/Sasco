@@ -20,6 +20,7 @@ import { AuditSessionLayout } from "./AuditSessionLayout";
 type Props = {
   screen: AuditScreen;
   description: string;
+  hideSummary?: boolean;
   children: (detail: AuditDetail | undefined) => ReactNode;
 };
 
@@ -42,6 +43,7 @@ function ScreenWorkspace({
   warehouse,
   screen,
   description,
+  hideSummary = false,
   children,
 }: Props & { options: AuditOptions; warehouse: string }) {
   const search = useSearch({ strict: false }) as AuditSearch;
@@ -51,7 +53,7 @@ function ScreenWorkspace({
     (w) => w.code === warehouse || w.id === warehouse,
   );
   const chooseSession = (auditId?: string) =>
-    void navigate({ to: definition.to, search: { auditId } });
+    void navigate({ to: definition.to, search: { ...search, auditId } });
 
   const sessionsQuery = useQuery({
     queryKey: [AuditQuery.Root, AuditQuery.Sessions, selectedWarehouse?.id],
@@ -66,9 +68,13 @@ function ScreenWorkspace({
 
   useEffect(() => {
     if (!search.auditId && activeSession) {
-      void navigate({ to: definition.to, search: { auditId: activeSession.id }, replace: true });
+      void navigate({
+        to: definition.to,
+        search: { ...search, auditId: activeSession.id },
+        replace: true,
+      });
     }
-  }, [search.auditId, activeSession, definition.to, navigate]);
+  }, [search, activeSession, definition.to, navigate]);
   if (warehouse !== FilterValue.All && !selectedWarehouse)
     return (
       <>
@@ -99,6 +105,7 @@ function ScreenWorkspace({
       title={definition.label}
       warehouseId={selectedWarehouse?.id}
       chooseSession={chooseSession}
+      hideSummary={hideSummary}
       back={() => void navigate({ to: AppRoute.InventoryAuditSessions, search })}
     >
       {children}

@@ -28,6 +28,7 @@ import { useAuditMutation } from "@/hooks/inventory-audit.hooks";
 import { inventoryAuditService } from "@/services/inventory-audit.service";
 import type { AuditDetail } from "@/types/inventory-audit.types";
 import { downloadAuditCsv } from "../../shared/audit-export";
+import { HandoverStockTable } from "./HandoverStockTable";
 
 export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
   const auth = useAuth();
@@ -271,21 +272,8 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
             )}
           </div>
         </div>
-        <CommonTable
-          data={detail.lines}
-          rowKey="id"
-          minHeight={0}
-          minWidth={900}
-          columns={[
-            { key: "skuCode", title: "SKU", primary: true },
-            { key: "productName", title: "Tên hàng" },
-            { key: "expectedQuantity", title: "Dự kiến", type: "number" },
-            { key: "actualQuantity", title: "Thực tế", type: "number" },
-            { key: "differenceQuantity", title: "Chênh lệch", type: "number" },
-            { key: "handoverQuantity", title: "Đã bàn giao", type: "number" },
-          ]}
-        />
       </Panel>
+      <HandoverStockTable key={a.id} detail={detail} />
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col p-0">
           <DialogHeader className="px-6 pt-6 pb-2">

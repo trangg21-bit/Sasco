@@ -61,12 +61,12 @@ export function ExcelImportDialog<TResult extends ImportCheck, TDuplicate extend
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className={cn("gap-0 p-0", MODAL_WIDTH_CLASS)}>
-        <DialogHeader className="border-b border-border px-6 py-4">
+      <DialogContent className={cn("flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0", MODAL_WIDTH_CLASS)}>
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-12">
           <DialogTitle className="text-base">{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <div className="max-h-[65vh] space-y-4 overflow-y-auto px-6 py-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="flex flex-wrap items-center gap-2">
             <input ref={input} type="file" hidden accept={IMPORT_FILE_EXTENSION} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
             <Button type="button" variant="outline" onClick={() => input.current?.click()}><FileSpreadsheet />{file ? "Đổi file" : "Chọn file Excel"}</Button>
@@ -90,7 +90,7 @@ export function ExcelImportDialog<TResult extends ImportCheck, TDuplicate extend
             </div>
           )}
         </div>
-        <DialogFooter className="items-center border-t border-border px-6 py-3">
+        <DialogFooter className="shrink-0 items-center border-t border-border px-6 py-3">
           <Button type="button" variant={result ? "outline" : "default"} disabled={!file || check.isPending || applying} onClick={() => check.mutate({ file: file!, duplicates: defaultDuplicate })}>
             {check.isPending ? <Loader2 className="animate-spin" /> : <FileCheck2 />}Kiểm tra file
           </Button>

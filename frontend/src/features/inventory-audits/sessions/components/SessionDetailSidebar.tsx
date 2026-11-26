@@ -173,7 +173,7 @@ export function SessionDetailSidebar({
                   : []),
                 {
                   key: "inventory",
-                  label: "Mở tồn đầu ca",
+                  label: "Mở kiểm kê & đối chiếu",
                   icon: <ArrowRight />,
                   onClick: () => onOpenInventory(sessionId),
                 },

@@ -51,6 +51,7 @@ export function mergeImportedLines(rows: FormValues[], imported: ImportedLine[])
 export function receiptFormConfig(o: {
   receipt: Receipt | null;
   warehouses: AssignedWarehouse[];
+  defaultWarehouseId?: string;
   /** Nhãn (mã · tên) của các SKU đã có trên form, để ô chọn SKU hiện tên thay vì ID */
   skuLabels: Option[];
   /** Nút bổ sung cạnh "Thêm dòng" (Import Excel) */
@@ -77,6 +78,7 @@ export function receiptFormConfig(o: {
     } : {}),
     fields: [
       { key: ReceiptField.Warehouse, type: "select", label: "Kho nhận", required: true, placeholder: "Chọn kho",
+        ...(o.defaultWarehouseId ? { defaultValue: o.defaultWarehouseId, disabled: true } : {}),
         options: o.warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })), validation: { errorMessage: "Chọn kho nhận" } },
       { key: ReceiptField.Supplier, type: "text", label: "Nhà cung cấp", required: true, placeholder: "Tên nhà cung cấp",
         validation: { maxLength: SUPPLIER_MAX_LENGTH, errorMessage: "Nhập nhà cung cấp" } },

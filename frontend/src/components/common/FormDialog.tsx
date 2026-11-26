@@ -64,18 +64,18 @@ export function FormDialog({ open, onOpenChange, config, saving = false, actions
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className={cn("gap-0 p-0", MODAL_WIDTH_CLASS, className)}>
-        <form ref={formRef} noValidate onSubmit={(e) => { e.preventDefault(); run(last.key); }}>
-          <DialogHeader className="border-b border-border px-6 py-4">
+      <DialogContent className={cn("flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0", MODAL_WIDTH_CLASS, className)}>
+        <form ref={formRef} noValidate onSubmit={(e) => { e.preventDefault(); run(last.key); }} className="flex min-h-0 flex-1 flex-col">
+          <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-12">
             <DialogTitle className="text-base">{title}</DialogTitle>
             <DialogDescription className={config.description ? "" : "sr-only"}>{config.description ?? "Nhập thông tin rồi bấm lưu"}</DialogDescription>
           </DialogHeader>
-          <div className="max-h-[65vh] space-y-5 overflow-y-auto px-6 py-5">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
             {config.tabs && config.tabs.length > 0 && <TabsBlock tabs={config.tabs} values={values} errors={errors} setValue={setValue} idPrefix={idPrefix} defaultColumns={cols} />}
             {config.fields.length > 0 && <FieldGrid fields={config.fields} values={values} errors={errors} setValue={setValue} idPrefix={idPrefix} defaultColumns={cols} />}
             {config.afterFields}
           </div>
-          <DialogFooter className="items-center border-t border-border px-6 py-3">
+          <DialogFooter className="shrink-0 items-center border-t border-border px-6 py-3">
             {config.extraFooter && <div className="mr-auto">{config.extraFooter}</div>}
             <Button type="button" variant="outline" onClick={close} disabled={saving}><X />{config.cancelLabel ?? "Hủy"}</Button>
             {list.map((a, i) => {

@@ -56,7 +56,7 @@ it("requires users with multiple locations to choose before working", async () =
   fireEvent.click(screen.getByText("Chọn T2"));
   expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
   expect(screen.getByLabelText("Dữ liệu đang nhập")).toBeInTheDocument();
-  expect(screen.getByRole("combobox", { name: "Kho/cửa hàng làm việc" })).toHaveTextContent("T2 · Cửa hàng T2");
+  expect(screen.getByLabelText("Kho/cửa hàng làm việc")).toHaveTextContent("Cửa hàng T2");
 });
 
 it("automatically selects the only assigned location and rejects unauthorized choices", async () => {
@@ -64,7 +64,7 @@ it("automatically selects the only assigned location and rejects unauthorized ch
   mount();
   await screen.findByLabelText("Dữ liệu đang nhập");
   expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
-  expect(screen.getByRole("combobox")).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Đổi cửa hàng / kho làm việc" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByText("Chọn ngoài quyền"));
   expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
 });
@@ -74,7 +74,7 @@ it("locks location changes during an order and unlocks after saving or finishing
   await screen.findByText("Chọn kho/cửa hàng làm việc");
   fireEvent.click(screen.getByText("Chọn T2"));
   fireEvent.click(screen.getByText("Khóa đổi kho"));
-  expect(screen.getByRole("combobox")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Đổi cửa hàng / kho làm việc" })).toBeDisabled();
   fireEvent.click(screen.getByText("Chọn kho"));
   expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
   fireEvent.click(screen.getByText("Mở khóa"));
@@ -105,16 +105,14 @@ it("asks for confirmation when switching locations from the header", async () =>
   mount();
   await screen.findByText("Chọn kho/cửa hàng làm việc");
   fireEvent.click(screen.getByText("Chọn T2"));
-  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
-  fireEvent.click(await screen.findByRole("option", { name: "K001 · Kho tổng" }));
+  fireEvent.click(screen.getByRole("button", { name: "Đổi cửa hàng / kho làm việc" }));
   expect(screen.getByRole("alertdialog")).toHaveTextContent("Đổi kho/cửa hàng làm việc?");
   expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
   fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
   expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
-  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
-  fireEvent.click(await screen.findByRole("option", { name: "K001 · Kho tổng" }));
+  fireEvent.click(screen.getByRole("button", { name: "Đổi cửa hàng / kho làm việc" }));
   fireEvent.click(screen.getByRole("button", { name: "Đổi kho/cửa hàng" }));
-  expect(screen.getByTestId("warehouse")).toHaveTextContent("w1");
+  expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
 });
 
 it("offers retry when the assigned locations cannot be loaded", async () => {

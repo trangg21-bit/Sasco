@@ -253,8 +253,8 @@ export function ViewDialog({ open, onOpenChange, config, onTabChange, className 
   const hasActions = !!config.actions && config.actions.some((a) => !a.hide?.(config.data));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("flex max-h-[90vh] flex-col gap-0 p-0", MODAL_WIDTH_CLASS, className)}>
-        <DialogHeader className="border-b border-border px-6 py-4 pr-12 text-left">
+      <DialogContent className={cn("flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0", MODAL_WIDTH_CLASS, className)}>
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-12 text-left">
           <div className="flex items-center gap-3">
             <DialogTitle className="min-w-0 truncate text-base">{config.title}</DialogTitle>
             {config.badge}
@@ -269,7 +269,7 @@ export function ViewDialog({ open, onOpenChange, config, onTabChange, className 
             </>
           )}
         </div>
-        {hasActions && <ActionBar actions={config.actions!} data={config.data} className="items-center border-t border-border px-6 py-3" />}
+        {hasActions && <ActionBar actions={config.actions!} data={config.data} className="shrink-0 items-center border-t border-border px-6 py-3" />}
       </DialogContent>
     </Dialog>
   );

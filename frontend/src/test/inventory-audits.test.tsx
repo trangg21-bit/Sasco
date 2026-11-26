@@ -14,15 +14,12 @@ import { NAV_SECTION_LABEL, NavSection } from "@/components/app/nav-groups";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   SessionManagementPage,
-  OpeningStockPage,
-  SalesPage,
-  ExpectedStockPage,
-  ScanPage,
-  DifferencesPage,
+  AuditWorkspacePage,
   HandoverPage,
 } from "@/features/inventory-audits";
 import {
   AUDIT_SCREENS,
+  AUDIT_WORKSPACE_TABS,
   validateAuditSearch,
   AuditAction,
   AuditApi,
@@ -243,11 +240,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const auditPages = {
-  [AuditTab.Opening]: OpeningStockPage,
-  [AuditTab.Sales]: SalesPage,
-  [AuditTab.Expected]: ExpectedStockPage,
-  [AuditTab.Scan]: ScanPage,
-  [AuditTab.Differences]: DifferencesPage,
+  [AuditTab.Workspace]: AuditWorkspacePage,
   [AuditTab.Handover]: HandoverPage,
 };
 function mount(entry: string = AppRoute.InventoryAuditSessions, collapsed = false) {
@@ -297,9 +290,12 @@ async function openSession() {
   const router = mount();
   fireEvent.click(await screen.findByText("KK-TEST"));
   await screen.findByRole("dialog", { name: "Chi tiết phiên giao ca" });
-  fireEvent.click(await screen.findByRole("button", { name: "Mở tồn đầu ca" }));
-  await screen.findByRole("heading", { name: "Tồn đầu ca", level: 1 });
+  fireEvent.click(await screen.findByRole("button", { name: "Mở kiểm kê & đối chiếu" }));
+  await screen.findByRole("heading", { name: "Kiểm kê & đối chiếu", level: 1 });
   return router;
+}
+async function visitTab(label: string) {
+  fireEvent.click(screen.getByRole("tab", { name: label }));
 }
 async function visit(label: string) {
   fireEvent.click(screen.getByRole("link", { name: label }));
@@ -315,7 +311,7 @@ describe("Kiểm kê và giao ca", () => {
     detail.audit.openingSource = null;
     detail.lines = [];
     detail.tags = [];
-    mount(`${AppRoute.InventoryAuditOpening}?auditId=a1`);
+    mount(`${AppRoute.InventoryAuditWorkspace}?auditId=a1`);
     const start = await screen.findByRole("button", { name: "Bắt đầu ca" });
     expect(
       screen.queryByRole("button", { name: "Bắt đầu kiểm kê cuối ca" }),
@@ -344,15 +340,15 @@ describe("Kiểm kê và giao ca", () => {
     expect(calls).toHaveLength(0);
   });
   it.each([
-    { to: AppRoute.InventoryAuditOpening, column: /Tồn đầu ca/ },
-    { to: AppRoute.InventoryAuditSales, column: /Đơn bán/ },
-    { to: AppRoute.InventoryAuditExpected, column: /Trả lại/ },
-    { to: AppRoute.InventoryAuditScan, column: /Đọc lần đầu/ },
-    { to: AppRoute.InventoryAuditDifferences, column: /Sai lệch/ },
-    { to: AppRoute.InventoryAuditHandover, column: /Đã bàn giao/ },
-  ])("shows the screen's own fields at $to even without sessions", async ({ to, column }) => {
+    { to: AppRoute.InventoryAuditWorkspace, tab: AuditTab.Opening, column: /Tồn đầu ca/ },
+    { to: AppRoute.InventoryAuditWorkspace, tab: AuditTab.Sales, column: /Đơn bán/ },
+    { to: AppRoute.InventoryAuditWorkspace, tab: AuditTab.Expected, column: /Trả lại/ },
+    { to: AppRoute.InventoryAuditWorkspace, tab: AuditTab.Scan, column: /Đọc lần đầu/ },
+    { to: AppRoute.InventoryAuditWorkspace, tab: AuditTab.Differences, column: /Sai lệch/ },
+    { to: AppRoute.InventoryAuditHandover, tab: undefined, column: /Đã bàn giao/ },
+  ])("shows the screen's own fields at $to ($tab) even without sessions", async ({ to, tab, column }) => {
     hasSessions = false;
-    mount(to);
+    mount(tab ? `${to}?tab=${tab}` : to);
     await screen.findByText(/Chưa có phiên giao ca trong phạm vi kho này/);
     expect(screen.getByRole("columnheader", { name: column })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: /Phiên kiểm kê/ })).not.toBeInTheDocument();
@@ -367,37 +363,39 @@ describe("Kiểm kê và giao ca", () => {
       expect(router.state.location.pathname).toBe(item.to);
       expect(router.state.location.search).toMatchObject({ auditId: "a1" });
       expect(await screen.findByLabelText("Phiên giao ca")).toBeInTheDocument();
-      expect(screen.queryByRole("tab")).not.toBeInTheDocument();
       expect(screen.getByRole("link", { name: item.label })).toHaveAttribute(
         "aria-current",
         "page",
       );
     },
   );
-  it("keeps the session across menu navigation and browser Back/Forward", async () => {
+  it("keeps the session across tab switching, menu navigation and browser Back/Forward", async () => {
     const router = await openSession();
-    await visit("Hàng bán trong ca");
-    expect(router.state.location.pathname).toBe(AppRoute.InventoryAuditSales);
+    await visitTab("Hàng bán trong ca");
+    expect(router.state.location.pathname).toBe(AppRoute.InventoryAuditWorkspace);
+    expect(router.state.location.search).toMatchObject({ auditId: "a1", tab: AuditTab.Sales });
+    await visit("Chốt tồn & giao ca");
+    expect(router.state.location.pathname).toBe(AppRoute.InventoryAuditHandover);
     expect(router.state.location.search).toMatchObject({ auditId: "a1" });
     await act(async () => {
       router.history.back();
     });
-    await screen.findByRole("heading", { name: "Tồn đầu ca", level: 1 });
-    expect(router.state.location.search).toMatchObject({ auditId: "a1" });
+    await screen.findByRole("heading", { name: "Kiểm kê & đối chiếu", level: 1 });
+    expect(router.state.location.search).toMatchObject({ auditId: "a1", tab: AuditTab.Sales });
     await act(async () => {
       router.history.forward();
     });
-    await screen.findByRole("heading", { name: "Hàng bán trong ca", level: 1 });
+    await screen.findByRole("heading", { name: "Chốt tồn & giao ca", level: 1 });
     expect(router.state.location.search).toMatchObject({ auditId: "a1" });
   });
-  it("choosing a session on a screen stays on that screen", async () => {
-    const router = mount(AppRoute.InventoryAuditExpected);
+  it("choosing a session on a tab stays on that tab", async () => {
+    const router = mount(`${AppRoute.InventoryAuditWorkspace}?tab=${AuditTab.Expected}`);
     fireEvent.click(await screen.findByLabelText("Phiên giao ca"));
     fireEvent.click(await screen.findByRole("option", { name: /KK-TEST/ }));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ auditId: "a1" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ auditId: "a1", tab: AuditTab.Expected }));
     expect(await screen.findByText("SKU-01")).toBeInTheDocument();
     expect(screen.getByText(/Dự kiến = Đầu ca/)).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(AppRoute.InventoryAuditExpected);
+    expect(router.state.location.pathname).toBe(AppRoute.InventoryAuditWorkspace);
   });
   it("renders a static section heading with peer navigation links", async () => {
     await openSession();
@@ -415,8 +413,8 @@ describe("Kiểm kê và giao ca", () => {
     }
   });
   it("keeps every screen accessible as an icon link when the sidebar is collapsed", async () => {
-    mount(`${AppRoute.InventoryAuditOpening}?auditId=a1`, true);
-    await screen.findByRole("heading", { name: "Tồn đầu ca", level: 1 });
+    mount(`${AppRoute.InventoryAuditWorkspace}?auditId=a1`, true);
+    await screen.findByRole("heading", { name: "Kiểm kê & đối chiếu", level: 1 });
     for (const item of AUDIT_SCREENS)
       expect(screen.getByRole("link", { name: item.label })).toHaveAttribute(
         "href",
@@ -424,23 +422,19 @@ describe("Kiểm kê và giao ca", () => {
       );
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
-  it("opens real API session data and presents all six screens", async () => {
+  it("opens real API session data and switches cleanly across all five workspace tabs", async () => {
     await openSession();
-    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
-    for (const item of AUDIT_SCREENS)
-      expect(screen.getByRole("link", { name: item.label })).toHaveAttribute(
-        "href",
-        `${item.to}?auditId=a1`,
-      );
+    for (const t of AUDIT_WORKSPACE_TABS)
+      expect(screen.getByRole("tab", { name: new RegExp(t.label) })).toBeInTheDocument();
     expect(await screen.findByText("SKU-01")).toBeInTheDocument();
-    await visit("Hàng bán trong ca");
+    await visitTab("Hàng bán trong ca");
     expect(await screen.findByText(/Chưa có giao dịch bán thành công/)).toBeInTheDocument();
-    await visit("Tồn dự kiến cuối ca");
+    await visitTab("Tồn dự kiến cuối ca");
     expect(await screen.findByText(/Dự kiến = Đầu ca/)).toBeInTheDocument();
   });
   it("starts a scan, submits normalized EPCs and requires unsent input to be handled before completing", async () => {
     await openSession();
-    await visit("Quét tồn thực tế cuối ca");
+    await visitTab("Quét tồn thực tế cuối ca");
     fireEvent.click(screen.getByRole("button", { name: "Bắt đầu quét" }));
     const input = await screen.findByLabelText("EPC nhận được");
     fireEvent.change(input, { target: { value: "aaa\naaa" } });
@@ -457,7 +451,7 @@ describe("Kiểm kê và giao ca", () => {
     await waitFor(() =>
       expect(calls.some((c) => c.path.endsWith(`/${AuditAction.Complete}`))).toBe(true),
     );
-    await visit("Xử lý sai lệch");
+    await visitTab("Xử lý sai lệch");
     expect(await screen.findByText("BBB")).toBeInTheDocument();
     await visit("Chốt tồn & giao ca");
     expect(await screen.findByRole("button", { name: /Xác nhận kiểm đếm/ })).toBeDisabled();
@@ -467,7 +461,7 @@ describe("Kiểm kê và giao ca", () => {
     access.permissions = [Permission.AuditsRead];
     await openSession();
     expect(screen.queryByRole("button", { name: /Hủy phiên/ })).not.toBeInTheDocument();
-    await visit("Quét tồn thực tế cuối ca");
+    await visitTab("Quét tồn thực tế cuối ca");
     expect(screen.queryByRole("button", { name: "Bắt đầu quét" })).not.toBeInTheDocument();
   });
   it("closed sessions show the result without editing controls", async () => {
@@ -477,5 +471,112 @@ describe("Kiểm kê và giao ca", () => {
     await visit("Chốt tồn & giao ca");
     expect(await screen.findByText(/Đã hoàn tất bàn giao lúc/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Chốt tồn & giao ca/ })).not.toBeInTheDocument();
+  });
+  it("prioritizes discrepant SKUs, filters handover stock and opens counter/EPC drawer on row click", async () => {
+    detail.audit.status = AuditStatus.Counted;
+    detail.audit.selectedRunId = "r1";
+    detail.lines = [
+      {
+        id: "l-matched",
+        skuId: "sku-matched",
+        skuCode: "SKU-MATCH",
+        productName: "Socola khớp sổ",
+        groupName: "Bánh kẹo",
+        unitName: "Hộp",
+        openingQuantity: 2,
+        receiptQuantity: 0,
+        returnQuantity: 0,
+        soldQuantity: 0,
+        issueQuantity: 0,
+        adjustmentQuantity: 0,
+        expectedQuantity: 2,
+        actualQuantity: 2,
+        differenceQuantity: 0,
+        handoverQuantity: null,
+      },
+      {
+        id: "l-diff",
+        skuId: "sku-diff",
+        skuCode: "SKU-DIFF",
+        productName: "Bánh quy thiếu tem",
+        groupName: "Bánh kẹo",
+        unitName: "Hộp",
+        openingQuantity: 2,
+        receiptQuantity: 0,
+        returnQuantity: 0,
+        soldQuantity: 0,
+        issueQuantity: 0,
+        adjustmentQuantity: 0,
+        expectedQuantity: 2,
+        actualQuantity: 1,
+        differenceQuantity: -1,
+        handoverQuantity: null,
+      },
+    ];
+    detail.tags = [
+      {
+        id: "t1",
+        skuId: "sku-diff",
+        tagId: "tag1",
+        epc: "EPC-DIFF-01",
+        snapshotKind: AuditSnapshot.Expected,
+        lastSeenAt: "2026-11-13T08:50Z",
+        lastSeenLocation: "Quầy Bánh Kẹo",
+        lastSeenDevice: "RFID-01",
+      },
+      {
+        id: "t2",
+        skuId: "sku-diff",
+        tagId: "tag2",
+        epc: "EPC-DIFF-02",
+        snapshotKind: AuditSnapshot.Expected,
+        lastSeenAt: "2026-11-13T08:50Z",
+        lastSeenLocation: "Quầy Rượu Ngoại",
+        lastSeenDevice: "RFID-01",
+      },
+    ];
+    detail.reads = [
+      {
+        id: "rd1",
+        runId: "r1",
+        epc: "EPC-DIFF-01",
+        skuId: "sku-diff",
+        classification: AuditRead.Valid,
+        readCount: 1,
+        firstReadAt: "2026-11-13T09:00Z",
+        lastReadAt: "2026-11-13T09:00Z",
+        areaName: "Quầy Bánh Kẹo",
+      },
+    ];
+    detail.differences = [
+      {
+        id: "df1",
+        runId: "r1",
+        epc: "EPC-DIFF-02",
+        skuId: "sku-diff",
+        kind: AuditDifferenceKind.Missing,
+        status: AuditDifferenceStatus.Resolved,
+        reasonCode: AuditReason.MissedRead,
+        reasonNote: "Khuất góc kệ",
+        lastSeenAt: "2026-11-13T08:50Z",
+        lastSeenLocation: "Quầy Rượu Ngoại",
+        lastSeenDevice: "RFID-01",
+        areaName: "Quầy Rượu Ngoại",
+      },
+    ];
+
+    mount(`${AppRoute.InventoryAuditHandover}?auditId=a1`);
+    await screen.findByText("Chi tiết tồn bàn giao theo SKU");
+
+    const rows = screen.getAllByRole("row");
+    expect(within(rows[1]!).getByText("SKU-DIFF")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("SKU-MATCH")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("SKU-DIFF"));
+    const drawer = await screen.findByRole("dialog", { name: "Bánh quy thiếu tem" });
+    expect(within(drawer).getByText("Phân bổ theo Quầy / Khu vực")).toBeInTheDocument();
+    expect(within(drawer).getByText("Quầy Rượu Ngoại")).toBeInTheDocument();
+    expect(within(drawer).getByText("EPC-DIFF-01")).toBeInTheDocument();
+    expect(within(drawer).getByText("EPC-DIFF-02")).toBeInTheDocument();
   });
 });

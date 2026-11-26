@@ -126,8 +126,8 @@ export function PassportReaderDialog({ open, onClose, onApply }: PassportReaderD
         if (!value) close();
       }}
     >
-      <DialogContent className="max-w-[760px] gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl sm:rounded-3xl">
-        <header className="flex items-center gap-3 border-b border-slate-100 bg-white px-6 py-5 pr-12">
+      <DialogContent className="flex max-h-[90vh] max-w-[760px] flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl sm:rounded-3xl">
+        <header className="shrink-0 flex items-center gap-3 border-b border-slate-100 bg-white px-6 py-5 pr-12">
           <div className="grid size-11 shrink-0 place-items-center rounded-2xl border border-blue-100 bg-blue-50 text-[#1657CB]">
             <ScanLine className="size-5" />
           </div>
@@ -141,7 +141,7 @@ export function PassportReaderDialog({ open, onClose, onApply }: PassportReaderD
           </div>
         </header>
 
-        <div className="grid max-h-[calc(100dvh-12rem)] overflow-y-auto sm:grid-cols-[0.95fr_1.05fr]">
+        <div className="min-h-0 flex-1 grid overflow-y-auto sm:grid-cols-[0.95fr_1.05fr]">
           <section className="relative flex flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_35%,#234b83_0%,#112a50_50%,#0b1c38_100%)] px-6 py-7 text-center text-white sm:min-h-[366px] sm:py-9">
             <div
               className="absolute inset-0 opacity-[0.06] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]"
@@ -279,7 +279,7 @@ export function PassportReaderDialog({ open, onClose, onApply }: PassportReaderD
           </section>
         </div>
 
-        <footer className="flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/80 px-6 py-4">
+        <footer className="shrink-0 flex items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/80 px-6 py-4">
           <Button
             type="button"
             variant="outline"

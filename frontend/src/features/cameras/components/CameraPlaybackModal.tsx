@@ -43,8 +43,8 @@ export function CameraPlaybackModal({ alert, open, onClose }: {
   const camera = cameras.find((item) => item.id === cameraId);
   return (
     <Dialog open={open && !!alert} onOpenChange={(value) => { if (!value) onClose(); }}>
-      <DialogContent className="max-w-[760px] gap-0 overflow-hidden rounded-2xl p-0">
-        <DialogHeader className="border-b border-primary/20 bg-gradient-to-r from-primary/15 via-primary/5 to-card px-5 py-4 pr-12 text-left">
+      <DialogContent className="flex max-h-[90vh] max-w-[760px] flex-col gap-0 overflow-hidden rounded-2xl p-0">
+        <DialogHeader className="shrink-0 border-b border-primary/20 bg-gradient-to-r from-primary/15 via-primary/5 to-card px-5 py-4 pr-12 text-left">
           <div className="flex items-center gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"><Video className="size-5" /></span>
             <div className="min-w-0 space-y-1">
@@ -56,7 +56,7 @@ export function CameraPlaybackModal({ alert, open, onClose }: {
             </div>
           </div>
         </DialogHeader>
-        <div className="max-h-[75vh] overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="px-4 pb-4 pt-3 sm:px-5">
             {!loading && !error && cameras.length > 0 && <div className="mb-3 flex items-center gap-3">
               <label htmlFor="gate-live-camera" className="text-xs font-semibold text-primary">Camera</label>
@@ -80,7 +80,7 @@ export function CameraPlaybackModal({ alert, open, onClose }: {
             <p className="mt-1 break-all font-mono text-xs text-muted-foreground">EPC · {alert.epc}</p>
           </div>}
         </div>
-        <div className="flex justify-end border-t border-border px-5 py-2.5"><Button size="sm" className="rounded-lg px-6 font-semibold shadow-sm" onClick={onClose}>Đóng</Button></div>
+        <div className="shrink-0 flex justify-end border-t border-border px-5 py-2.5"><Button size="sm" className="rounded-lg px-6 font-semibold shadow-sm" onClick={onClose}>Đóng</Button></div>
       </DialogContent>
     </Dialog>
   );

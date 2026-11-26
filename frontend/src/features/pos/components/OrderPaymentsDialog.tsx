@@ -72,8 +72,8 @@ export function OrderPaymentsDialog({ order, open, onOpenChange }: OrderPayments
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl max-h-[88vh] overflow-y-auto sm:rounded-2xl border border-slate-200 shadow-xl p-0 outline-none focus:outline-none focus-visible:outline-none">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-slate-100 bg-slate-50/50">
+      <DialogContent className="flex max-h-[90vh] max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:rounded-2xl border border-slate-200 shadow-xl outline-none focus:outline-none focus-visible:outline-none">
+        <DialogHeader className="shrink-0 px-6 pt-5 pb-4 pr-12 border-b border-slate-100 bg-slate-50/50">
           <div className="flex items-center gap-3">
             <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shrink-0">
               <CreditCard className="size-5" />
@@ -96,7 +96,7 @@ export function OrderPaymentsDialog({ order, open, onOpenChange }: OrderPayments
           </div>
         </DialogHeader>
 
-        <div className="p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-6">
           {loading ? (
             <div className="flex items-center justify-center py-12 text-sm text-muted-foreground gap-2">
               <RefreshCw className="size-4 animate-spin text-primary" />
@@ -190,7 +190,7 @@ export function OrderPaymentsDialog({ order, open, onOpenChange }: OrderPayments
           )}
         </div>
 
-        <DialogFooter className="px-6 py-3 border-t border-slate-100 bg-slate-50/50 flex justify-between items-center sm:justify-between">
+        <DialogFooter className="shrink-0 px-6 py-3 border-t border-slate-100 bg-slate-50/50 flex justify-between items-center sm:justify-between">
           <div className="text-xs text-muted-foreground">
             Tổng cộng: <strong className="text-slate-800">{payments.length}</strong> lần thử thanh toán
           </div>

@@ -38,12 +38,12 @@ export function RfidLookupDialog({ open, onOpenChange }: { open: boolean; onOpen
 
   return (
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setText(""); lookup.reset(); } }}>
-      <DialogContent className={cn("gap-0 p-0", MODAL_WIDTH_CLASS)}>
-        <DialogHeader className="border-b border-border px-6 py-4">
+      <DialogContent className={cn("flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0", MODAL_WIDTH_CLASS)}>
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-12">
           <DialogTitle className="text-base">Tra cứu RFID</DialogTitle>
           <DialogDescription>Nhập hoặc quét mã RFID (mỗi mã một dòng) để xem sản phẩm, trạng thái và vị trí.</DialogDescription>
         </DialogHeader>
-        <div className="max-h-[65vh] space-y-4 overflow-y-auto px-6 py-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           {open && <CarinaReader onEpc={(epc) => setText((current) => [...new Set([...current.split(/[\s,;]+/).filter(Boolean), epc])].join("\n"))} />}
           <div className="space-y-1.5">
             <Label htmlFor="lookup-epc" className="text-xs font-medium text-muted-foreground">Mã RFID ({epcs.length}/{MAX_LOOKUP})</Label>
@@ -65,7 +65,7 @@ export function RfidLookupDialog({ open, onOpenChange }: { open: boolean; onOpen
             </div>
           )}
         </div>
-        <DialogFooter className="items-center border-t border-border px-6 py-3">
+        <DialogFooter className="shrink-0 items-center border-t border-border px-6 py-3">
           <Button type="button" disabled={!canSearch} onClick={search}>
             {lookup.isPending ? <Loader2 className="animate-spin" /> : <Search />}Tra cứu
           </Button>

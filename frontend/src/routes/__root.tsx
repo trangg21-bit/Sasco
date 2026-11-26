@@ -16,7 +16,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppSidebar } from "@/components/app/AppSidebar";
 import { AppHeader } from "@/components/app/AppHeader";
 import { NavigationLoading } from "@/components/app/NavigationLoading";
-import { WorkspaceBoundary, WorkspaceProvider } from "@/components/app/workspace";
+import { WorkspaceBoundary, WorkspaceProvider, useWorkspace } from "@/components/app/workspace";
+import { WorkspaceSelectScreen } from "@/components/app/WorkspaceSelectScreen";
 import { useState } from "react";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/components/app/AuthProvider";
@@ -155,32 +156,44 @@ function RootComponent() {
       <AuthProvider>
         <WorkspaceProvider>
           <TooltipProvider delayDuration={200}>
-            <GateMonitoringProvider>
-              <DeviceManagerProvider>
-                <OnboardingProvider>
-                  <div className="flex min-h-screen w-full bg-background">
-                    <NavigationLoading />
-                    <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
-                    <div
-                      className="relative flex min-w-0 flex-1 flex-col bg-cover bg-[right_top] bg-fixed bg-no-repeat overflow-hidden"
-                      style={{ backgroundImage: `url("${appBg}")` }}
-                    >
-                      <AppHeader />
-                      <main className="relative flex-1 px-6 py-6">
-                        <div className="relative z-10 w-full min-w-0">
-                          <WorkspaceBoundary><Outlet /></WorkspaceBoundary>
-                        </div>
-                      </main>
-                    </div>
-                  </div>
-                  <DeviceManagerModal />
-                </OnboardingProvider>
-              </DeviceManagerProvider>
-            </GateMonitoringProvider>
+            <WorkspaceGate collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
             <Toaster />
           </TooltipProvider>
         </WorkspaceProvider>
       </AuthProvider>
     </QueryClientProvider>
+  );
+}
+
+function WorkspaceGate({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const { entered } = useWorkspace();
+
+  if (!entered) {
+    return <WorkspaceSelectScreen />;
+  }
+
+  return (
+    <GateMonitoringProvider>
+      <DeviceManagerProvider>
+        <OnboardingProvider>
+          <div className="flex min-h-screen w-full bg-background">
+            <NavigationLoading />
+            <AppSidebar collapsed={collapsed} onToggle={onToggle} />
+            <div
+              className="relative flex min-w-0 flex-1 flex-col bg-cover bg-[right_top] bg-fixed bg-no-repeat overflow-hidden"
+              style={{ backgroundImage: `url("${appBg}")` }}
+            >
+              <AppHeader />
+              <main className="relative flex-1 px-6 py-6">
+                <div className="relative z-10 w-full min-w-0">
+                  <WorkspaceBoundary><Outlet /></WorkspaceBoundary>
+                </div>
+              </main>
+            </div>
+          </div>
+          <DeviceManagerModal />
+        </OnboardingProvider>
+      </DeviceManagerProvider>
+    </GateMonitoringProvider>
   );
 }

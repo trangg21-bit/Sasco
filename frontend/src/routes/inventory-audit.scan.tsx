@@ -1,7 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ScanPage } from "@/features/inventory-audits/scan/ScanPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { AuditTab } from "@/constants/inventory-audit.constants";
+import { AppRoute } from "@/lib/admin-api";
 
 export const Route = createFileRoute("/inventory-audit/scan")({
-  head: () => ({ meta: [{ title: "Quét tồn thực tế cuối ca · SASCO Quản lý kho" }] }),
-  component: ScanPage,
+  beforeLoad: ({ search }) => {
+    throw redirect({
+      to: AppRoute.InventoryAuditWorkspace,
+      search: { ...search, tab: AuditTab.Scan },
+      replace: true,
+    });
+  },
 });

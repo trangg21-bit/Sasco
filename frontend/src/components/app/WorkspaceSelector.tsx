@@ -1,41 +1,72 @@
 import { useState } from "react";
-import { Warehouse } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { LayoutGrid, Store, Warehouse } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConfirmDialog } from "@/components/common";
-import { WorkspaceScope } from "@/constants/warehouse.constants";
+import { WarehouseType } from "@/lib/admin-api";
 import { useWorkspace } from "./workspace";
 
 export function WorkspaceSelector() {
-  const { warehouse, warehouses, setWarehouse, loading, saving, lockReason } = useWorkspace();
-  const [pending, setPending] = useState<string | null>(null);
+  const { currentWarehouse, warehouses, leaveWorkspace, loading, saving, lockReason } = useWorkspace();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
   if (!loading && warehouses.length === 0) return null;
-  return <>
-    <div title={lockReason || "Kho/cửa hàng đang làm việc"} className="min-w-0">
-      <Select
-        value={warehouse === WorkspaceScope.Unselected ? "" : warehouse}
-        disabled={loading || saving || warehouses.length < 2 || !!lockReason}
-        onValueChange={value => {
-          if (value === warehouse) return;
-          if (warehouse === WorkspaceScope.Unselected) setWarehouse(value);
-          else setPending(value);
+
+  const isStore = currentWarehouse?.type === WarehouseType.Store;
+
+  return (
+    <>
+      <div className="flex items-center gap-1.5 min-w-0">
+        <div
+          aria-label="Kho/cửa hàng làm việc"
+          title={
+            lockReason ||
+            (currentWarehouse
+              ? `${currentWarehouse.code} · ${currentWarehouse.name}`
+              : "Kho/cửa hàng đang làm việc")
+          }
+          className="flex h-9 max-w-[min(32vw,300px)] min-w-0 items-center gap-2 rounded-full border border-border/70 bg-background px-3.5 text-xs font-semibold text-foreground shadow-2xs"
+        >
+          {isStore ? (
+            <Store className="size-4 shrink-0 text-primary" />
+          ) : (
+            <Warehouse className="size-4 shrink-0 text-primary" />
+          )}
+          <span className="truncate">
+            {loading ? "Đang tải…" : (currentWarehouse?.name ?? "Chưa chọn kho/cửa hàng")}
+          </span>
+        </div>
+
+        {!loading && warehouses.length > 1 && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                disabled={saving || !!lockReason}
+                onClick={() => setConfirmOpen(true)}
+                aria-label="Đổi cửa hàng / kho làm việc"
+                className="grid size-9 shrink-0 place-items-center rounded-full border border-border/70 bg-background text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+              >
+                <LayoutGrid className="size-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              <p className="text-xs">{lockReason || "Đổi cửa hàng / kho làm việc"}</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Đổi kho/cửa hàng làm việc?"
+        description="Bạn sẽ quay về màn hình chọn cửa hàng / kho để chọn điểm làm việc mới. Hãy lưu các thay đổi trước khi chuyển."
+        confirmLabel="Đổi kho/cửa hàng"
+        onOpenChange={setConfirmOpen}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          leaveWorkspace();
         }}
-      >
-        <SelectTrigger aria-label="Kho/cửa hàng làm việc" className="h-9 w-[min(30vw,300px)] min-w-36 bg-background text-xs">
-          <Warehouse className="mr-1 size-4 shrink-0 text-muted-foreground" />
-          <SelectValue placeholder={loading ? "Đang tải…" : "Chọn kho/cửa hàng"} />
-        </SelectTrigger>
-        <SelectContent>
-          {warehouses.map(w => <SelectItem key={w.id} value={w.id}>{w.code} · {w.name}</SelectItem>)}
-        </SelectContent>
-      </Select>
-    </div>
-    <ConfirmDialog
-      open={pending !== null}
-      title="Đổi kho/cửa hàng làm việc?"
-      description="Trang hiện tại sẽ được tải lại theo kho/cửa hàng mới. Hãy lưu các thay đổi trước khi chuyển."
-      confirmLabel="Đổi kho/cửa hàng"
-      onOpenChange={open => { if (!open) setPending(null); }}
-      onConfirm={() => { if (pending) setWarehouse(pending); setPending(null); }}
-    />
-  </>;
+      />
+    </>
+  );
 }

@@ -3,6 +3,8 @@ import { Radio, ShieldAlert } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useAuth } from "@/components/app/AuthProvider";
+import { useWorkspace } from "@/components/app/workspace";
+import { WorkspaceScope } from "@/constants/warehouse.constants";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useMyWarehouses } from "@/hooks/rfid.hooks";
@@ -32,6 +34,7 @@ function useGateMonitorState() {
     return () => { if (epcConsumer.current === consumer) { epcConsumer.current = null; lastVerify.current.clear(); setCapturingEpcs(false); } };
   }, []);
   const auth = useAuth();
+  const { warehouse: workspaceWarehouse } = useWorkspace();
   const canRead = auth.can(Permission.RfidRead, Permission.RfidWrite);
 
   const { data: warehouses = [] } = useMyWarehouses(canRead);
@@ -87,10 +90,15 @@ function useGateMonitorState() {
   // Khởi tạo kho mặc định
   useEffect(() => {
     if (warehouses.length > 0 && !selectedWarehouseId) {
-      // Ưu tiên kho loại 'store' nếu có, hoặc kho đầu tiên
-      setSelectedWarehouseId((current) => current || warehouses[0]!.id);
+      const preferred =
+        workspaceWarehouse &&
+        workspaceWarehouse !== WorkspaceScope.Unselected &&
+        warehouses.some((w) => w.id === workspaceWarehouse)
+          ? workspaceWarehouse
+          : warehouses[0]!.id;
+      setSelectedWarehouseId((current) => current || preferred);
     }
-  }, [warehouses, selectedWarehouseId]);
+  }, [warehouses, selectedWarehouseId, workspaceWarehouse]);
 
   const selectedWarehouse = warehouses.find((w) => w.id === selectedWarehouseId);
 

@@ -35,8 +35,21 @@ const SORTABLE = {
   stockedAt: "t.stocked_at", createdAt: "t.created_at", updatedAt: "t.updated_at",
 };
 
-/** RFID chưa vào kho (không có kho) ai có quyền xem cũng thấy; RFID trong kho chỉ thấy ở kho được gán. */
-const visible = (param: number) => `(t.warehouse_id IS NULL OR t.warehouse_id = ANY($${param}::uuid[]))`;
+/** Kho gắn trực tiếp hoặc kho cuối cùng của thẻ (từ vị trí gần nhất / phiếu nhập). */
+const OWNER_JOINS = `
+  LEFT JOIN sasco.inventory_tag_locations itl_owner ON itl_owner.tag_id = t.id
+  LEFT JOIN sasco.receipt_lines rl_owner ON rl_owner.id = t.receipt_line_id
+  LEFT JOIN sasco.receipts rec_owner ON rec_owner.id = rl_owner.receipt_id`;
+const OWNER_WAREHOUSE = `COALESCE(t.warehouse_id, itl_owner.warehouse_id, rec_owner.warehouse_id)`;
+const OWNER_WAREHOUSE_SUBQUERY = `COALESCE(
+  t.warehouse_id,
+  (SELECT itl_w.warehouse_id FROM sasco.inventory_tag_locations itl_w WHERE itl_w.tag_id = t.id),
+  (SELECT rec.warehouse_id FROM sasco.receipt_lines rl JOIN sasco.receipts rec ON rec.id = rl.receipt_id WHERE rl.id = t.receipt_line_id)
+)`;
+
+/** Thẻ "Mới tạo" chưa gắn kho nào ai có quyền xem cũng thấy; mọi thẻ đã gắn/phát sinh kho chỉ thấy ở kho được gán. */
+const visible = (param: number) =>
+  `((t.status = '${RfidStatus.Created}' AND ${OWNER_WAREHOUSE_SUBQUERY} IS NULL) OR ${OWNER_WAREHOUSE_SUBQUERY} = ANY($${param}::uuid[]))`;
 
 /** EPC ngẫu nhiên 96 bit (24 ký tự hex in hoa). Trùng (xác suất cực nhỏ) được bắt bởi UNIQUE và tạo lại. */
 const newEpc = () => randomBytes(12).toString("hex").toUpperCase();
@@ -50,19 +63,20 @@ export class RfidService {
 
   async list(actor: SessionUser, query: RfidListQuery): Promise<Page<RfidTagView>> {
     const values: unknown[] = [actor.warehouseIds];
-    const where = [visible(1)];
-    const add = (sql: string, value: unknown) => { values.push(value); where.push(sql.replace("?", `$${values.length}`)); };
+    const where = [`((t.status = '${RfidStatus.Created}' AND ${OWNER_WAREHOUSE} IS NULL) OR ${OWNER_WAREHOUSE} = ANY($1::uuid[]))`];
+    const add = (sql: string, value: unknown) => { values.push(value); where.push(sql.replaceAll("?", `$${values.length}`)); };
     if (query.q) add("t.epc ILIKE ?", likeContains(query.q));
     if (query.skuId) add("t.sku_id = ?", query.skuId);
     if (query.status) add("t.status = ?", query.status);
-    // RFID imported by SKU has no warehouse until it is stocked or assigned.
-    // Keep those unassigned tags visible in the selected workspace warehouse.
-    if (query.warehouseId) add("(t.warehouse_id = ? OR t.warehouse_id IS NULL)", query.warehouseId);
+    // Thẻ thuộc kho đang chọn (kể cả đã bán/thất lạc/vô hiệu tại kho đó) hoặc thẻ Mới tạo chưa gán kho nào.
+    if (query.warehouseId) {
+      add(`(${OWNER_WAREHOUSE} = ? OR (t.status = '${RfidStatus.Created}' AND ${OWNER_WAREHOUSE} IS NULL))`, query.warehouseId);
+    }
     if (query.labelTemplateId) add("t.label_template_id = ?", query.labelTemplateId);
     const clause = where.join(" AND ");
-    const total = Number((await this.db.pool.query(`SELECT count(*) FROM sasco.rfid_tags t WHERE ${clause}`, values)).rows[0].count);
+    const total = Number((await this.db.pool.query(`SELECT count(*) FROM sasco.rfid_tags t ${OWNER_JOINS} WHERE ${clause}`, values)).rows[0].count);
     const rows = (await this.db.pool.query(
-      `${SELECT} WHERE ${clause} ORDER BY ${orderBy(query.sorting, SORTABLE, "t.created_at DESC")}, t.id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+      `${SELECT} ${OWNER_JOINS} WHERE ${clause} ORDER BY ${orderBy(query.sorting, SORTABLE, "t.created_at DESC")}, t.id LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
       [...values, query.pageSize, offsetOf(query.page, query.pageSize)],
     )).rows as RfidTagView[];
     return { items: rows, total, page: query.page, pageSize: query.pageSize };
@@ -471,6 +485,18 @@ export class RfidService {
     return items;
   }
 
+  /** Lưu lại kho gần nhất trước khi xóa warehouse_id trên thẻ (sold/lost/void) để bộ lọc theo kho vẫn bám đúng cửa hàng/kho. */
+  private async rememberLastWarehouse(client: PoolClient, tagId: string, warehouseId: string | null, actorId: string) {
+    if (!warehouseId) return;
+    await client.query(
+      `INSERT INTO sasco.inventory_tag_locations(tag_id, warehouse_id, area_id, last_seen_at, device_code, created_by, updated_by)
+       VALUES ($1, $2, NULL, now(), 'MANUAL', $3, $3)
+       ON CONFLICT (tag_id) DO UPDATE
+       SET warehouse_id = excluded.warehouse_id, last_seen_at = excluded.last_seen_at, device_code = excluded.device_code, updated_by = $3`,
+      [tagId, warehouseId, actorId],
+    );
+  }
+
   async changeStatus(actor: SessionUser, id: string, input: ChangeStatusInput): Promise<RfidTagView> {
     return this.db.transaction(async client => {
       const current = await client.query(
@@ -491,6 +517,7 @@ export class RfidService {
           `UPDATE sasco.rfid_tags SET status = $2, warehouse_id = $3, stocked_at = COALESCE(stocked_at, now()), ${updateAudit(4)} WHERE id = $1`,
           [id, input.status, target, actor.id]);
       } else {
+        await this.rememberLastWarehouse(client, id, warehouseId, actor.id);
         await client.query(
           `UPDATE sasco.rfid_tags SET status = $2, warehouse_id = NULL, void_reason = COALESCE($3::varchar, void_reason), ${updateAudit(4)} WHERE id = $1`,
           [id, input.status, input.status === RfidStatus.Void ? input.reason ?? null : null, actor.id]);
@@ -564,6 +591,10 @@ export class RfidService {
           targetWarehouseId = null;
           targetVoidReason = null;
         }
+      }
+
+      if (row.warehouseId && targetWarehouseId === null) {
+        await this.rememberLastWarehouse(client, id, row.warehouseId, actor.id);
       }
 
       await client.query(

@@ -143,8 +143,8 @@ export function GenerateRfidDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] max-w-xl flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-12">
           <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
             <Tag className="size-5 text-primary" />
             Tạo mã RFID
@@ -154,7 +154,7 @@ export function GenerateRfidDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
           {/* Lựa chọn phương thức tạo RFID */}
           <div className="grid grid-cols-2 gap-2 p-1 bg-muted/60 rounded-lg border border-border/70">
             <button
@@ -343,7 +343,7 @@ export function GenerateRfidDialog({
           </div>
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-border">
+        <DialogFooter className="shrink-0 gap-2 sm:gap-0 border-t border-border px-6 py-3">
           <Button
             type="button"
             variant="outline"

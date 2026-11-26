@@ -255,9 +255,9 @@ export function BoardingPassScannerDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-2xl">
+      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 p-0 overflow-hidden sm:rounded-2xl border border-slate-200 shadow-2xl">
         {/* Header chuẩn SASCO */}
-        <div className="flex items-center justify-between border-b border-slate-200/90 bg-slate-50/70 px-6 py-4.5 pr-14">
+        <div className="shrink-0 flex items-center justify-between border-b border-slate-200/90 bg-slate-50/70 px-6 py-4.5 pr-14">
           <div className="flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-blue-50 text-[#1657CB] border border-blue-100 shadow-xs">
               <Barcode className="size-5" />
@@ -277,7 +277,7 @@ export function BoardingPassScannerDialog({
         </div>
 
         {/* Thân popup */}
-        <div className="p-6 space-y-5 bg-white max-h-[75vh] overflow-y-auto">
+        <div className="min-h-0 flex-1 p-6 space-y-5 bg-white overflow-y-auto">
           {/* Vùng quét mô phỏng máy đọc barcode */}
           <div className="relative overflow-hidden rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 p-6 text-white border border-slate-800 shadow-inner flex flex-col items-center justify-center min-h-[170px]">
             {/* Hiệu ứng tia laser đỏ quét mã */}
@@ -373,7 +373,7 @@ export function BoardingPassScannerDialog({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between">
+        <div className="shrink-0 px-6 py-4 bg-slate-50/80 border-t border-slate-200 flex items-center justify-between">
           <Button
             type="button"
             variant="outline"

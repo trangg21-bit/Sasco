@@ -167,12 +167,13 @@ export function ProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={value => { if (!value) setDraftName(null); onOpenChange(value); }}>
-      <DialogContent className="max-w-xl gap-0 overflow-y-auto p-0 [&>button]:z-10 [&>button]:text-primary-foreground [&>button]:opacity-90">
+      <DialogContent className="flex max-h-[90vh] max-w-xl flex-col gap-0 overflow-hidden p-0 [&>button]:z-10 [&>button]:text-primary-foreground [&>button]:opacity-90">
         <DialogTitle className="sr-only">Thông tin cá nhân</DialogTitle>
         <DialogDescription className="sr-only">
           Xem thông tin tài khoản, cập nhật họ tên hiển thị và ảnh đại diện.
         </DialogDescription>
 
+        <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="relative h-28 shrink-0 overflow-hidden bg-primary">
           <div className="absolute -right-12 -top-20 size-56 rounded-full bg-white/10" />
           <div className="absolute -bottom-16 left-1/3 size-44 rounded-full bg-white/[0.07]" />
@@ -273,6 +274,7 @@ export function ProfileDialog({
               <span className="sr-only">Đang tải</span>
             </div>
           )}
+        </div>
         </div>
       </DialogContent>
     </Dialog>

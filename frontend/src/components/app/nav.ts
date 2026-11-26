@@ -14,27 +14,18 @@ import {
   Shapes,
   Ruler,
   FolderTree,
-  Boxes,
-  ShoppingBag,
-  ScanLine,
-  TriangleAlert,
   LockKeyhole,
   ShieldAlert,
   Video,
   ShoppingCart,
   Receipt,
-  CreditCard,
 } from "lucide-react";
 import { AppRoute, Permission } from "@/lib/admin-api";
 import { NavGroupKey, NavSection } from "./nav-groups";
 import { AUDIT_SCREENS, AuditTab } from "@/constants/inventory-audit.constants";
 
 const auditIcons = {
-  [AuditTab.Opening]: Boxes,
-  [AuditTab.Sales]: ShoppingBag,
-  [AuditTab.Expected]: ClipboardCheck,
-  [AuditTab.Scan]: ScanLine,
-  [AuditTab.Differences]: TriangleAlert,
+  [AuditTab.Workspace]: ClipboardCheck,
   [AuditTab.Handover]: LockKeyhole,
 } as const;
 
@@ -91,6 +82,11 @@ const unlistedPageTitles: Record<string, string> = {
   [AppRoute.Reports]: "Báo cáo",
   [AppRoute.Skus]: "Quản lý SKU",
   [AppRoute.PosPayments]: "Nhật ký thanh toán",
+  [AppRoute.InventoryAuditOpening]: "Kiểm kê & đối chiếu",
+  [AppRoute.InventoryAuditSales]: "Kiểm kê & đối chiếu",
+  [AppRoute.InventoryAuditExpected]: "Kiểm kê & đối chiếu",
+  [AppRoute.InventoryAuditScan]: "Kiểm kê & đối chiếu",
+  [AppRoute.InventoryAuditDifferences]: "Kiểm kê & đối chiếu",
 };
 
 export const pageTitle = (path: string) =>

@@ -206,7 +206,7 @@ export function AdminPage({ resource }: { resource: AdminResource }) {
           name: entity.name,
           code: entity.code,
           detail: entity.type === WarehouseType.Warehouse ? "Kho" : "Cửa hàng",
-          scope: entity.address,
+          scope: [entity.airport, entity.terminal, entity.address].filter(Boolean).join(" · ") || "—",
           status: entity.active ? StatusLabel.Active : AdminStatus.Suspended,
           entity,
         }));
@@ -550,6 +550,14 @@ interface FormState {
   endTime: string;
   type: AdminWarehouse["type"];
   address: string;
+  airport: string;
+  terminal: string;
+  customsCode: string;
+  capacity: string;
+  operatingHours: string;
+  managerId: string;
+  phone: string;
+  warehouseEmail: string;
 }
 function EntityEditor({
   resource,
@@ -587,11 +595,19 @@ function EntityEditor({
     userIds: group?.userIds ?? warehouse?.userIds ?? [],
     permissions: group?.permissions ?? [],
     code: shift?.code ?? warehouse?.code ?? "",
-    description: group?.description ?? shift?.description ?? "",
+    description: group?.description ?? shift?.description ?? warehouse?.description ?? "",
     startTime: shift?.startTime ?? "",
     endTime: shift?.endTime ?? "",
     type: warehouse?.type ?? WarehouseType.Warehouse,
     address: warehouse?.address ?? "",
+    airport: warehouse?.airport ?? "",
+    terminal: warehouse?.terminal ?? "",
+    customsCode: warehouse?.customsCode ?? "",
+    capacity: warehouse?.capacity ?? "",
+    operatingHours: warehouse?.operatingHours ?? "",
+    managerId: warehouse?.managerId ?? FilterValue.None,
+    phone: warehouse?.phone ?? "",
+    warehouseEmail: warehouse?.email ?? "",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -652,6 +668,15 @@ function EntityEditor({
           code: form.code,
           type: form.type,
           address: form.address,
+          airport: form.airport,
+          terminal: form.terminal,
+          customsCode: form.customsCode,
+          capacity: form.capacity,
+          operatingHours: form.operatingHours,
+          managerId: form.managerId === FilterValue.None ? null : form.managerId,
+          phone: form.phone,
+          email: form.warehouseEmail,
+          description: form.description,
           active: form.active,
           userIds: form.userIds,
         };
@@ -679,8 +704,13 @@ function EntityEditor({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
+      <DialogContent
+        className={cn(
+          "flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0",
+          resource === AdminResource.Warehouses ? "sm:max-w-5xl" : "sm:max-w-2xl",
+        )}
+      >
+        <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-12">
           <DialogTitle>
             {readOnly ? entity!.name : `${entity ? "Chỉnh sửa" : "Thêm"} ${info.single}`}
           </DialogTitle>
@@ -688,7 +718,8 @@ function EntityEditor({
             {readOnly ? `Chi tiết ${info.single}` : info.description}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-5">
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <fieldset
             disabled={busy || readOnly}
             className={cn(
@@ -824,7 +855,7 @@ function EntityEditor({
                   </Field>
                 )}
               </>
-            ) : (
+            ) : resource === AdminResource.Warehouses ? null : (
               <Field label="Tên *" id="entity-name">
                 <Input
                   id="entity-name"
@@ -835,7 +866,7 @@ function EntityEditor({
                 />
               </Field>
             )}
-            {(resource === AdminResource.Shifts || resource === AdminResource.Warehouses) && (
+            {resource === AdminResource.Shifts && (
               <Field label="Mã *" id="entity-code">
                 <Input
                   id="entity-code"
@@ -903,27 +934,143 @@ function EntityEditor({
             )}
             {resource === AdminResource.Warehouses && (
               <>
-                <Field label="Loại *" id="entity-type">
-                  <Select
-                    disabled={readOnly || busy}
-                    value={form.type}
-                    onValueChange={(v) => set("type", v as FormState["type"])}
-                  >
-                    <SelectTrigger id="entity-type">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={WarehouseType.Warehouse}>Kho</SelectItem>
-                      <SelectItem value={WarehouseType.Store}>Cửa hàng</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field label="Địa chỉ" id="entity-address">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Field label="Tên *" id="entity-name">
+                    <Input
+                      id="entity-name"
+                      required
+                      maxLength={150}
+                      value={form.name}
+                      onChange={(e) => set("name", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Mã *" id="entity-code">
+                    <Input
+                      id="entity-code"
+                      required
+                      maxLength={30}
+                      pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,29}"
+                      placeholder="Chữ A–Z, số, - và _"
+                      value={form.code}
+                      onChange={(e) => set("code", e.target.value.toUpperCase())}
+                    />
+                  </Field>
+                  <Field label="Loại *" id="entity-type">
+                    <Select
+                      disabled={readOnly || busy}
+                      value={form.type}
+                      onValueChange={(v) => set("type", v as FormState["type"])}
+                    >
+                      <SelectTrigger id="entity-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={WarehouseType.Warehouse}>Kho</SelectItem>
+                        <SelectItem value={WarehouseType.Store}>Cửa hàng</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field label="Sân bay" id="entity-airport">
+                    <Input
+                      id="entity-airport"
+                      maxLength={150}
+                      placeholder="VD: Cảng HKQT Tân Sơn Nhất (SGN)"
+                      value={form.airport}
+                      onChange={(e) => set("airport", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Khu vực / Nhà ga" id="entity-terminal">
+                    <Input
+                      id="entity-terminal"
+                      maxLength={150}
+                      placeholder="VD: Nhà ga T2 - Ga đi quốc tế"
+                      value={form.terminal}
+                      onChange={(e) => set("terminal", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Mã hải quan / Địa điểm lưu giữ" id="entity-customs-code">
+                    <Input
+                      id="entity-customs-code"
+                      maxLength={50}
+                      placeholder="VD: 02CI012"
+                      value={form.customsCode}
+                      onChange={(e) => set("customsCode", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Diện tích / Sức chứa" id="entity-capacity">
+                    <Input
+                      id="entity-capacity"
+                      maxLength={100}
+                      placeholder="VD: 250 m² hoặc 5.000 sản phẩm"
+                      value={form.capacity}
+                      onChange={(e) => set("capacity", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Giờ hoạt động" id="entity-operating-hours">
+                    <Input
+                      id="entity-operating-hours"
+                      maxLength={100}
+                      placeholder="VD: 05:00 - 23:30 hoặc 24/7"
+                      value={form.operatingHours}
+                      onChange={(e) => set("operatingHours", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Người phụ trách / Thủ kho" id="entity-manager">
+                    <Select
+                      disabled={readOnly || busy}
+                      value={form.managerId}
+                      onValueChange={(v) => set("managerId", v)}
+                    >
+                      <SelectTrigger id="entity-manager">
+                        <SelectValue placeholder="Chọn người phụ trách" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={FilterValue.None}>— Chưa gán —</SelectItem>
+                        {data.users.map((u) => (
+                          <SelectItem key={u.id} value={u.id}>
+                            {u.name} · {u.email}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field label="Số điện thoại" id="entity-phone">
+                    <Input
+                      id="entity-phone"
+                      maxLength={30}
+                      placeholder="VD: 028 3848 5678"
+                      value={form.phone}
+                      onChange={(e) => set("phone", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Email liên hệ" id="entity-warehouse-email">
+                    <Input
+                      id="entity-warehouse-email"
+                      type="email"
+                      maxLength={255}
+                      placeholder="VD: chmt-t2@sasco.com.vn"
+                      value={form.warehouseEmail}
+                      onChange={(e) => set("warehouseEmail", e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Địa chỉ" id="entity-address">
+                    <Input
+                      id="entity-address"
+                      maxLength={500}
+                      placeholder="Địa chỉ chi tiết..."
+                      value={form.address}
+                      onChange={(e) => set("address", e.target.value)}
+                    />
+                  </Field>
+                </div>
+                <Field label="Mô tả / Ghi chú" id="entity-warehouse-description">
                   <Textarea
-                    id="entity-address"
-                    maxLength={500}
-                    value={form.address}
-                    onChange={(e) => set("address", e.target.value)}
+                    id="entity-warehouse-description"
+                    maxLength={1000}
+                    rows={2}
+                    placeholder="Quy định bảo quản, đặc thù hàng hóa hoặc ghi chú vận hành..."
+                    value={form.description}
+                    onChange={(e) => set("description", e.target.value)}
                   />
                 </Field>
               </>
@@ -967,7 +1114,8 @@ function EntityEditor({
               {error}
             </p>
           )}
-          <DialogFooter>
+          </div>
+          <DialogFooter className="shrink-0 border-t border-border px-6 py-3">
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
               {readOnly ? "Đóng" : "Hủy"}
             </Button>

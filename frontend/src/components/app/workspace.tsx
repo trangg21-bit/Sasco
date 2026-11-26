@@ -3,12 +3,58 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "./AuthProvider";
 import { api, getErrorMessage, HttpMethod, QueryKey, type AuthStatus } from "@/lib/admin-api";
-import { WarehouseQueryKey, WarehouseRoute, WorkspaceScope } from "@/constants/warehouse.constants";
+import {
+  WarehouseQueryKey,
+  WarehouseRoute,
+  WorkspaceScope,
+  WorkspaceStorageKey,
+} from "@/constants/warehouse.constants";
 import type { AssignedWarehouse } from "@/types/warehouse.types";
+
+type SessionWorkspace = { userId: string; warehouseId: string };
+
+function readSessionWorkspace(userId?: string): string | null {
+  if (!userId || typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(WorkspaceStorageKey.Session);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SessionWorkspace>;
+    return parsed.userId === userId && typeof parsed.warehouseId === "string"
+      ? parsed.warehouseId
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionWorkspace(userId: string, warehouseId: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      WorkspaceStorageKey.Session,
+      JSON.stringify({ userId, warehouseId } satisfies SessionWorkspace),
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function clearSessionWorkspace() {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(WorkspaceStorageKey.Session);
+  } catch {
+    // ignore
+  }
+}
 
 type Ctx = {
   warehouse: string;
+  currentWarehouse: AssignedWarehouse | null;
   warehouses: AssignedWarehouse[];
+  entered: boolean;
+  enterWorkspace: (w: string) => void;
+  leaveWorkspace: () => void;
   setWarehouse: (w: string) => void;
   lockReason: string;
   setLockReason: (reason: string) => void;
@@ -23,6 +69,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const client = useQueryClient();
   const [selection, setSelection] = useState({ userId: user?.id, warehouse: WorkspaceScope.Unselected as string });
+  const [enteredState, setEnteredState] = useState<{ userId: string | undefined; warehouseId: string | null }>(() => ({
+    userId: user?.id,
+    warehouseId: readSessionWorkspace(user?.id),
+  }));
   const [lock, setLock] = useState({ userId: user?.id, reason: "" });
   const query = useQuery({
     queryKey: [WarehouseQueryKey.Assigned, WarehouseRoute.Profile, user?.id],
@@ -30,10 +80,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     enabled: !!user,
   });
   const warehouses = useMemo(() => (query.data ?? []).filter(w => user?.warehouseIds.includes(w.id)), [query.data, user?.warehouseIds]);
+  const sessionWarehouseId = enteredState.userId === user?.id
+    ? enteredState.warehouseId
+    : readSessionWorkspace(user?.id);
+  const entered = !!user && !!sessionWarehouseId && warehouses.some(w => w.id === sessionWarehouseId);
+
   const selectedId = selection.userId === user?.id && warehouses.some(w => w.id === selection.warehouse)
-    ? selection.warehouse : user?.preferredWarehouseId;
-  const warehouse = warehouses.find(w => w.id === selectedId)?.id
-    ?? (warehouses.length === 1 ? warehouses[0].id : WorkspaceScope.Unselected);
+    ? selection.warehouse
+    : entered
+      ? sessionWarehouseId
+      : user?.preferredWarehouseId;
+  const currentWarehouse: AssignedWarehouse | null =
+    warehouses.find(w => w.id === selectedId)
+    ?? (warehouses.length === 1 ? (warehouses[0] ?? null) : null);
+  const warehouse = currentWarehouse?.id ?? WorkspaceScope.Unselected;
   const lockReason = lock.userId === user?.id ? lock.reason : "";
   const setLockReason = useCallback((reason: string) => {
     setLock({ userId: user?.id, reason });
@@ -50,16 +110,35 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           : current,
       );
       setSelection({ userId, warehouse: targetId });
+      writeSessionWorkspace(userId, targetId);
+      setEnteredState({ userId, warehouseId: targetId });
     },
     onError: error => toast.error(`Không lưu được kho/cửa hàng. ${getErrorMessage(error)}`),
   });
+  const enterWorkspace = useCallback((value: string) => {
+    if (!user || saveWarehouse.isPending || !warehouses.some(w => w.id === value)) return;
+    writeSessionWorkspace(user.id, value);
+    setEnteredState({ userId: user.id, warehouseId: value });
+    setSelection({ userId: user.id, warehouse: value });
+    if (value !== user.preferredWarehouseId) {
+      saveWarehouse.mutate({ userId: user.id, warehouseId: value });
+    }
+  }, [user, saveWarehouse, warehouses]);
+  const leaveWorkspace = useCallback(() => {
+    if (lockReason) {
+      toast.error(lockReason);
+      return;
+    }
+    clearSessionWorkspace();
+    setEnteredState({ userId: user?.id, warehouseId: null });
+  }, [lockReason, user?.id]);
   const setWarehouse = useCallback((value: string) => {
     if (!user || lockReason || saveWarehouse.isPending || value === warehouse || !warehouses.some(w => w.id === value)) return;
     saveWarehouse.mutate({ userId: user.id, warehouseId: value });
   }, [user, lockReason, saveWarehouse, warehouse, warehouses]);
   return (
     <WorkspaceContext.Provider value={{
-      warehouse, warehouses, setWarehouse, lockReason,
+      warehouse, currentWarehouse, warehouses, entered, enterWorkspace, leaveWorkspace, setWarehouse, lockReason,
       setLockReason,
       loading: query.isLoading, saving: saveWarehouse.isPending, error: query.isError, retry: () => { void query.refetch(); },
     }}>

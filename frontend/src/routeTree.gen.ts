@@ -42,6 +42,7 @@ import { Route as InventoryAuditOpeningRouteImport } from './routes/inventory-au
 import { Route as InventoryAuditSalesRouteImport } from './routes/inventory-audit.sales'
 import { Route as InventoryAuditScanRouteImport } from './routes/inventory-audit.scan'
 import { Route as InventoryAuditSessionsRouteImport } from './routes/inventory-audit.sessions'
+import { Route as InventoryAuditWorkspaceRouteImport } from './routes/inventory-audit.workspace'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -209,6 +210,11 @@ const InventoryAuditSessionsRoute = InventoryAuditSessionsRouteImport.update({
   path: '/sessions',
   getParentRoute: () => InventoryAuditRoute,
 } as any)
+const InventoryAuditWorkspaceRoute = InventoryAuditWorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
+  getParentRoute: () => InventoryAuditRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -243,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/inventory-audit/sales': typeof InventoryAuditSalesRoute
   '/inventory-audit/scan': typeof InventoryAuditScanRoute
   '/inventory-audit/sessions': typeof InventoryAuditSessionsRoute
+  '/inventory-audit/workspace': typeof InventoryAuditWorkspaceRoute
   '/inventory-audit/': typeof InventoryAuditIndexRoute
 }
 export interface FileRoutesByTo {
@@ -277,6 +284,7 @@ export interface FileRoutesByTo {
   '/inventory-audit/sales': typeof InventoryAuditSalesRoute
   '/inventory-audit/scan': typeof InventoryAuditScanRoute
   '/inventory-audit/sessions': typeof InventoryAuditSessionsRoute
+  '/inventory-audit/workspace': typeof InventoryAuditWorkspaceRoute
   '/inventory-audit': typeof InventoryAuditIndexRoute
 }
 export interface FileRoutesById {
@@ -313,6 +321,7 @@ export interface FileRoutesById {
   '/inventory-audit/sales': typeof InventoryAuditSalesRoute
   '/inventory-audit/scan': typeof InventoryAuditScanRoute
   '/inventory-audit/sessions': typeof InventoryAuditSessionsRoute
+  '/inventory-audit/workspace': typeof InventoryAuditWorkspaceRoute
   '/inventory-audit/': typeof InventoryAuditIndexRoute
 }
 export interface FileRouteTypes {
@@ -350,6 +359,7 @@ export interface FileRouteTypes {
     | '/inventory-audit/sales'
     | '/inventory-audit/scan'
     | '/inventory-audit/sessions'
+    | '/inventory-audit/workspace'
     | '/inventory-audit/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -384,6 +394,7 @@ export interface FileRouteTypes {
     | '/inventory-audit/sales'
     | '/inventory-audit/scan'
     | '/inventory-audit/sessions'
+    | '/inventory-audit/workspace'
     | '/inventory-audit'
   id:
     | '__root__'
@@ -419,6 +430,7 @@ export interface FileRouteTypes {
     | '/inventory-audit/sales'
     | '/inventory-audit/scan'
     | '/inventory-audit/sessions'
+    | '/inventory-audit/workspace'
     | '/inventory-audit/'
   fileRoutesById: FileRoutesById
 }
@@ -683,6 +695,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InventoryAuditSessionsRouteImport
       parentRoute: typeof InventoryAuditRoute
     }
+    '/inventory-audit/workspace': {
+      id: '/inventory-audit/workspace'
+      path: '/workspace'
+      fullPath: '/inventory-audit/workspace'
+      preLoaderRoute: typeof InventoryAuditWorkspaceRouteImport
+      parentRoute: typeof InventoryAuditRoute
+    }
   }
 }
 
@@ -694,6 +713,7 @@ interface InventoryAuditRouteChildren {
   InventoryAuditSalesRoute: typeof InventoryAuditSalesRoute
   InventoryAuditScanRoute: typeof InventoryAuditScanRoute
   InventoryAuditSessionsRoute: typeof InventoryAuditSessionsRoute
+  InventoryAuditWorkspaceRoute: typeof InventoryAuditWorkspaceRoute
   InventoryAuditIndexRoute: typeof InventoryAuditIndexRoute
 }
 
@@ -705,6 +725,7 @@ const InventoryAuditRouteChildren: InventoryAuditRouteChildren = {
   InventoryAuditSalesRoute: InventoryAuditSalesRoute,
   InventoryAuditScanRoute: InventoryAuditScanRoute,
   InventoryAuditSessionsRoute: InventoryAuditSessionsRoute,
+  InventoryAuditWorkspaceRoute: InventoryAuditWorkspaceRoute,
   InventoryAuditIndexRoute: InventoryAuditIndexRoute,
 }
 

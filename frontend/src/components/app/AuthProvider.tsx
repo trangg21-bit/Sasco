@@ -52,6 +52,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { clearSessionWorkspace } from "./workspace";
 
 interface AuthContextValue {
   user: SessionUser | null;
@@ -110,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const expire = () => {
+      clearSessionWorkspace();
       client.removeQueries({ queryKey: [QueryKey.Admin] });
       client.setQueryData<AuthStatus>([QueryKey.Auth], { needsSetup: false, user: null });
     };
@@ -118,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [client]);
   const logout = async () => {
     await api(ApiRoute.Logout, HttpMethod.Post);
+    clearSessionWorkspace();
     client.removeQueries({ queryKey: [QueryKey.Admin] });
     client.setQueryData<AuthStatus>([QueryKey.Auth], { needsSetup: false, user: null });
   };

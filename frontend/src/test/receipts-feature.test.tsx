@@ -5,10 +5,12 @@ import { toast } from "sonner";
 
 import { ReceiptApi, receiptPath, ReceiptAction } from "@/constants/receipt.constants";
 import { SkuOptionsRoute } from "@/constants/sku.constants";
-import { WarehouseRoute } from "@/constants/warehouse.constants";
+import { WarehouseRoute, WorkspaceScope } from "@/constants/warehouse.constants";
 import { ReceiptPage } from "@/features/receipts";
 import { ReceiptStatus } from "@/types/receipt.types";
 
+const workspace = vi.hoisted(() => ({ warehouse: "all" }));
+vi.mock("@/components/app/workspace", () => ({ useWorkspace: () => workspace }));
 vi.mock("@/features/rfid-gate/gate-monitoring-context", () => ({ useGateMonitoring: () => ({ connected: true, connect: vi.fn(), captureEpcs: () => () => {} }) }));
 
 vi.mock("@/components/app/AuthProvider", () => ({ useAuth: () => ({ can: () => true, user: null }) }));
@@ -65,7 +67,7 @@ const openRowMenu = async (index: number) => {
 };
 
 let backendState: ReturnType<typeof mockApi>;
-beforeEach(() => { calls.length = 0; backendState = mockApi(); });
+beforeEach(() => { workspace.warehouse = WorkspaceScope.Unselected; calls.length = 0; backendState = mockApi(); });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("Quản lý phiếu nhập", () => {

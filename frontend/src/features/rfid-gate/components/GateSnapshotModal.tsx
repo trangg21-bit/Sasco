@@ -105,8 +105,8 @@ export function GateSnapshotModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-[820px] gap-0 overflow-hidden rounded-2xl p-0 border-slate-200">
-        <DialogHeader className="border-b border-border bg-slate-900 px-5 py-3.5 pr-12 text-left text-white">
+      <DialogContent className="flex max-h-[90vh] max-w-[820px] flex-col gap-0 overflow-hidden rounded-2xl p-0 border-slate-200">
+        <DialogHeader className="shrink-0 border-b border-border bg-slate-900 px-5 py-3.5 pr-12 text-left text-white">
           <div className="flex items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-sky-500/20 text-sky-400 border border-sky-500/30">
               <Camera className="size-5" />
@@ -130,7 +130,7 @@ export function GateSnapshotModal({
           </div>
         </DialogHeader>
 
-        <div className="p-4 sm:p-5 bg-slate-950 flex flex-col items-center">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-950 flex flex-col items-center">
           {/* Khung hiển thị ảnh CCTV Snapshot */}
           <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl flex items-center justify-center">
             <img
@@ -202,7 +202,7 @@ export function GateSnapshotModal({
           </div>
         </div>
 
-        <div className="border-t border-slate-200 bg-slate-50 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="shrink-0 border-t border-slate-200 bg-slate-50 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="text-[11px] text-slate-500">
             Ảnh lưu trữ chứng cứ an ninh tự động ghi lại khi thẻ RFID kích hoạt cổng.
           </div>

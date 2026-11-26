@@ -40,7 +40,7 @@ function SessionManagementContent({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const navigate = useNavigate();
   const chooseSession = (auditId?: string) =>
-    void navigate({ to: AppRoute.InventoryAuditOpening, search: { auditId } });
+    void navigate({ to: AppRoute.InventoryAuditWorkspace, search: { auditId } });
   const [dialog, setDialog] = useState<typeof AuditDialog.Create | null>(null);
   const [cancellingSession, setCancellingSession] = useState<{ id: string; code: string } | null>(null);
   const selectedWarehouse = options.warehouses.find(
