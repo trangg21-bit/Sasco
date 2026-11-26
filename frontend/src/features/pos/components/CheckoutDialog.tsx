@@ -78,9 +78,11 @@ export function CheckoutDialog({
   const [qrImage, setQrImage] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [cardNumber, setCardNumber] = useState("");
+  const [cardError, setCardError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [timeLeft, setTimeLeft] = useState(90);
   const settledRef = useRef(false);
+  const attemptFailedRef = useRef(false);
   const clickTimeoutRef = useRef<number | null>(null);
 
   // Reset khi dialog mở
@@ -91,8 +93,10 @@ export function CheckoutDialog({
       setQrData(undefined);
       setQrImage(null);
       setCardNumber("");
+      setCardError(null);
       setWorking(false);
       settledRef.current = false;
+      attemptFailedRef.current = false;
     }
   }, [open]);
 
@@ -163,7 +167,7 @@ export function CheckoutDialog({
       });
     }, 1000);
     return () => clearInterval(interval);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, step]);
 
   const handleStartQr = async () => {
@@ -183,6 +187,8 @@ export function CheckoutDialog({
 
   const handleStartCard = async () => {
     setWorking(true);
+    setCardError(null);
+    attemptFailedRef.current = false;
     try {
       const res = await onStartPayment("card");
       if (!res) return;
@@ -195,29 +201,53 @@ export function CheckoutDialog({
   };
 
   const handleCardResolve = useCallback(
-    async (success: boolean, reason?: string) => {
+    async (success: boolean, reason?: string, stayOnCardScreen = false) => {
       if (settledRef.current || !attemptId) return;
       settledRef.current = true;
       setWorking(true);
       try {
-        await onSimulate(attemptId, success, reason);
+        let activeAttemptId = attemptId;
+        if (attemptFailedRef.current) {
+          if (!success && !stayOnCardScreen) {
+            setStep("select");
+            return;
+          }
+          const restarted = await onStartPayment("card");
+          if (!restarted) {
+            settledRef.current = false;
+            return;
+          }
+          activeAttemptId = restarted.attemptId;
+          setAttemptId(restarted.attemptId);
+          setAttemptAmount(restarted.amount);
+          attemptFailedRef.current = false;
+        }
+        await onSimulate(activeAttemptId, success, reason);
         if (success) {
+          setCardError(null);
           setStep("processing");
           setTimeout(() => setStep("success"), 1200);
+        } else if (stayOnCardScreen) {
+          attemptFailedRef.current = true;
+          settledRef.current = false;
+          setCardError(reason ?? "Thanh toán thẻ không thành công.");
         } else {
           setStep("select");
         }
+      } catch {
+        settledRef.current = false;
       } finally {
         setWorking(false);
       }
     },
-    [attemptId, onSimulate],
+    [attemptId, onSimulate, onStartPayment],
   );
 
   const handleCardConfirm = async () => {
+    setCardError(null);
     const clean = cardNumber.replace(/\s+/g, "");
     if (clean.endsWith("0002") || clean === "4000000000000002") {
-      await handleCardResolve(false, "Thẻ bị từ chối (Lỗi số dư hoặc hạn mức giao dịch)");
+      await handleCardResolve(false, "Thẻ bị từ chối (Lỗi số dư hoặc hạn mức giao dịch)", true);
     } else {
       await handleCardResolve(true);
     }
@@ -226,11 +256,13 @@ export function CheckoutDialog({
   const handleTitleClick = () => {
     if (clickTimeoutRef.current) window.clearTimeout(clickTimeoutRef.current);
     clickTimeoutRef.current = window.setTimeout(() => {
+      setCardError(null);
       setCardNumber("4111 1111 1111 1111");
     }, 250);
   };
   const handleTitleDoubleClick = () => {
     if (clickTimeoutRef.current) window.clearTimeout(clickTimeoutRef.current);
+    setCardError(null);
     setCardNumber("4111 1111 1111 0002");
   };
 
@@ -247,7 +279,7 @@ export function CheckoutDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="max-w-[520px] p-0 overflow-hidden sm:rounded-2xl border-0 shadow-2xl">
+      <DialogContent className="w-[95vw] max-w-[720px] sm:max-w-[720px] p-0 overflow-hidden sm:rounded-2xl border-0 shadow-2xl">
         {/* ─── BƯỚC 1: Chọn phương thức ─── */}
         {step === "select" && (
           <div className="bg-white flex flex-col">
@@ -441,20 +473,22 @@ export function CheckoutDialog({
               <DialogDescription className="sr-only">Thanh toán thành công</DialogDescription>
             </div>
 
-            <div className="flex-1 grid grid-cols-2 gap-4 px-6 pb-4 items-center">
-              {/* Trái: nhắc nhở */}
-              <div className="flex flex-col items-center gap-3 text-center bg-white/40 rounded-2xl p-4">
-                <div className="size-14 rounded-xl bg-white/60 flex items-center justify-center">
-                  <Smartphone className="size-8 text-slate-700" />
+            <div className="flex-1 grid grid-cols-2 gap-4 px-6 pb-5 items-stretch">
+              {/* Trái: chú ý tới nhân viên */}
+              <div className="flex flex-col items-center justify-center gap-3 text-center bg-white/75 rounded-2xl border border-amber-200 p-5 shadow-2xs">
+                <div className="size-12 rounded-xl bg-amber-50 border border-amber-200/70 flex items-center justify-center">
+                  <AlertCircle className="size-6 text-amber-600" />
                 </div>
-                <p className="text-xs font-semibold text-slate-700 leading-relaxed">
-                  Đừng quên mang theo điện thoại và biên lai của bạn
-                </p>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-slate-700 leading-relaxed">
+                    Nhắc nhở khách mang đủ sản phẩm và giấy tờ trước khi rời cửa hàng.
+                  </p>
+                </div>
               </div>
 
-              {/* Phải: check */}
-              <div className="flex flex-col items-center gap-3 text-center">
-                <CheckCircle className="size-16 text-emerald-600 stroke-[1.5]" />
+              {/* Phải: check thanh toán hoàn tất */}
+              <div className="flex flex-col items-center justify-center gap-3 text-center bg-white/85 rounded-2xl border border-emerald-300 p-5 shadow-2xs">
+                <CheckCircle className="size-14 text-emerald-600 stroke-[1.5]" />
                 <p className="text-base font-black text-slate-900">Thanh Toán Hoàn Tất</p>
               </div>
             </div>
@@ -474,12 +508,21 @@ export function CheckoutDialog({
               </Button>
               <Button
                 type="button"
+                variant="outline"
                 size="sm"
-                className="flex-1 text-xs bg-[#1657CB] hover:bg-[#1249AF] text-white font-bold"
+                className="flex-1 text-xs bg-white/60 hover:bg-white border-slate-300"
                 onClick={() => {
                   onClose();
-                  onNewOrder?.();
+                  onReceiptOpen("receipt");
                 }}
+              >
+                In biên lai
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="flex-1 text-xs bg-[#1657CB] hover:bg-[#1249AF] text-white font-bold"
+                onClick={onClose}
               >
                 Hoàn tất
               </Button>
@@ -511,8 +554,8 @@ export function CheckoutDialog({
               </div>
               <div
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-medium border whitespace-nowrap transition-colors ${isCardWarningTime
-                    ? "bg-rose-50 text-rose-700 border-rose-200 animate-pulse"
-                    : "bg-blue-50 text-[#1657CB] border-blue-200/70"
+                  ? "bg-rose-50 text-rose-700 border-rose-200 animate-pulse"
+                  : "bg-blue-50 text-[#1657CB] border-blue-200/70"
                   }`}
               >
                 <Clock className="size-3.5 shrink-0" />
@@ -521,6 +564,15 @@ export function CheckoutDialog({
             </div>
 
             <div className="p-6 space-y-4 bg-white">
+              {cardError && (
+                <div role="alert" className="flex items-start gap-2.5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                  <AlertCircle className="size-4 shrink-0 text-rose-600 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-rose-900">Thanh toán bị từ chối</p>
+                    <p className="mt-0.5">{cardError}</p>
+                  </div>
+                </div>
+              )}
               {isCardWarningTime && (
                 <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
                   <AlertCircle className="size-4 shrink-0 text-amber-600" />
@@ -588,7 +640,10 @@ export function CheckoutDialog({
                 <Input
                   id="card-number"
                   value={cardNumber}
-                  onChange={(e) => setCardNumber(e.target.value)}
+                  onChange={(e) => {
+                    setCardNumber(e.target.value);
+                    if (cardError) setCardError(null);
+                  }}
                   className="font-mono text-sm h-10 tracking-wider"
                   placeholder="VD: 4111 1111 1111 1111"
                   autoFocus
@@ -602,7 +657,7 @@ export function CheckoutDialog({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => void handleCardResolve(false, "Thu ngân hủy giao dịch quẹt thẻ")}
+                onClick={() => void handleCardResolve(false, "Thu ngân hủy giao dịch quẹt thẻ", false)}
                 disabled={working}
                 className="text-xs gap-1.5"
               >

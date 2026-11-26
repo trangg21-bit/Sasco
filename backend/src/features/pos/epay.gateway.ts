@@ -143,7 +143,10 @@ export class EpayGateway {
       channelCode: "03",
       paymentMethod: "04",
     }, tokenResponse.token);
-    if (Number(response.errorCode) !== 0) throw new BadGatewayException(response.errorDesc ?? "EPAY không tạo được đơn thanh toán.");
+    if (Number(response.errorCode) !== 0) {
+      const desc = response.errorDesc ? ` (${response.errorCode}: ${response.errorDesc})` : "";
+      throw new BadGatewayException(`Cổng thanh toán EPAY không tạo được đơn QR${desc}. Vui lòng thử lại hoặc dùng Thẻ ngân hàng.`);
+    }
     return response;
   }
 

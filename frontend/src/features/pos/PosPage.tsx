@@ -60,16 +60,25 @@ export function PosPage() {
   const [confirmHoldToSwitchOpen, setConfirmHoldToSwitchOpen] = useState(false);
   const [pendingTargetOrderId, setPendingTargetOrderId] = useState<string | null>(null);
 
+  const currentOrderId = pos.order?.id;
   const refreshDraftCount = useCallback(() => {
     if (!activeWarehouseId) return;
-    api<{ total: number }>(`/pos/orders?status=draft&warehouseId=${activeWarehouseId}&pageSize=1`)
-      .then((res) => setDraftCount(res.total || 0))
+    api<{ items: { id: string }[]; total: number }>(
+      `/pos/orders?status=draft&warehouseId=${activeWarehouseId}&pageSize=50`,
+    )
+      .then((res) => {
+        const items = res.items ?? [];
+        const count = currentOrderId
+          ? items.filter((o) => o.id !== currentOrderId).length
+          : res.total || items.length;
+        setDraftCount(count);
+      })
       .catch(() => {});
-  }, [activeWarehouseId]);
+  }, [activeWarehouseId, currentOrderId]);
 
   useEffect(() => {
     refreshDraftCount();
-  }, [refreshDraftCount, pos.order?.status]);
+  }, [refreshDraftCount, pos.order?.id, pos.order?.status]);
 
   useEffect(() => {
     if (!activeWarehouseId) return;

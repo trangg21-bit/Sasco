@@ -101,14 +101,16 @@ export function DraftOrdersModal({
       const res = await api<{ items: DraftOrderListItem[]; total: number }>(
         `/pos/orders?status=draft&warehouseId=${warehouseId}&pageSize=50&sorting=updatedAt:desc`,
       );
-      setOrders(res.items || []);
-      onDraftCountChange?.(res.total || res.items?.length || 0);
+      const allItems = res.items || [];
+      const items = currentOrderId ? allItems.filter((o) => o.id !== currentOrderId) : allItems;
+      setOrders(items);
+      onDraftCountChange?.(items.length);
     } catch {
       toast.error("Không thể tải danh sách đơn lưu nháp");
     } finally {
       setLoading(false);
     }
-  }, [warehouseId, onDraftCountChange]);
+  }, [warehouseId, currentOrderId, onDraftCountChange]);
 
   useEffect(() => {
     if (open) {
