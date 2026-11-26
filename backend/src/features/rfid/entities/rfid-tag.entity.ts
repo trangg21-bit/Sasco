@@ -1,15 +1,16 @@
 import { AuditEntity } from "../../../common/entities";
 
-export const RfidStatus = { Created: "created", InStock: "in_stock", Sold: "sold", Lost: "lost", Void: "void" } as const;
+export const RfidStatus = { Created: "created", InStock: "in_stock", OnShelf: "on_shelf", Sold: "sold", Lost: "lost", Void: "void" } as const;
 export type RfidStatusValue = typeof RfidStatus[keyof typeof RfidStatus];
 
-/** Các chuyển trạng thái được phép làm thủ công qua API: gồm 5 trạng thái (Mới tạo, Trong kho, Đã bán, Thất lạc, Ngưng sử dụng). */
+/** Các chuyển trạng thái được phép làm thủ công qua API: gồm 6 trạng thái. */
 export const RFID_TRANSITIONS: Record<RfidStatusValue, readonly RfidStatusValue[]> = {
-  [RfidStatus.Created]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
-  [RfidStatus.InStock]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
-  [RfidStatus.Lost]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
-  [RfidStatus.Sold]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
-  [RfidStatus.Void]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.Created]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.OnShelf, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.InStock]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.OnShelf, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.OnShelf]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.OnShelf, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.Lost]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.OnShelf, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.Sold]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.OnShelf, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
+  [RfidStatus.Void]: [RfidStatus.Created, RfidStatus.InStock, RfidStatus.OnShelf, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void],
 };
 
 /** Bảng `sasco.rfid_tags`. */

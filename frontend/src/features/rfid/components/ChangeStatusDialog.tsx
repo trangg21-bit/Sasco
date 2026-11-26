@@ -24,7 +24,7 @@ export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
         change.mutate({
           id: tag.id,
           status,
-          ...(status === RfidStatus.InStock ? { warehouseId: String(v["warehouseId"]) } : {}),
+          ...(status === RfidStatus.InStock || status === RfidStatus.OnShelf ? { warehouseId: String(v["warehouseId"]) } : {}),
           ...(status === RfidStatus.Void ? { reason: String(v["reason"]) } : {}),
         });
       }}
@@ -54,10 +54,10 @@ export function ChangeStatusDialog({ tag, onClose, warehouses, onDone }: {
             key: "warehouseId",
             type: "select",
             label: "Kho nhận",
-            required: (v) => v["status"] === RfidStatus.InStock,
+            required: (v) => v["status"] === RfidStatus.InStock || v["status"] === RfidStatus.OnShelf,
             placeholder: "Chọn kho",
             options: warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })),
-            hidden: (v) => v["status"] !== RfidStatus.InStock,
+            hidden: (v) => v["status"] !== RfidStatus.InStock && v["status"] !== RfidStatus.OnShelf,
             validation: { errorMessage: "Chọn kho" },
           },
           {

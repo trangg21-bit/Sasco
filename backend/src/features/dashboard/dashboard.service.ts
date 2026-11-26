@@ -144,12 +144,12 @@ export class DashboardService {
   private async rfid(scope: unknown[]): Promise<DashboardRfid> {
     const rows = (await this.db.pool.query(
       `SELECT t.status, count(*)::int AS n FROM sasco.rfid_tags t
-       WHERE t.status <> 'in_stock' OR (t.warehouse_id = ANY($1::uuid[]) AND ($2::uuid IS NULL OR t.warehouse_id = $2::uuid))
+       WHERE t.status NOT IN ('in_stock', 'on_shelf') OR (t.warehouse_id = ANY($1::uuid[]) AND ($2::uuid IS NULL OR t.warehouse_id = $2::uuid))
        GROUP BY t.status`,
       scope,
     )).rows as { status: string; n: number }[];
     const n = (status: string) => rows.find(r => r.status === status)?.n ?? 0;
-    return { created: n("created"), inStock: n("in_stock"), sold: n("sold"), lost: n("lost"), void: n("void") };
+    return { created: n("created"), inStock: n("in_stock") + n("on_shelf"), sold: n("sold"), lost: n("lost"), void: n("void") };
   }
 
   private async valueByGroup(scope: unknown[]): Promise<DashboardValueGroup[]> {

@@ -17,6 +17,7 @@ export interface LocationReceipt {
   id: string;
   code: string;
   warehouseId: string;
+  status?: string;
 }
 export interface LocationArea {
   id: string;
@@ -27,7 +28,7 @@ export interface LocationArea {
 
 export function checkLocation(row: LocationRow, warehouseId: string, areaId: string) {
   if (!row.tag) return LocationCheck.Unknown;
-  if (row.tag.status !== RfidStatus.InStock) return LocationCheck.NotInStock;
+  if (row.tag.status !== RfidStatus.InStock && row.tag.status !== RfidStatus.OnShelf) return LocationCheck.NotInStock;
   if (row.tag.warehouseId !== warehouseId) return LocationCheck.WrongWarehouse;
   if (areaId && row.tag.areaId === areaId) return LocationCheck.AlreadyPlaced;
   return LocationCheck.Ready;

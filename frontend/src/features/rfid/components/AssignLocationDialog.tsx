@@ -7,11 +7,20 @@ import { EpcScanInput } from "@/components/app/EpcScanInput";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useAssignLocation } from "@/hooks/rfid.hooks";
 import { getErrorMessage } from "@/lib/admin-api";
 import { rfidService } from "@/services/rfid.service";
 import { receiptService } from "@/services/receipt.service";
 import { RFID_STATUS_LABEL } from "@/constants/rfid.constants";
+import { ReceiptStatus } from "@/types/receipt.types";
 import type { AssignedWarehouse } from "@/types/warehouse.types";
 import type { RfidTag } from "@/types/rfid.types";
 import {
@@ -79,6 +88,8 @@ function LocationWorkspace({
   const [loading, setLoading] = useState(!!receipt || !!tags?.length);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [shelfModalOpen, setShelfModalOpen] = useState(false);
+  const [pendingAreaId, setPendingAreaId] = useState("");
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [scanRevision, setScanRevision] = useState(0);
@@ -127,12 +138,15 @@ function LocationWorkspace({
     onDone();
     onClose();
   });
+  const isReceiptCompleted = receipt?.status === ReceiptStatus.Completed;
   const availableAreas = areas.filter((a) => a.warehouseId === warehouseId);
   const areaNames = new Map(availableAreas.map((area) => [area.id, area.name]));
   const warehouse = warehouses.find((w) => w.id === warehouseId);
   const eligible = rows.filter((r) => checkLocation(r, warehouseId, "") === LocationCheck.Ready);
   const invalid = rows.filter((r) => checkLocation(r, warehouseId, "") !== LocationCheck.Ready);
-  const selected = new Set(eligible.filter((r) => selection?.has(r.epc) ?? true).map((r) => r.epc));
+  const selected = isReceiptCompleted
+    ? new Set<string>()
+    : new Set(eligible.filter((r) => selection?.has(r.epc) ?? true).map((r) => r.epc));
   const ready = eligible.filter((r) => destinations.has(r.epc) &&
     checkLocation(r, warehouseId, destinations.get(r.epc)!) === LocationCheck.Ready);
   const shelfCounts = new Map<string, number>();
@@ -238,35 +252,37 @@ function LocationWorkspace({
   };
 
   return (
-    <ViewDialog
-      open
-      onOpenChange={(value) => !value && !blocked && onClose()}
-      className="max-w-5xl"
-      config={{
-        title: "Phân khu RFID",
-        subtitle: receipt
-          ? `Đưa hàng lên kệ · Phiếu ${receipt.code}`
-          : "Đưa hàng đã nhập kho vào quầy/kệ để kiểm kê theo khu vực",
-        data: {},
-        actions: [
-          {
-            key: LocationAction.Save,
-            label: `Xếp ${ready.length} sản phẩm vào quầy/kệ`,
-            icon: <MapPin />,
-            disabled: () =>
-              blocked ||
-              !!optionsError ||
-              !warehouse ||
-              [...shelfCounts.keys()].some((area) => !areaNames.has(area)) ||
-              !ready.length ||
-              invalid.length > 0 ||
-              !!error,
-            onClick: () => void submit(),
-          },
-        ],
-        content: (
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
+    <>
+      <ViewDialog
+        open
+        onOpenChange={(value) => !value && !blocked && onClose()}
+        className="max-w-5xl"
+        config={{
+          title: "Phân khu RFID",
+          subtitle: receipt
+            ? `Đưa hàng lên kệ · Phiếu ${receipt.code}`
+            : "Đưa hàng đã nhập kho vào quầy/kệ để kiểm kê theo khu vực",
+          data: {},
+          actions: isReceiptCompleted
+            ? []
+            : [
+                {
+                  key: LocationAction.Save,
+                  label: `Xếp ${ready.length} sản phẩm vào quầy/kệ`,
+                  icon: <MapPin />,
+                  disabled: () =>
+                    blocked ||
+                    !!optionsError ||
+                    !warehouse ||
+                    [...shelfCounts.keys()].some((area) => !areaNames.has(area)) ||
+                    !ready.length ||
+                    invalid.length > 0 ||
+                    !!error,
+                  onClick: () => void submit(),
+                },
+              ],
+          content: (
+            <div className="space-y-4">
               <div className="space-y-1.5">
                 <label htmlFor="location-warehouse" className="text-sm font-medium">
                   Kho / cửa hàng
@@ -284,27 +300,15 @@ function LocationWorkspace({
                   placeholder="Chọn kho đang chứa hàng"
                 />
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="location-area" className="text-sm font-medium">
-                  Quầy / kệ đích
-                </label>
-                <ComboSelect
-                  id="location-area"
-                  value=""
-                  disabled={blocked || !selected.size}
-                  onChange={(v) => chooseShelf(String(v ?? ""))}
-                  options={availableAreas.map((a) => ({
-                    value: a.id,
-                    label: `${a.code} · ${a.name}`,
-                  }))}
-                  placeholder="Chọn vị trí đặt hàng"
-                />
-              </div>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Tích các món muốn xếp chung, rồi chọn kệ đích. Lặp lại cho từng kệ.
-              Đối chiếu EPC trên tem trước khi lưu.
-            </p>
+              {isReceiptCompleted ? (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  Phiếu nhập đã ở trạng thái <strong>Hoàn tất</strong>, không thể gán hoặc thay đổi vị trí quầy/kệ nữa.
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Tích các sản phẩm ở bảng dưới rồi bấm &quot;Gán vào kệ&quot; để chọn quầy/kệ đích tạm thời. Lặp lại cho từng kệ, sau đó bấm nút &quot;Xếp sản phẩm vào quầy/kệ&quot; để lưu vào hệ thống.
+                </p>
+              )}
             {!!optionsError && (
               <p role="alert" className="text-sm text-destructive">
                 Không tải được danh sách kho/quầy/kệ: {getErrorMessage(optionsError)}
@@ -332,13 +336,15 @@ function LocationWorkspace({
                 </Button>
               </div>
             )}
-            <EpcScanInput
-              autoScan
-              hideControls
-              key={scanRevision}
-              onScan={(epc) => add(epc)}
-              disabled={loading || saving || assign.isPending}
-            />
+            {!isReceiptCompleted && (
+              <EpcScanInput
+                autoScan
+                hideControls
+                key={scanRevision}
+                onScan={(epc) => add(epc)}
+                disabled={loading || saving || assign.isPending}
+              />
+            )}
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <StatusBadge status={`${rows.length} món trong danh sách`} tone="neutral" />
               <StatusBadge status={`${selected.size} đang tích`} tone="neutral" />
@@ -349,7 +355,7 @@ function LocationWorkspace({
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={blocked}
+                    disabled={blocked || isReceiptCompleted}
                     onClick={() => remove(invalid.map((r) => r.epc))}
                   >
                     Gỡ thẻ không hợp lệ
@@ -357,6 +363,21 @@ function LocationWorkspace({
                 </>
               )}
               {busy && <span className="text-muted-foreground">Đang đối chiếu…</span>}
+              {!isReceiptCompleted && selected.size > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={blocked || !warehouseId || !availableAreas.length}
+                  onClick={() => {
+                    setPendingAreaId("");
+                    setShelfModalOpen(true);
+                  }}
+                  className="ml-auto gap-1.5"
+                >
+                  <MapPin className="size-3.5" />
+                  Gán vào kệ ({selected.size})
+                </Button>
+              )}
             </div>
             <div className="max-h-72 overflow-auto rounded-xl border border-border">
               <DataTable minWidth={640}>
@@ -364,7 +385,7 @@ function LocationWorkspace({
                   <tr>
                     <Th>
                       <Checkbox aria-label="Chọn tất cả món hợp lệ"
-                        disabled={blocked || !eligible.length}
+                        disabled={blocked || isReceiptCompleted || !eligible.length}
                         checked={selected.size === eligible.length && eligible.length > 0 ? true : selected.size ? "indeterminate" : false}
                         onCheckedChange={(checked) => selectRows(eligible.map((row) => row.epc), checked === true)} />
                     </Th>
@@ -403,7 +424,7 @@ function LocationWorkspace({
                         <tr key={row.epc}>
                           <td>
                             <Checkbox aria-label={`Chọn EPC ${row.epc}`} checked={selected.has(row.epc)}
-                              disabled={blocked || (check !== LocationCheck.Ready && check !== LocationCheck.AlreadyPlaced)}
+                              disabled={blocked || isReceiptCompleted || (check !== LocationCheck.Ready && check !== LocationCheck.AlreadyPlaced)}
                               onCheckedChange={(checked) => selectRows([row.epc], checked === true)} />
                           </td>
                           <td>
@@ -446,7 +467,7 @@ function LocationWorkspace({
                               size="sm"
                               variant="ghost"
                               aria-label={`Gỡ EPC ${row.epc}`}
-                              disabled={blocked}
+                              disabled={blocked || isReceiptCompleted}
                               onClick={() => remove([row.epc])}
                             >
                               <Trash2 />
@@ -475,6 +496,57 @@ function LocationWorkspace({
           </div>
         ),
       }}
-    />
+      />
+      <Dialog
+        open={shelfModalOpen}
+        onOpenChange={(v) => {
+          setShelfModalOpen(v);
+          if (!v) setPendingAreaId("");
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+              <MapPin className="size-4 text-primary" />
+              Chọn quầy / kệ đích
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Gán tạm {selected.size} sản phẩm đã chọn vào quầy / kệ đích. Bấm &quot;Xếp sản phẩm vào quầy/kệ&quot; sau đó để lưu chính thức.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <label htmlFor="popup-location-area" className="text-sm font-medium">
+              Quầy / kệ đích <span className="text-destructive">*</span>
+            </label>
+            <ComboSelect
+              id="popup-location-area"
+              value={pendingAreaId}
+              onChange={(v) => setPendingAreaId(String(v ?? ""))}
+              options={availableAreas.map((a) => ({
+                value: a.id,
+                label: `${a.code} · ${a.name}`,
+              }))}
+              placeholder="Chọn vị trí đặt hàng"
+            />
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button type="button" variant="outline" onClick={() => setShelfModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              disabled={!pendingAreaId}
+              onClick={() => {
+                chooseShelf(pendingAreaId);
+                setPendingAreaId("");
+                setShelfModalOpen(false);
+              }}
+            >
+              Xác nhận
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

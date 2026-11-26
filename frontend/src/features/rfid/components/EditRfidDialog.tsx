@@ -65,7 +65,10 @@ export function EditRfidDialog({
         const tplRaw = String(v["labelTemplateId"] ?? "");
         const labelTemplateId = tplRaw === "" ? null : tplRaw;
         const status = v["status"] as RfidStatus;
-        const warehouseId = status === RfidStatus.InStock ? (String(v["warehouseId"] ?? "") || null) : null;
+        const warehouseId =
+          status === RfidStatus.InStock || status === RfidStatus.OnShelf
+            ? (String(v["warehouseId"] ?? "") || null)
+            : null;
         const voidReason = status === RfidStatus.Void ? (String(v["voidReason"] ?? "").trim() || null) : null;
 
         update.mutate({
@@ -141,14 +144,14 @@ export function EditRfidDialog({
             key: "warehouseId",
             type: "select",
             label: "Kho hiện tại",
-            required: (v) => v["status"] === RfidStatus.InStock,
-            hidden: (v) => v["status"] !== RfidStatus.InStock,
+            required: (v) => v["status"] === RfidStatus.InStock || v["status"] === RfidStatus.OnShelf,
+            hidden: (v) => v["status"] !== RfidStatus.InStock && v["status"] !== RfidStatus.OnShelf,
             options: warehouseOptions,
             layout: { columns: 12 },
             validation: {
               custom: (v, all) => {
-                if (all["status"] === RfidStatus.InStock && (!v || String(v).trim() === "")) {
-                  return "Vui lòng chọn kho khi trạng thái là Trong kho";
+                if ((all["status"] === RfidStatus.InStock || all["status"] === RfidStatus.OnShelf) && (!v || String(v).trim() === "")) {
+                  return "Vui lòng chọn kho khi trạng thái là Trong kho hoặc Trên kệ/Chưa bán";
                 }
                 return null;
               },

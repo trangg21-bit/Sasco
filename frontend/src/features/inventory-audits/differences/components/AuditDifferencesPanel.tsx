@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, Eye, FilePlus2, ShieldAlert, SlidersHorizontal, Video, X } from "lucide-react";
+import { Check, Eye, ShieldAlert, SlidersHorizontal, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   CommonTable,
@@ -44,7 +44,7 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
   const [filters, setFilters] = useState<FilterValues>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<
-    typeof AuditDialog.Resolve | typeof AuditDialog.Evidence | typeof AuditDialog.Adjust | null
+    typeof AuditDialog.Resolve | typeof AuditDialog.Adjust | null
   >(null);
   const [viewId, setViewId] = useState<string | null>(null);
   const [evidenceAlert, setEvidenceAlert] = useState<RfidGateAlertView | null>(null);
@@ -53,6 +53,7 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
   const adjTableRef = useRef<CommonTableHandle<AdjustmentRow>>(null);
   const [selectedDifferences, setSelectedDifferences] = useState<AuditDifference[]>([]);
   const [batchResolveOpen, setBatchResolveOpen] = useState(false);
+  const [batchAdjustOpen, setBatchAdjustOpen] = useState(false);
   const [selectedAdjustments, setSelectedAdjustments] = useState<AdjustmentRow[]>([]);
   const [batchDecision, setBatchDecision] = useState<
     typeof AuditDecision.Approve | typeof AuditDecision.Reject | null
@@ -92,8 +93,18 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
     return "—";
   };
 
+  const effectiveAdjustment = (id: string) =>
+    detail.adjustments.some((x) => x.discrepancyId === id && x.status !== AuditAdjustment.Rejected);
+  const canAdjust = (d: AuditDifference) =>
+    [AuditDifferenceKind.Missing, AuditDifferenceKind.Unexpected].includes(
+      d.kind as typeof AuditDifferenceKind.Missing | typeof AuditDifferenceKind.Unexpected,
+    ) &&
+    d.status === AuditDifferenceStatus.Accepted &&
+    !effectiveAdjustment(d.id);
+
   const rows = differences.filter(
     (d) =>
+      !effectiveAdjustment(d.id) &&
       (!filters["status"] || d.status === filters["status"]) &&
       [d.epc, skuName(d.skuId), getWarehouse(d), getArea(d)].some((v) =>
         v.toLocaleLowerCase().includes(q),
@@ -102,120 +113,162 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
   const selected = differences.find((d) => d.id === selectedId);
   const viewed = detail.differences.find((d) => d.id === viewId);
   const editable = a.status === AuditStatus.Reconciling && auth.can(Permission.AuditsWrite);
+  const adjustableSelected = selectedDifferences.filter(canAdjust);
   const open = (d: AuditDifference, mode: NonNullable<typeof dialog>) => {
     setSelectedId(d.id);
     setDialog(mode);
   };
-  const effectiveAdjustment = (id: string) =>
-    detail.adjustments.some((x) => x.discrepancyId === id && x.status !== AuditAdjustment.Rejected);
+  const hasAnyEvidence = (values: FormValues) =>
+    Boolean(
+      String(values["sourceSystem"] ?? "").trim() ||
+        String(values["sourceId"] ?? "").trim() ||
+        String(values["occurredAt"] ?? "").trim() ||
+        String(values["evidenceNote"] ?? "").trim(),
+    );
+
+  const resolveFields = (defaults?: AuditDifference): FormConfig["fields"] => [
+    {
+      key: "reasonCode",
+      label: "Nguyên nhân",
+      type: "select",
+      required: true,
+      defaultValue: defaults?.reasonCode ?? undefined,
+      options: Object.entries(AUDIT_REASON_LABEL).map(([value, label]) => ({
+        value,
+        label,
+      })),
+    },
+    {
+      key: "reasonNote",
+      label: "Diễn giải",
+      type: "textarea",
+      defaultValue: defaults?.reasonNote ?? "",
+      validation: {
+        maxLength: 1000,
+        custom: (v, values) =>
+          values["reasonCode"] === AuditReason.Other && !String(v ?? "").trim()
+            ? "Cần mô tả nguyên nhân khác."
+            : null,
+      },
+    },
+    {
+      key: "sourceType",
+      label: "Loại chứng cứ (Không bắt buộc)",
+      type: "select",
+      defaultValue: AuditEvidence.GateAlert,
+      options: [
+        { value: AuditEvidence.GateAlert, label: "Cảnh báo cổng" },
+        { value: AuditEvidence.Sale, label: "Giao dịch bán" },
+        { value: AuditEvidence.Receipt, label: "Phiếu nhập" },
+        { value: AuditEvidence.Note, label: "Ghi nhận kiểm tra" },
+      ],
+    },
+    {
+      key: "sourceSystem",
+      label: "Hệ thống nguồn (Không bắt buộc)",
+      type: "text",
+      validation: {
+        maxLength: 50,
+        custom: (v, values) =>
+          hasAnyEvidence(values) && !String(v ?? "").trim()
+            ? "Nhập hệ thống nguồn khi bổ sung chứng cứ."
+            : null,
+      },
+    },
+    {
+      key: "sourceId",
+      label: "Mã cảnh báo / chứng từ (Không bắt buộc)",
+      type: "text",
+      validation: {
+        maxLength: 100,
+        custom: (v, values) =>
+          hasAnyEvidence(values) && !String(v ?? "").trim()
+            ? "Nhập mã cảnh báo / chứng từ khi bổ sung chứng cứ."
+            : null,
+      },
+    },
+    {
+      key: "occurredAt",
+      label: "Thời điểm sự kiện (Không bắt buộc)",
+      type: "datetime",
+      validation: {
+        custom: (v, values) =>
+          hasAnyEvidence(values) && !String(v ?? "").trim()
+            ? "Chọn thời điểm sự kiện khi bổ sung chứng cứ."
+            : null,
+      },
+    },
+    {
+      key: "evidenceNote",
+      label: "Kết quả tra cứu (Không bắt buộc)",
+      type: "textarea",
+      validation: {
+        maxLength: 1000,
+        custom: (v, values) =>
+          hasAnyEvidence(values) && !String(v ?? "").trim()
+            ? "Nhập kết quả tra cứu khi bổ sung chứng cứ."
+            : null,
+      },
+    },
+  ];
+
   const config: FormConfig =
     dialog === AuditDialog.Resolve
       ? {
-          title: "Xác nhận nguyên nhân chênh lệch",
-          description: selected?.epc ?? "",
+          title: "Ghi nguyên nhân & chứng cứ",
+          description: `${selected?.epc ?? ""} · Phần chứng cứ không bắt buộc nhập.`,
           submitLabel: "Lưu nguyên nhân",
+          fields: resolveFields(selected),
+        }
+      : {
+          title: "Đề nghị điều chỉnh tồn",
+          description: `${selected?.epc ?? ""} · Đề nghị cần được duyệt trước khi cập nhật tồn.`,
           fields: [
             {
-              key: "reasonCode",
-              label: "Nguyên nhân",
-              type: "select",
-              required: true,
-              defaultValue: selected?.reasonCode ?? undefined,
-              options: Object.entries(AUDIT_REASON_LABEL).map(([value, label]) => ({
-                value,
-                label,
-              })),
-            },
-            {
-              key: "reasonNote",
-              label: "Diễn giải",
+              key: "reason",
+              label: "Lý do điều chỉnh",
               type: "textarea",
-              defaultValue: selected?.reasonNote ?? "",
-              validation: {
-                maxLength: 1000,
-                custom: (v, values) =>
-                  values["reasonCode"] === AuditReason.Other && !String(v ?? "").trim()
-                    ? "Cần mô tả nguyên nhân khác."
-                    : null,
-              },
+              required: true,
+              defaultValue:
+                selected?.reasonNote ||
+                (selected?.reasonCode ? AUDIT_REASON_LABEL[selected.reasonCode] : ""),
+              validation: { maxLength: 1000 },
             },
           ],
-        }
-      : dialog === AuditDialog.Evidence
-        ? {
-            title: "Bổ sung chứng cứ",
-            description: selected?.epc ?? "",
-            fields: [
-              {
-                key: "sourceType",
-                label: "Loại chứng cứ",
-                type: "select",
-                required: true,
-                defaultValue: AuditEvidence.GateAlert,
-                options: [
-                  { value: AuditEvidence.GateAlert, label: "Cảnh báo cổng" },
-                  { value: AuditEvidence.Sale, label: "Giao dịch bán" },
-                  { value: AuditEvidence.Receipt, label: "Phiếu nhập" },
-                  { value: AuditEvidence.Note, label: "Ghi nhận kiểm tra" },
-                ],
-              },
-              {
-                key: "sourceSystem",
-                label: "Hệ thống nguồn",
-                type: "text",
-                required: true,
-                validation: { maxLength: 50 },
-              },
-              {
-                key: "sourceId",
-                label: "Mã cảnh báo / chứng từ",
-                type: "text",
-                required: true,
-                validation: { maxLength: 100 },
-              },
-              { key: "occurredAt", label: "Thời điểm sự kiện", type: "datetime", required: true },
-              {
-                key: "note",
-                label: "Kết quả tra cứu",
-                type: "textarea",
-                required: true,
-                validation: { maxLength: 1000 },
-              },
-            ],
-          }
-        : {
-            title: "Đề nghị điều chỉnh tồn",
-            description: `${selected?.epc ?? ""} · Đề nghị cần được duyệt trước khi cập nhật tồn.`,
-            fields: [
-              {
-                key: "reason",
-                label: "Lý do điều chỉnh",
-                type: "textarea",
-                required: true,
-                defaultValue:
-                  selected?.reasonNote ||
-                  (selected?.reasonCode ? AUDIT_REASON_LABEL[selected.reasonCode] : ""),
-                validation: { maxLength: 1000 },
-              },
-            ],
-          };
+        };
   const submit = (values: FormValues) => {
     if (!selected || !dialog) return;
-    const action =
-      dialog === AuditDialog.Resolve
-        ? AuditAction.Resolve
-        : dialog === AuditDialog.Evidence
-          ? AuditAction.Evidence
-          : AuditAction.Adjust;
-    const payload = {
-      ...values,
-      discrepancyId: selected.id,
-      ...(dialog === AuditDialog.Evidence
-        ? { occurredAt: new Date(String(values["occurredAt"])).toISOString() }
-        : {}),
-    };
+    if (dialog === AuditDialog.Resolve) {
+      const includeEvidence = hasAnyEvidence(values);
+      mutation.mutate({
+        run: async () => {
+          await inventoryAuditService.action(a.id, AuditAction.Resolve, {
+            discrepancyId: selected.id,
+            reasonCode: values["reasonCode"],
+            reasonNote: String(values["reasonNote"] ?? ""),
+          });
+          if (includeEvidence) {
+            await inventoryAuditService.action(a.id, AuditAction.Evidence, {
+              discrepancyId: selected.id,
+              sourceType: values["sourceType"] || AuditEvidence.GateAlert,
+              sourceSystem: String(values["sourceSystem"] ?? "").trim(),
+              sourceId: String(values["sourceId"] ?? "").trim(),
+              occurredAt: new Date(String(values["occurredAt"])).toISOString(),
+              note: String(values["evidenceNote"] ?? "").trim(),
+            });
+          }
+        },
+        message: "Đã lưu kết quả xử lý",
+        done: () => setDialog(null),
+      });
+      return;
+    }
     mutation.mutate({
-      run: () => inventoryAuditService.action(a.id, action, payload),
+      run: () =>
+        inventoryAuditService.action(a.id, AuditAction.Adjust, {
+          discrepancyId: selected.id,
+          reason: values["reason"],
+        }),
       message: "Đã lưu kết quả xử lý",
       done: () => setDialog(null),
     });
@@ -258,6 +311,20 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
             >
               <Check />
               Xử lý nguyên nhân ({selectedDifferences.length})
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={mutation.isPending || adjustableSelected.length === 0}
+              onClick={() => setBatchAdjustOpen(true)}
+              title={
+                adjustableSelected.length === 0
+                  ? "Chỉ đề nghị điều chỉnh cho các sai lệch Thiếu/Thừa đã xác nhận nguyên nhân"
+                  : undefined
+              }
+            >
+              <SlidersHorizontal />
+              Đề nghị điều chỉnh ({adjustableSelected.length})
             </Button>
             <Button
               size="sm"
@@ -318,22 +385,10 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
                     disabled: (d: AuditDifference) => effectiveAdjustment(d.id),
                   },
                   {
-                    label: "Bổ sung chứng cứ",
-                    icon: <FilePlus2 />,
-                    onClick: (d: AuditDifference) => open(d, AuditDialog.Evidence),
-                  },
-                  {
                     label: "Đề nghị điều chỉnh",
                     icon: <SlidersHorizontal />,
                     onClick: (d: AuditDifference) => open(d, AuditDialog.Adjust),
-                    hide: (d: AuditDifference) =>
-                      ![AuditDifferenceKind.Missing, AuditDifferenceKind.Unexpected].includes(
-                        d.kind as
-                          | typeof AuditDifferenceKind.Missing
-                          | typeof AuditDifferenceKind.Unexpected,
-                      ) ||
-                      d.status !== AuditDifferenceStatus.Accepted ||
-                      effectiveAdjustment(d.id),
+                    hide: (d: AuditDifference) => !canAdjust(d),
                   },
                 ]
               : []),
@@ -459,36 +514,14 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
         onOpenChange={setBatchResolveOpen}
         config={{
           title: `Xác nhận nguyên nhân cho ${selectedDifferences.length} sai lệch`,
-          description: `Áp dụng cùng nguyên nhân cho ${selectedDifferences.length} EPC sai lệch đã chọn.`,
+          description: `Áp dụng cùng nguyên nhân cho ${selectedDifferences.length} EPC sai lệch đã chọn. Phần chứng cứ không bắt buộc nhập.`,
           submitLabel: "Lưu nguyên nhân",
           defaultColumns: 12,
-          fields: [
-            {
-              key: "reasonCode",
-              label: "Nguyên nhân",
-              type: "select",
-              required: true,
-              options: Object.entries(AUDIT_REASON_LABEL).map(([value, label]) => ({
-                value,
-                label,
-              })),
-            },
-            {
-              key: "reasonNote",
-              label: "Diễn giải",
-              type: "textarea",
-              validation: {
-                maxLength: 1000,
-                custom: (v, values) =>
-                  values["reasonCode"] === AuditReason.Other && !String(v ?? "").trim()
-                    ? "Cần mô tả nguyên nhân khác."
-                    : null,
-              },
-            },
-          ],
+          fields: resolveFields(),
         }}
         saving={mutation.isPending}
         onSubmit={(values) => {
+          const includeEvidence = hasAnyEvidence(values);
           mutation.mutate({
             run: async () => {
               for (const diff of selectedDifferences) {
@@ -497,11 +530,65 @@ export function AuditDifferencesPanel({ detail }: { detail: AuditDetail }) {
                   reasonCode: values["reasonCode"],
                   reasonNote: String(values["reasonNote"] ?? ""),
                 });
+                if (includeEvidence) {
+                  await inventoryAuditService.action(a.id, AuditAction.Evidence, {
+                    discrepancyId: diff.id,
+                    sourceType: values["sourceType"] || AuditEvidence.GateAlert,
+                    sourceSystem: String(values["sourceSystem"] ?? "").trim(),
+                    sourceId: String(values["sourceId"] ?? "").trim(),
+                    occurredAt: new Date(String(values["occurredAt"])).toISOString(),
+                    note: String(values["evidenceNote"] ?? "").trim(),
+                  });
+                }
               }
             },
             message: `Đã lưu nguyên nhân cho ${selectedDifferences.length} sai lệch`,
             done: () => {
               setBatchResolveOpen(false);
+              diffTableRef.current?.clearSelection();
+              setSelectedDifferences([]);
+            },
+          });
+        }}
+      />
+      <FormDialog
+        open={batchAdjustOpen}
+        onOpenChange={setBatchAdjustOpen}
+        config={{
+          title: `Đề nghị điều chỉnh tồn cho ${adjustableSelected.length} sai lệch`,
+          description: `Tạo đề nghị điều chỉnh tồn kho cho ${adjustableSelected.length} EPC đã chọn. Đề nghị cần được duyệt trước khi cập nhật tồn.`,
+          submitLabel: `Gửi ${adjustableSelected.length} đề nghị`,
+          defaultColumns: 12,
+          fields: [
+            {
+              key: "reason",
+              label: "Lý do điều chỉnh",
+              type: "textarea",
+              required: true,
+              defaultValue:
+                adjustableSelected[0]?.reasonNote ||
+                (adjustableSelected[0]?.reasonCode
+                  ? AUDIT_REASON_LABEL[adjustableSelected[0].reasonCode]
+                  : ""),
+              validation: { maxLength: 1000 },
+            },
+          ],
+        }}
+        saving={mutation.isPending}
+        onSubmit={(values) => {
+          const targets = adjustableSelected;
+          mutation.mutate({
+            run: async () => {
+              for (const diff of targets) {
+                await inventoryAuditService.action(a.id, AuditAction.Adjust, {
+                  discrepancyId: diff.id,
+                  reason: String(values["reason"] ?? ""),
+                });
+              }
+            },
+            message: `Đã gửi đề nghị điều chỉnh cho ${targets.length} sai lệch`,
+            done: () => {
+              setBatchAdjustOpen(false);
               diffTableRef.current?.clearSelection();
               setSelectedDifferences([]);
             },

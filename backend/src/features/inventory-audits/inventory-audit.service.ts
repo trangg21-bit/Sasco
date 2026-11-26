@@ -173,8 +173,8 @@ export class InventoryAuditService {
       - line.soldQuantity - line.issueQuantity + line.adjustmentQuantity;
     result.lines = [...lines.values()]; result.movements = projected; result.movementTags = links;
     const current = (await c.query(`SELECT t.id AS tag_id,t.sku_id,t.epc,t.status AS tag_status FROM sasco.rfid_tags t
-      LEFT JOIN sasco.inventory_tag_locations l ON l.tag_id=t.id WHERE t.warehouse_id=$1 AND t.status=$2
-      AND ($3::uuid IS NULL OR (l.warehouse_id=$1 AND l.area_id=$3))`, [audit.warehouse_id,RfidStatus.InStock,audit.area_id])).rows;
+      LEFT JOIN sasco.inventory_tag_locations l ON l.tag_id=t.id WHERE t.warehouse_id=$1 AND t.status=ANY($2::text[])
+      AND ($3::uuid IS NULL OR (l.warehouse_id=$1 AND l.area_id=$3))`, [audit.warehouse_id,[RfidStatus.InStock, RfidStatus.OnShelf],audit.area_id])).rows;
     result.tags = [...result.tags as Record<string, unknown>[], ...current.map(t => camelRow({ ...t,
       id: t.tag_id, snapshot_kind: Snapshot.Expected }))];
   }
@@ -195,12 +195,19 @@ export class InventoryAuditService {
       if ((await c.query("SELECT 1 FROM sasco.inventory_audits WHERE warehouse_id=$1 AND status<>ALL($2::text[])", [input.warehouseId, [Status.Scheduled, Status.Working, Status.Closed, Status.Cancelled]])).rowCount)
         throw new ConflictException("Không thay đổi phân khu khi kho đang kiểm kê.");
       const epcs = [...areaByEpc.keys()];
-      const tags = (await c.query<{ id: string; epc: string }>("SELECT id,epc FROM sasco.rfid_tags WHERE epc=ANY($1::text[]) AND warehouse_id=$2 AND status=$3 ORDER BY id FOR UPDATE", [epcs, input.warehouseId, RfidStatus.InStock])).rows;
+      const tags = (await c.query<{ id: string; epc: string }>(
+        "SELECT id,epc FROM sasco.rfid_tags WHERE epc=ANY($1::text[]) AND warehouse_id=$2 AND status=ANY($3::text[]) ORDER BY id FOR UPDATE",
+        [epcs, input.warehouseId, [RfidStatus.InStock, RfidStatus.OnShelf]],
+      )).rows;
       if (tags.length !== epcs.length) throw new BadRequestException("Mọi EPC phải đang tồn trong kho được chọn.");
       for (const tag of tags) await c.query(`INSERT INTO sasco.inventory_tag_locations
         (tag_id,warehouse_id,area_id,last_seen_at,device_code,created_by,updated_by) VALUES ($1,$2,$3,clock_timestamp(),$4,$5,$5)
         ON CONFLICT(tag_id) DO UPDATE SET warehouse_id=excluded.warehouse_id,area_id=excluded.area_id,last_seen_at=excluded.last_seen_at,device_code=excluded.device_code,updated_by=$5`,
         [tag.id, input.warehouseId, areaByEpc.get(tag.epc), Reference.Audit, actor.id]);
+      await c.query(
+        `UPDATE sasco.rfid_tags SET status=$2, updated_at=now(), updated_by=$3 WHERE id=ANY($1::uuid[])`,
+        [tags.map(t => t.id), RfidStatus.OnShelf, actor.id],
+      );
       return { assigned: tags.length };
     });
   }
@@ -280,8 +287,8 @@ export class InventoryAuditService {
       const now = (await c.query("SELECT clock_timestamp() AS now")).rows[0].now;
       const opening = previous ? (await c.query("SELECT tag_id,sku_id,epc FROM sasco.inventory_audit_tags WHERE audit_id=$1 AND snapshot_kind=$2", [previous.id, Snapshot.Handover])).rows
         : (await c.query(`SELECT t.id AS tag_id,t.sku_id,t.epc FROM sasco.rfid_tags t
-          LEFT JOIN sasco.inventory_tag_locations l ON l.tag_id=t.id WHERE t.warehouse_id=$1 AND t.status=$2
-          AND ($3::uuid IS NULL OR (l.warehouse_id=$1 AND l.area_id=$3))`, [audit.warehouse_id, RfidStatus.InStock, audit.area_id])).rows;
+          LEFT JOIN sasco.inventory_tag_locations l ON l.tag_id=t.id WHERE t.warehouse_id=$1 AND t.status=ANY($2::text[])
+          AND ($3::uuid IS NULL OR (l.warehouse_id=$1 AND l.area_id=$3))`, [audit.warehouse_id, [RfidStatus.InStock, RfidStatus.OnShelf], audit.area_id])).rows;
       await c.query(`UPDATE sasco.inventory_audits SET status=$2,opened_at=$3,started_at=$4,
         previous_audit_id=$5,opening_source=$6,updated_by=$7 WHERE id=$1`,
         [id, Status.Working, now, previous?.cutoff_at ?? now, previous?.id ?? null,
@@ -309,8 +316,8 @@ export class InventoryAuditService {
       await c.query("UPDATE sasco.inventory_audits SET status=$2,cutoff_at=$3,snapshot_at=$3,updated_by=$4 WHERE id=$1", [id, Status.Draft, cutoff, actor.id]);
       const current = (await c.query(`SELECT t.*,l.last_seen_at,l.device_code AS last_seen_device,ar.name AS last_seen_location
         FROM sasco.rfid_tags t LEFT JOIN sasco.inventory_tag_locations l ON l.tag_id=t.id
-        LEFT JOIN sasco.warehouse_areas ar ON ar.id=l.area_id WHERE t.warehouse_id=$1 AND t.status=$2
-        AND ($3::uuid IS NULL OR (l.warehouse_id=$1 AND l.area_id=$3))`, [audit.warehouse_id, RfidStatus.InStock, audit.area_id])).rows;
+        LEFT JOIN sasco.warehouse_areas ar ON ar.id=l.area_id WHERE t.warehouse_id=$1 AND t.status=ANY($2::text[])
+        AND ($3::uuid IS NULL OR (l.warehouse_id=$1 AND l.area_id=$3))`, [audit.warehouse_id, [RfidStatus.InStock, RfidStatus.OnShelf], audit.area_id])).rows;
       const opening = (await c.query("SELECT * FROM sasco.inventory_audit_tags WHERE audit_id=$1 AND snapshot_kind=$2", [id, Snapshot.Opening])).rows;
       const expectedIds = new Set(opening.map(t => t.tag_id));
       for (const tag of current) await this.ensureLine(c, id, tag.sku_id, actor.id);
@@ -391,7 +398,7 @@ export class InventoryAuditService {
         const tag = visible ? found : undefined;
         // Tem chưa được gán SKU không thuộc phạm vi kiểm kê; bỏ qua, không lưu EPC lạ.
         if (!tag?.sku_id) continue;
-        const classification = !tag ? Read.Unknown : tag.status === RfidStatus.Sold ? Read.Sold : tag.status !== RfidStatus.InStock ? Read.InvalidStatus
+        const classification = !tag ? Read.Unknown : tag.status === RfidStatus.Sold ? Read.Sold : (tag.status !== RfidStatus.InStock && tag.status !== RfidStatus.OnShelf) ? Read.InvalidStatus
           : tag.warehouse_id !== audit.warehouse_id || (audit.area_id && audit.area_id !== tag.area_id) ? Read.WrongLocation : Read.Valid;
         await c.query(`INSERT INTO sasco.inventory_audit_scan_reads
           (id,audit_id,run_id,epc,tag_id,sku_id,classification,tag_status,first_read_at,last_read_at,created_by,updated_by)
@@ -487,11 +494,11 @@ export class InventoryAuditService {
         await c.query("UPDATE sasco.inventory_audit_adjustments SET status=$2,reviewed_at=clock_timestamp(),reviewed_by=$3,updated_by=$3 WHERE id=$1", [a.id, Adjustment.Rejected, actor.id]);
       } else {
         const tag = (await c.query("SELECT * FROM sasco.rfid_tags WHERE id=$1 FOR UPDATE", [a.tag_id])).rows[0];
-        if (tag.status !== RfidStatus.InStock || tag.warehouse_id !== audit.warehouse_id)
+        if ((tag.status !== RfidStatus.InStock && tag.status !== RfidStatus.OnShelf) || tag.warehouse_id !== audit.warehouse_id)
           throw new ConflictException("Trạng thái RFID đã thay đổi; không thể điều chỉnh theo kết quả cũ.");
         // Ensure the materialized balance existed and agreed with the authoritative pre-adjustment EPC stock.
         const balance = (await c.query("SELECT quantity FROM sasco.inventory_balances WHERE warehouse_id=$1 AND sku_id=$2 FOR UPDATE", [audit.warehouse_id, a.sku_id])).rows[0];
-        const tagCount = Number((await c.query("SELECT count(*) FROM sasco.rfid_tags WHERE warehouse_id=$1 AND sku_id=$2 AND status=$3", [audit.warehouse_id, a.sku_id, RfidStatus.InStock])).rows[0].count);
+        const tagCount = Number((await c.query("SELECT count(*) FROM sasco.rfid_tags WHERE warehouse_id=$1 AND sku_id=$2 AND status=ANY($3::text[])", [audit.warehouse_id, a.sku_id, [RfidStatus.InStock, RfidStatus.OnShelf]])).rows[0].count);
         if (!balance) throw new ConflictException("SKU chưa có số dư tồn; cần xác lập tồn trước khi điều chỉnh.");
         if (a.quantity_change < 0 && balance.quantity !== tagCount) throw new ConflictException("Sổ tồn và RFID chưa khớp. Cần xử lý EPC thừa hoặc đối soát nhập/xuất trước.");
         if (a.quantity_change > 0) {
@@ -558,7 +565,7 @@ export class InventoryAuditService {
         snapshot_kind: Snapshot.Handover, tag_status: RfidStatus.InStock }, actor.id);
       // A manual RFID edit must not silently invalidate the frozen stock during counting.
       const current = (await c.query(`SELECT t.id FROM sasco.rfid_tags t LEFT JOIN sasco.inventory_tag_locations l ON l.tag_id=t.id
-        WHERE t.warehouse_id=$1 AND t.status=$2 AND ($3::uuid IS NULL OR l.area_id=$3)`, [a.warehouse_id, RfidStatus.InStock, a.area_id])).rows;
+        WHERE t.warehouse_id=$1 AND t.status=ANY($2::text[]) AND ($3::uuid IS NULL OR l.area_id=$3)`, [a.warehouse_id, [RfidStatus.InStock, RfidStatus.OnShelf], a.area_id])).rows;
       const ids = new Set(tags.map(t => t.tag_id));
       if (current.length !== ids.size || current.some(t => !ids.has(t.id))) throw new ConflictException("Tồn RFID đã thay đổi sau khi chụp số liệu. Cần đối soát trước khi chốt.");
       await c.query("UPDATE sasco.inventory_audits SET status=$2,handover_basis=$3,closed_at=clock_timestamp(),closed_by=$4,updated_by=$4 WHERE id=$1", [id, Status.Closed, basis, actor.id]);

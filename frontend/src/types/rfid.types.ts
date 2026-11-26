@@ -1,6 +1,7 @@
 export enum RfidStatus {
   Created = "created",
   InStock = "in_stock",
+  OnShelf = "on_shelf",
   Sold = "sold",
   Lost = "lost",
   Void = "void",

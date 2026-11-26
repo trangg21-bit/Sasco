@@ -3,7 +3,7 @@ import { optionalText, pageQuery, sortingQuery } from "../../../common/paginatio
 import { RfidStatus } from "../entities/rfid-tag.entity";
 
 const id = z.string().uuid("Mã định danh không hợp lệ");
-const status = z.enum([RfidStatus.Created, RfidStatus.InStock, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void]);
+const status = z.enum([RfidStatus.Created, RfidStatus.InStock, RfidStatus.OnShelf, RfidStatus.Sold, RfidStatus.Lost, RfidStatus.Void]);
 const epc = z.string().trim().toUpperCase().regex(/^[0-9A-Z]{1,64}$/, "Mã RFID chỉ gồm chữ và số, tối đa 64 ký tự");
 
 export const MAX_GENERATE = 5000;
@@ -80,7 +80,7 @@ export const changeStatusSchema = z.object({
   /** Bắt buộc khi chuyển sang `void` */
   reason: z.string().trim().max(500).optional(),
 }).strict()
-  .refine(v => v.status !== RfidStatus.InStock || !!v.warehouseId, { message: "Chọn kho khi chuyển sang Trong kho", path: ["warehouseId"] })
+  .refine(v => (v.status !== RfidStatus.InStock && v.status !== RfidStatus.OnShelf) || !!v.warehouseId, { message: "Chọn kho khi chuyển sang Trong kho hoặc Trên kệ/Chưa bán", path: ["warehouseId"] })
   .refine(v => v.status !== RfidStatus.Void || !!v.reason, { message: "Nhập lý do khi ngưng sử dụng RFID", path: ["reason"] });
 
 /** Gán (hoặc bỏ, khi `labelTemplateId = null`) mẫu tem cho danh sách RFID hoặc cho mọi RFID của một SKU. */

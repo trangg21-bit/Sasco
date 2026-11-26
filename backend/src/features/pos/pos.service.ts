@@ -171,12 +171,15 @@ export class PosService {
         const tag = (await c.query(
           `SELECT t.id, t.sku_id, t.status, t.warehouse_id, k.code AS sku_code, k.name AS sku_name, k.price, pr.unit, pr.image AS product_image
            FROM sasco.rfid_tags t
-           JOIN sasco.skus k ON k.id = t.sku_id
-           JOIN sasco.products pr ON pr.id = k.product_id
+           LEFT JOIN sasco.skus k ON k.id = t.sku_id
+           LEFT JOIN sasco.products pr ON pr.id = k.product_id
            WHERE t.epc = $1`, [epc]
         )).rows[0];
         if (!tag) {
           results.push({ epc, status: PosScanStatus.Rejected, reason: "Mã RFID chưa được đăng ký trong hệ thống" }); continue;
+        }
+        if (!tag.sku_id) {
+          results.push({ epc, status: PosScanStatus.Rejected, tagId: tag.id, tagStatus: tag.status as RfidStatusValue, reason: "Thẻ RFID chưa được gán sản phẩm / SKU" }); continue;
         }
         const itemInfo = {
           skuId: tag.sku_id,
@@ -204,9 +207,10 @@ export class PosService {
           results.push({ epc, ...itemInfo, status: PosScanStatus.Rejected, reason: `Mã tem đang nằm trong đơn lưu nháp ${inOtherDraft.code}` });
           continue;
         }
-        if (tag.status !== RfidStatus.InStock) {
+        if (tag.status !== RfidStatus.OnShelf) {
           const reasonByStatus: Record<string, string> = {
             [RfidStatus.Created]: "Hàng mới khởi tạo tem, chưa làm thủ tục nhập kho",
+            [RfidStatus.InStock]: "Hàng đang trong kho, chưa được đưa lên kệ bán (Trên kệ/Chưa bán)",
             [RfidStatus.Sold]: "Mã tem này đã được bán trước đó",
             [RfidStatus.Lost]: "Mã tem này đang bị ghi nhận thất lạc",
             [RfidStatus.Void]: "Mã tem này đã bị hủy hoặc ngưng sử dụng",
@@ -557,8 +561,8 @@ export class PosService {
     )).rows;
     if (tags.length !== epcs.length) throw new BadRequestException("Có EPC chưa được đăng ký.");
     for (const tag of tags) {
-      if (tag.status !== RfidStatus.InStock || tag.warehouse_id !== input.warehouseId)
-        throw new ConflictException(`EPC ${tag.epc} không ở trạng thái phù hợp để ghi nhận bán.`);
+      if (tag.status !== RfidStatus.OnShelf || tag.warehouse_id !== input.warehouseId)
+        throw new ConflictException(`EPC ${tag.epc} không ở trạng thái Trên kệ/Chưa bán để thanh toán.`);
     }
 
     const event = await insertRecord(c, Table.Sources, {
@@ -572,8 +576,8 @@ export class PosService {
     for (const sku of skus) {
       const group = tags.filter((t: any) => t.sku_id === sku);
       const before = Number((await c.query(
-        "SELECT count(*) FROM sasco.rfid_tags WHERE warehouse_id=$1 AND sku_id=$2 AND status=$3",
-        [input.warehouseId, sku, RfidStatus.InStock]
+        "SELECT count(*) FROM sasco.rfid_tags WHERE warehouse_id=$1 AND sku_id=$2 AND status=ANY($3::text[])",
+        [input.warehouseId, sku, [RfidStatus.InStock, RfidStatus.OnShelf]]
       )).rows[0].count);
       const balanceRow = (await c.query(
         "SELECT quantity FROM sasco.inventory_balances WHERE warehouse_id=$1 AND sku_id=$2 FOR UPDATE",

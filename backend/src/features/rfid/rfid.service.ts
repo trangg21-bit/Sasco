@@ -14,7 +14,7 @@ import { parseRfidImport } from "./rfid.excel";
 import { RFID_TRANSITIONS, RfidStatus, RfidStatusValue, RfidTagView } from "./entities/rfid-tag.entity";
 
 const STATUS_LABEL: Record<RfidStatusValue, string> = {
-  created: "Mới tạo", in_stock: "Trong kho", sold: "Đã bán", lost: "Thất lạc", void: "Ngưng sử dụng",
+  created: "Mới tạo", in_stock: "Trong kho", on_shelf: "Trên kệ/Chưa bán", sold: "Đã bán", lost: "Thất lạc", void: "Ngưng sử dụng",
 };
 
 const SELECT = `SELECT t.id, t.epc, t.sku_id AS "skuId", k.code AS "skuCode", k.name AS "skuName", pr.name AS "productName", pr.unit, t.status, t.warehouse_id AS "warehouseId", w.name AS "warehouseName",
@@ -181,7 +181,7 @@ export class RfidService {
       }
     }
 
-    const inStock = tag.status === RfidStatus.InStock && stockQuantity > 0;
+    const inStock = (tag.status === RfidStatus.InStock || tag.status === RfidStatus.OnShelf) && stockQuantity > 0;
     const statusLabel = STATUS_LABEL[tag.status as RfidStatusValue] || tag.status;
 
     return {
@@ -403,7 +403,7 @@ export class RfidService {
        LEFT JOIN sasco.inventory_tag_locations l ON l.tag_id = t.id
        WHERE rl.receipt_id = $1 ORDER BY t.id FOR UPDATE OF t`, [receiptId],
     )).rows as { id: string; status: RfidStatusValue; warehouseId: string | null; receiptLineId: string; areaId: string | null }[];
-    const moved = tags.filter(t => t.status !== RfidStatus.InStock || t.warehouseId !== warehouseId).length;
+    const moved = tags.filter(t => (t.status !== RfidStatus.InStock && t.status !== RfidStatus.OnShelf) || t.warehouseId !== warehouseId).length;
     if (moved > 0) {
       throw new ConflictException(`${moved.toLocaleString("vi-VN")} thẻ RFID của phiếu đã bán, thất lạc, ngưng sử dụng hoặc chuyển kho nên không thể hủy phiếu đã hoàn tất.`);
     }
@@ -479,14 +479,14 @@ export class RfidService {
       if (!RFID_TRANSITIONS[status].includes(input.status)) {
         throw new ConflictException(`Không thể chuyển RFID từ "${STATUS_LABEL[status]}" sang "${STATUS_LABEL[input.status]}".`);
       }
-      if (input.status === RfidStatus.InStock) {
+      if (input.status === RfidStatus.InStock || input.status === RfidStatus.OnShelf) {
         const target = input.warehouseId!;
         if (!actor.warehouseIds.includes(target)) throw new ForbiddenException("Bạn không được gán vào kho này.");
         const wh = await client.query("SELECT active FROM sasco.warehouses WHERE id = $1", [target]);
         if (!wh.rowCount) throw new NotFoundException("Không tìm thấy kho.");
         if (!wh.rows[0].active) throw new BadRequestException("Kho đã ngừng hoạt động.");
         await client.query(
-          `UPDATE sasco.rfid_tags SET status = $2, warehouse_id = $3, stocked_at = now(), ${updateAudit(4)} WHERE id = $1`,
+          `UPDATE sasco.rfid_tags SET status = $2, warehouse_id = $3, stocked_at = COALESCE(stocked_at, now()), ${updateAudit(4)} WHERE id = $1`,
           [id, input.status, target, actor.id]);
       } else {
         await client.query(
@@ -548,7 +548,7 @@ export class RfidService {
 
       if (input.status !== undefined && input.status !== null) {
         targetStatus = input.status;
-        if (input.status === RfidStatus.InStock) {
+        if (input.status === RfidStatus.InStock || input.status === RfidStatus.OnShelf) {
           if (input.warehouseId !== undefined && input.warehouseId !== null) {
             targetWarehouseId = input.warehouseId;
           }
