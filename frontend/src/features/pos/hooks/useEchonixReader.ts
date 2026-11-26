@@ -12,6 +12,7 @@ import {
 import {
   PosStorageKey,
   posPreferenceKey,
+  readPosPreference,
   savePosPreference,
   forgetPosPreference,
 } from "../pos-preferences";
@@ -72,7 +73,7 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
     [preferenceKey, stopSession],
   );
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (restore = false) => {
     // Nếu đang kết nối hoạt động thì không làm gì
     if (connected && sessionRef.current) return;
 
@@ -105,8 +106,26 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
     let opened = false;
 
     try {
-      // Khi người dùng chủ động bấm kết nối: luôn mở trực tiếp hộp thoại chọn cổng của trình duyệt
-      port = await serial.requestPort();
+      const saved = readPosPreference(preferenceKey);
+      const info = saved && typeof saved === "object"
+        ? saved as { usbVendorId?: number; usbProductId?: number }
+        : null;
+      const availablePorts = info ? await serial.getPorts() : [];
+      const matches = availablePorts.filter((candidate) => {
+        const actual = candidate.getInfo?.() ?? {};
+        return actual.usbVendorId === info?.usbVendorId && actual.usbProductId === info?.usbProductId;
+      });
+
+      if (matches.length === 1) {
+        port = matches[0]!;
+      } else if (!restore) {
+        port = await serial.requestPort();
+      } else {
+        session.stop = true;
+        sessionRef.current = null;
+        if (mountedRef.current) setConnecting(false);
+        return;
+      }
 
       session.port = port;
       if (session.stop) return;
@@ -212,6 +231,19 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
       }
     }
   }, [isSupported, preferenceKey, connected, stopSession]);
+
+  useEffect(() => {
+    if (!isSupported || !preferenceKey || !readPosPreference(preferenceKey)) return;
+    void connect(true);
+
+    const serial = (navigator as Navigator & { serial?: EchonixSerial }).serial;
+    if (!serial || !("addEventListener" in serial)) return;
+    const handlePortConnected = () => {
+      if (readPosPreference(preferenceKey)) void connect(true);
+    };
+    serial.addEventListener("connect", handlePortConnected);
+    return () => serial.removeEventListener("connect", handlePortConnected);
+  }, [connect, isSupported, preferenceKey]);
 
   useEffect(() => {
     mountedRef.current = true;

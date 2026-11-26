@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { DoorClosed, History, Radio, ShieldAlert, Store, Tag, Volume2, VolumeX } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { DoorClosed, History, Radio, ShieldAlert, Store, Tag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GateAlertHistoryTable } from "./components/GateAlertHistoryTable";
-import { GateDiagnostics } from "./components/GateDiagnostics";
+import { GateCameraPanel } from "./components/GateCameraPanel";
 import { RealtimeReadStream } from "./components/RealtimeReadStream";
 import { useGateMonitoring } from "./gate-monitoring-context";
 
 export function RfidGatePage() {
-  const { canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, setResolvingAlert, setPlaybackAlert, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, lastReceivedAt, frameCount, connect, disconnect, handleToggleSound } = useGateMonitoring();
+  const { canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, setResolvingAlert, setPlaybackAlert, setSnapshotItem, backendOnline, connected, connecting, serialError, lastReceivedAt, frameCount, baudRate } = useGateMonitoring();
   const [activeTab, setActiveTab] = useState<"realtime" | "history">("realtime");
 
   if (!canRead) {
@@ -30,48 +29,6 @@ export function RfidGatePage() {
           <p className="text-xs text-slate-500 mt-0.5">
             Hệ thống kiểm soát an ninh hàng hóa thời gian thực (EAS / POC KB5, KB6)
           </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleToggleSound}
-            className="gap-1.5 text-xs font-medium h-8"
-          >
-            {soundMuted ? (
-              <>
-                <VolumeX className="size-3.5 text-muted-foreground" /> Chuông: TẮT
-              </>
-            ) : (
-              <>
-                <Volume2 className="size-3.5 text-primary" /> Chuông: BẬT
-              </>
-            )}
-          </Button>
-          {connected ? (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={disconnect}
-              className="gap-1.5 text-xs font-semibold h-8"
-            >
-              <Radio className="size-3.5" />
-              Ngắt kết nối thiết bị
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              onClick={connect}
-              disabled={connecting}
-              size="sm"
-              className="gap-1.5 text-xs font-semibold bg-primary text-primary-foreground h-8 hover:bg-primary/90"
-            >
-              <Radio className="size-3.5" />
-              {connecting ? "Đang mở cổng..." : "Kết nối thiết bị (USB/COM)"}
-            </Button>
-          )}
         </div>
       </div>
 
@@ -102,11 +59,11 @@ export function RfidGatePage() {
                   connected ? "text-emerald-700" : "text-slate-700",
                 )}
               >
-                {connected ? "ĐÃ MỞ CỔNG · ĐANG CHỜ THẺ" : "CHƯA KẾT NỐI"}
+                {connected ? "ĐÃ MỞ CỔNG SERIAL" : "CHƯA KẾT NỐI"}
               </span>
             </div>
             <p className="text-[11px] text-slate-400 truncate mt-0.5">
-              {connected ? "Baud 9600 · 8N1 · Sẵn sàng" : "Bấm Kết nối để mở cổng"}
+              {connected ? `Baud ${baudRate} · 8N1` : "Mở Quản lý thiết bị ngoại vi để kết nối"}
             </p>
           </div>
         </div>
@@ -148,7 +105,7 @@ export function RfidGatePage() {
               {readItems.length} thẻ
             </p>
             <p className="text-[11px] text-slate-400 truncate mt-0.5">
-              {lastReceivedAt ? `Lần đọc cuối: ${lastReceivedAt.toLocaleTimeString("vi-VN")}` : "Chưa nhận tín hiệu thẻ"}
+              {connected && frameCount > 0 ? `${frameCount} bản tin EPC hợp lệ` : "Chưa nhận EPC trong kết nối hiện tại"}
             </p>
           </div>
         </div>
@@ -171,7 +128,7 @@ export function RfidGatePage() {
       </div>
 
       {/* Thanh cấu hình vị trí & Trạng thái phần cứng */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white/95 px-4 py-3 shadow-2xs backdrop-blur-xs">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/80 bg-white/95 px-4 py-3 shadow-2xs backdrop-blur-xs">
         <div className="flex flex-wrap items-center gap-4 flex-1">
           {/* Chọn kho / cửa hàng */}
           <div className="flex items-center gap-2 min-w-[280px]">
@@ -206,52 +163,6 @@ export function RfidGatePage() {
               className="w-52 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 shadow-2xs focus:border-primary focus:outline-none"
             />
           </div>
-        </div>
-
-        {/* Trạng thái cổng Carina & nút hành động */}
-        <div className="flex items-center gap-2.5">
-          <div
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border",
-              connected
-                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                : "bg-slate-100 border-slate-200 text-slate-600",
-            )}
-          >
-            <span
-              className={cn(
-                "size-2 rounded-full",
-                connected ? "bg-emerald-500 animate-pulse" : "bg-slate-400",
-              )}
-            />
-            <span>
-              {connected
-                ? "Đầu đọc RFID đang truyền nhận"
-                : "Thiết bị chưa kết nối"}
-            </span>
-          </div>
-
-          {connected ? (
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={disconnect}
-              className="text-xs font-semibold h-7 px-3 shadow-2xs"
-            >
-              Ngắt kết nối
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              onClick={connect}
-              disabled={connecting}
-              className="text-xs font-semibold h-7 px-3 bg-primary text-primary-foreground shadow-2xs hover:bg-primary/90"
-            >
-              {connecting ? "Đang mở..." : "Kết nối thiết bị"}
-            </Button>
-          )}
         </div>
 
         {/* Thông báo lỗi Serial nếu có */}
@@ -311,22 +222,12 @@ export function RfidGatePage() {
 
       {/* Nội dung Tab */}
       {activeTab === "realtime" ? (
-        <div className="space-y-5">
-          <RealtimeReadStream
-            items={readItems}
-            onClear={() => setReadItems([])}
-            readerConnected={connected}
-            onOpenSnapshot={setSnapshotItem}
-          />
-
-          <GateDiagnostics
-            warehouseId={selectedWarehouseId}
-            connected={connected}
-            lastRaw={lastRaw}
-            lastReceivedAt={lastReceivedAt}
-            frameCount={frameCount}
-          />
-        </div>
+        <RealtimeReadStream
+          items={readItems}
+          onClear={() => setReadItems([])}
+          readerConnected={connected}
+          onOpenSnapshot={setSnapshotItem}
+        />
       ) : (
         <GateAlertHistoryTable
           warehouseId={selectedWarehouseId}
@@ -335,6 +236,8 @@ export function RfidGatePage() {
           onOpenSnapshot={(al) => setSnapshotItem(al)}
         />
       )}
+
+      <GateCameraPanel warehouseId={selectedWarehouseId} />
 
     </div>
   );

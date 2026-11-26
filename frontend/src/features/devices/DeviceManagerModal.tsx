@@ -20,6 +20,8 @@ import {
   CreditCard,
   MapPin,
   Store,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -33,6 +35,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { CARINA_BAUD_RATES } from "@/lib/carina-reader";
 import {
   AppRoute,
   DeviceConnectionType,
@@ -64,7 +67,6 @@ export function DeviceManagerModal() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingDevice, setEditingDevice] = useState<DeviceView | null>(null);
-  const [testManualEpc, setTestManualEpc] = useState("");
   const [checkingPassport, setCheckingPassport] = useState(false);
   const passportConnected = passport.status === PassportServiceStatus.Connected;
   const passportActionLabel = checkingPassport
@@ -178,17 +180,6 @@ export function DeviceManagerModal() {
                 <div>
                   <DialogTitle className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
                     Quản lý thiết bị ngoại vi
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "text-xs font-semibold px-2.5 py-0.5 rounded-full border",
-                        connectedCount > 0
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800"
-                          : "bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700",
-                      )}
-                    >
-                      {dbDevices.length} thiết bị trong hệ thống
-                    </Badge>
                   </DialogTitle>
                   <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Cấu hình lưu Database, hỗ trợ thêm mới linh hoạt và kết nối phần cứng thời gian thực.
@@ -196,32 +187,6 @@ export function DeviceManagerModal() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setEditingDevice(null);
-                    setFormOpen(true);
-                  }}
-                  className="h-8 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
-                >
-                  <Plus className="size-3.5 mr-1.5" />
-                  Thêm thiết bị mới
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    void refetchDevices();
-                    void passport.check();
-                    void rfidDesktop.connect();
-                  }}
-                  className="h-8 text-xs font-medium text-slate-700 dark:text-slate-200"
-                >
-                  <RefreshCw className="size-3.5 mr-1.5" />
-                  Làm mới
-                </Button>
-              </div>
             </div>
           </DialogHeader>
 
@@ -233,12 +198,6 @@ export function DeviceManagerModal() {
           >
             <div className="px-6 pt-3 pb-3 bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800 shrink-0">
               <TabsList className="bg-slate-100/80 dark:bg-slate-900 p-1 rounded-xl h-auto flex flex-wrap gap-1">
-                <TabsTrigger
-                  value="all"
-                  className="text-xs font-medium px-3.5 py-1.5 rounded-lg data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-xs"
-                >
-                  Tất cả thiết bị ({dbDevices.length})
-                </TabsTrigger>
                 <TabsTrigger
                   value="rfid-desktop"
                   className="text-xs font-medium px-3.5 py-1.5 rounded-lg data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-xs flex items-center gap-1.5"
@@ -291,9 +250,6 @@ export function DeviceManagerModal() {
                     <Cpu className="size-8 mx-auto mb-2 text-slate-400" />
                     <p className="font-semibold text-slate-700 dark:text-slate-300">
                       Chưa có thiết bị nào trong danh mục
-                    </p>
-                    <p className="mt-1">
-                      Bấm nút <strong>“+ Thêm thiết bị mới”</strong> để đăng ký thiết bị vào hệ thống.
                     </p>
                   </div>
                 ) : (
@@ -648,34 +604,6 @@ export function DeviceManagerModal() {
                       )}
                     </div>
 
-                    {/* Manual test inject */}
-                    <div className="flex items-center gap-2 pt-2">
-                      <input
-                        type="text"
-                        placeholder="Nhập mã EPC để mô phỏng quét thử..."
-                        value={testManualEpc}
-                        onChange={(e) => setTestManualEpc(e.target.value)}
-                        className="flex-1 h-8 rounded-lg border border-slate-200 dark:border-slate-800 px-3 text-xs font-mono uppercase bg-white dark:bg-slate-900"
-                      />
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={!testManualEpc.trim()}
-                        onClick={() => {
-                          if (!testManualEpc.trim()) return;
-                          const epc = testManualEpc.trim().toUpperCase();
-                          rfidDesktop.recentScans.unshift({
-                            id: `manual-${Date.now()}`,
-                            epc,
-                            timestamp: new Date(),
-                          });
-                          setTestManualEpc("");
-                        }}
-                        className="h-8 text-xs"
-                      >
-                        Thêm mã thử
-                      </Button>
-                    </div>
                   </div>
                 </div>
               </TabsContent>
@@ -693,7 +621,41 @@ export function DeviceManagerModal() {
                         Giám sát dòng hàng di chuyển qua cửa khẩu, phát hiện vi phạm chưa thanh toán.
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={rfidGate.handleToggleSound}
+                        className="text-xs h-8"
+                      >
+                        {rfidGate.soundMuted ? <VolumeX className="size-3.5 mr-1" /> : <Volume2 className="size-3.5 mr-1" />}
+                        Chuông: {rfidGate.soundMuted ? "TẮT" : "BẬT"}
+                      </Button>
+                      <label className="flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                        Baud
+                        <select
+                          aria-label="Tốc độ baud cổng Carina"
+                          className="bg-transparent text-slate-800 outline-none dark:text-slate-100 disabled:opacity-60"
+                          value={rfidGate.baudRate}
+                          disabled={rfidGate.connected || rfidGate.connecting}
+                          onChange={(event) => {
+                            const rate = CARINA_BAUD_RATES.find(value => String(value) === event.target.value);
+                            if (rate !== undefined) rfidGate.setBaudRate(rate);
+                          }}
+                        >
+                          {CARINA_BAUD_RATES.map(rate => <option key={rate} value={rate}>{rate}</option>)}
+                        </select>
+                      </label>
+                      <span className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium ${rfidGate.connected ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-100 text-slate-600"}`}>
+                        <span className={`size-2 rounded-full ${rfidGate.connected ? "animate-pulse bg-emerald-500" : "bg-slate-400"}`} />
+                        {rfidGate.connected
+                          ? rfidGate.frameCount > 0
+                            ? "Đã nhận EPC hợp lệ"
+                            : rfidGate.lastReceivedAt
+                              ? "Có dữ liệu · Chưa nhận EPC hợp lệ"
+                              : "Đã mở cổng · Chưa nhận dữ liệu"
+                          : "Chưa kết nối"}
+                      </span>
                       <Button
                         size="sm"
                         variant="outline"

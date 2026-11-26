@@ -187,9 +187,9 @@ export function DeviceManagerProvider({ children }: { children: ReactNode }) {
 
   // Modal UI state
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState("rfid-desktop");
 
-  const openDeviceManager = useCallback((tab = "all") => {
+  const openDeviceManager = useCallback((tab = "rfid-desktop") => {
     setActiveTab(tab);
     setIsModalOpen(true);
     void checkPassport();

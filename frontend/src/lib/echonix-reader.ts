@@ -16,7 +16,7 @@ export interface EchonixSerialPort {
   close(): Promise<void>;
 }
 
-export interface EchonixSerial {
+export interface EchonixSerial extends EventTarget {
   getPorts(): Promise<EchonixSerialPort[]>;
   requestPort(options?: unknown): Promise<EchonixSerialPort>;
 }

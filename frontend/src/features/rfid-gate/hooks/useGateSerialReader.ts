@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
+  CARINA_BAUD_RATES,
   CARINA_SERIAL_OPTIONS,
   CarinaReport,
   CarinaReportStream,
   parseCarinaReport,
+  type CarinaBaudRate,
   type CarinaSerial,
   type CarinaSerialPort,
 } from "@/lib/carina-reader";
 import { readGatePreference, saveGatePreference, forgetGatePreference } from "../gate-preferences";
 const SERIAL_UI_INTERVAL_MS = 200;
+const SERIAL_HEX_PREVIEW_BYTES = 64;
 
 export function useGateSerialReader({
   onFrame,
@@ -22,8 +25,10 @@ export function useGateSerialReader({
 }) {
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [baudRate, setBaudRate] = useState<CarinaBaudRate>(CARINA_SERIAL_OPTIONS.baudRate);
   const [error, setError] = useState<string | null>(null);
   const [lastRaw, setLastRaw] = useState<string>("");
+  const [rawHexPreview, setRawHexPreview] = useState("");
   const [lastReceivedAt, setLastReceivedAt] = useState<Date | null>(null);
   const [frameCount, setFrameCount] = useState(0);
 
@@ -44,16 +49,11 @@ export function useGateSerialReader({
 
   const stopSession = useCallback(async () => {
     const session = sessionRef.current;
-    sessionRef.current = null;
     if (session) {
       session.stop = true;
       try {
         await session.reader?.cancel();
       } catch {}
-    }
-    if (mountedRef.current) {
-      setConnected(false);
-      setConnecting(false);
     }
   }, []);
 
@@ -63,10 +63,7 @@ export function useGateSerialReader({
   }, [preferenceKey, stopSession]);
 
   const connect = useCallback(async (restore = false) => {
-    if (connected && sessionRef.current) return;
-    if (sessionRef.current) {
-      await stopSession();
-    }
+    if (sessionRef.current) return;
     if (!enabled) return;
     if (!isSupported) {
       setError("Trình duyệt không hỗ trợ Web Serial hoặc trang chưa mở qua HTTPS/localhost.");
@@ -90,15 +87,18 @@ export function useGateSerialReader({
     sessionRef.current = current;
 
     let port: CarinaSerialPort | null = null;
+    let connectionBaud = baudRate;
     let opened = false;
     let uiTimer: ReturnType<typeof setTimeout> | undefined;
     let pendingFrames = 0;
     let latestLine = "";
+    let recentBytes: number[] = [];
     let receivedAt: Date | null = null;
     const flushUi = () => {
       uiTimer = undefined;
       if (!mountedRef.current || sessionRef.current !== current) return;
       setLastRaw(latestLine);
+      setRawHexPreview(recentBytes.map(byte => byte.toString(16).padStart(2, "0").toUpperCase()).join(" "));
       setLastReceivedAt(receivedAt);
       const count = pendingFrames;
       pendingFrames = 0;
@@ -109,7 +109,8 @@ export function useGateSerialReader({
       if (restore) {
         const saved = readGatePreference(preferenceKey);
         if (!saved || typeof saved !== "object") return;
-        const info = saved as { usbVendorId?: number; usbProductId?: number };
+        const info = saved as { usbVendorId?: number; usbProductId?: number; baudRate?: number };
+        connectionBaud = CARINA_BAUD_RATES.find(rate => rate === info.baudRate) ?? CARINA_SERIAL_OPTIONS.baudRate;
         const ports = await serial.getPorts();
         const matches = ports.filter((candidate) => {
           const actual = candidate.getInfo();
@@ -126,26 +127,33 @@ export function useGateSerialReader({
       current.port = port;
       if (current.stop) return;
 
-      await port.open(CARINA_SERIAL_OPTIONS);
+      await port.open({ ...CARINA_SERIAL_OPTIONS, baudRate: connectionBaud });
       opened = true;
       if (current.stop) return;
-      saveGatePreference(preferenceKey, port.getInfo?.() ?? {});
+      setBaudRate(connectionBaud);
+      setLastRaw("");
+      setRawHexPreview("");
+      setLastReceivedAt(null);
+      setFrameCount(0);
 
       if (!port.readable) {
         throw new Error("Cổng serial không cung cấp luồng đọc dữ liệu.");
       }
 
-      // Đánh thức đầu đọc vào chế độ quét Gen2 Inventory (phòng trường hợp đầu đọc bị dừng bởi tool cấu hình)
-      if (port.writable) {
-        try {
-          const writer = port.writable.getWriter();
-          const encoder = new TextEncoder();
-          await writer.write(encoder.encode(">f\r\n"));
-          writer.releaseLock();
-        } catch {
-          // Bỏ qua lỗi gửi lệnh đánh thức nếu cổng không hỗ trợ ghi
-        }
+      // Đầu đọc có thể đã bị dừng quét từ tool cấu hình.
+      if (!port.writable) {
+        throw new Error("Cổng serial không cung cấp luồng gửi lệnh quét Gen2");
       }
+      const writer = port.writable.getWriter();
+      try {
+        await writer.write(new TextEncoder().encode(">f\r\n"));
+      } catch {
+        throw new Error("Không gửi được lệnh bắt đầu quét Gen2");
+      } finally {
+        writer.releaseLock();
+      }
+      if (current.stop) return;
+      saveGatePreference(preferenceKey, { ...port.getInfo?.(), baudRate: connectionBaud });
 
       const reader = port.readable.getReader();
       current.reader = reader;
@@ -162,22 +170,24 @@ export function useGateSerialReader({
       while (!current.stop) {
         const { value, done } = await reader.read();
         if (done || current.stop) break;
+        if (!value?.length) continue;
 
+        receivedAt = new Date();
+        recentBytes = [...recentBytes, ...value.subarray(-SERIAL_HEX_PREVIEW_BYTES)].slice(-SERIAL_HEX_PREVIEW_BYTES);
         const text = decoder.decode(value, { stream: true });
         const lines = stream.push(text);
 
         for (const line of lines) {
           if (!mountedRef.current || current.stop) break;
           latestLine = line;
-          receivedAt = new Date();
 
           const report = parseCarinaReport(line);
           if (report) {
             pendingFrames++;
             onFrameRef.current(report);
           }
-          if (uiTimer === undefined) uiTimer = setTimeout(flushUi, SERIAL_UI_INTERVAL_MS);
         }
+        if (uiTimer === undefined) uiTimer = setTimeout(flushUi, SERIAL_UI_INTERVAL_MS);
       }
     } catch (err: unknown) {
       if (mountedRef.current && !current.stop) {
@@ -210,7 +220,7 @@ export function useGateSerialReader({
         setConnecting(false);
       }
     }
-  }, [isSupported, enabled, preferenceKey]);
+  }, [isSupported, enabled, preferenceKey, baudRate]);
 
   const restoredKey = useRef("");
   useEffect(() => {
@@ -233,8 +243,11 @@ export function useGateSerialReader({
     isSupported,
     connected,
     connecting,
+    baudRate,
+    setBaudRate,
     error,
     lastRaw,
+    rawHexPreview,
     lastReceivedAt,
     frameCount,
     connect,

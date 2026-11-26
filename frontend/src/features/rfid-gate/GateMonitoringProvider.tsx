@@ -224,8 +224,11 @@ function useGateMonitorState() {
     connecting,
     error: serialError,
     lastRaw,
+    rawHexPreview,
     lastReceivedAt,
     frameCount,
+    baudRate,
+    setBaudRate,
     connect: openSerial,
     disconnect,
   } = useGateSerialReader({
@@ -289,7 +292,7 @@ function useGateMonitorState() {
     toast.info(muted ? "Đã tắt âm thanh cảnh báo." : "Đã bật âm thanh cảnh báo.");
   }
 
-  return { captureEpcs, capturingEpcs, canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, snapshotItem, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, lastReceivedAt, frameCount, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
+  return { captureEpcs, capturingEpcs, canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, snapshotItem, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, rawHexPreview, lastReceivedAt, frameCount, baudRate, setBaudRate, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
 }
 
 export type GateMonitoringValue = ReturnType<typeof useGateMonitorState>;
