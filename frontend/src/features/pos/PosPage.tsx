@@ -16,7 +16,7 @@ import { api, ApiRoute, CameraView, PosOrderStatus } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
 
 export function PosPage() {
-  const { warehouse, setLockReason } = useWorkspace();
+  const { warehouse, setWarehouse, setLockReason } = useWorkspace();
   const activeWarehouseId =
     warehouse !== WorkspaceScope.Unselected ? warehouse : "";
 
@@ -34,9 +34,13 @@ export function PosPage() {
   );
 
   const pos = usePosOrder({ initialOrderId: urlOrderId, onOrderIdChange: handleOrderIdChange });
-  const orderActive = pos.order?.status === PosOrderStatus.Draft || pos.order?.status === PosOrderStatus.PendingPayment;
+  const orderWarehouseId = pos.order?.warehouseId;
   useEffect(() => {
-    setLockReason(orderActive ? "Hãy lưu nháp hoặc hủy đơn hiện tại trước khi đổi kho/cửa hàng." : "");
+    if (orderWarehouseId && orderWarehouseId !== warehouse) setWarehouse(orderWarehouseId);
+  }, [orderWarehouseId, warehouse, setWarehouse]);
+  const orderActive = !!pos.order;
+  useEffect(() => {
+    setLockReason(orderActive ? "Hãy lưu nháp hoặc kết thúc giao dịch hiện tại trước khi đổi kho/cửa hàng." : "");
     return () => setLockReason("");
   }, [orderActive, setLockReason]);
   const { rfidDesktop, openDeviceManager, subscribeEpcs } = useDeviceManager();

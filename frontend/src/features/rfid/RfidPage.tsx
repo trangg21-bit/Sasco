@@ -1,4 +1,6 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useWorkspace } from "@/components/app/workspace";
+import { WorkspaceScope } from "@/constants/warehouse.constants";
 import { ArrowRightLeft, Eye, Pencil, Printer, Tag, Trash2, X } from "lucide-react";
 import { ConfirmDialog, SubHeader, type CommonTableHandle, type FilterValues, type RowAction, type ViewAction } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
@@ -14,7 +16,7 @@ import { PrintLabelsDialog, type PrintSkuTarget } from "./components/PrintLabels
 import { RfidDetail } from "./components/RfidDetail";
 import { RfidFilter } from "./components/RfidFilter";
 import { RfidTable } from "./components/RfidTable";
-import { RFID_TRANSITIONS } from "@/constants/rfid.constants";
+import { RFID_TRANSITIONS, RfidFilterKey } from "@/constants/rfid.constants";
 import { useDeleteBatchRfid, useDeleteRfid, useMyWarehouses } from "@/hooks/rfid.hooks";
 import { RfidStatus, type RfidTag } from "@/types/rfid.types";
 
@@ -24,11 +26,14 @@ const canAssignLabel = (t: RfidTag) => t.status !== RfidStatus.Void;
 /** Màn hình Quản lý RFID: danh sách + lọc, xem chi tiết, tạo mới, đổi trạng thái, gán mẫu tem, tra cứu. */
 export function RfidPage() {
   const auth = useAuth();
+  const { warehouse } = useWorkspace();
   const canRead = auth.can(Permission.RfidRead, Permission.RfidWrite);
   const canWrite = auth.can(Permission.RfidWrite);
 
   const table = useRef<CommonTableHandle<RfidTag>>(null);
   const [filters, setFilters] = useState<FilterValues>({});
+  const scopedFilters = useMemo(() => warehouse === WorkspaceScope.Unselected
+    ? filters : { ...filters, [RfidFilterKey.Warehouse]: warehouse }, [filters, warehouse]);
   const [rows, setRows] = useState<RfidTag[]>([]);
   const [selected, setSelected] = useState<RfidTag[]>([]);
   const [generating, setGenerating] = useState(false);
@@ -41,7 +46,7 @@ export function RfidPage() {
   const detail = useActiveRecord(rows);
 
   const warehouseOptions = useMyWarehouses(canRead);
-  const warehouses = warehouseOptions.data ?? [];
+  const warehouses = (warehouseOptions.data ?? []).filter(w => warehouse === WorkspaceScope.Unselected || w.id === warehouse);
   const templates = useActiveLabelTemplates(canRead && auth.can(Permission.LabelsRead, Permission.LabelsWrite)).data ?? [];
 
   const deleteRfid = useDeleteRfid(() => {
@@ -97,7 +102,7 @@ export function RfidPage() {
         description="Theo dõi trạng thái, vị trí kho và tra cứu thông tin thẻ RFID trên toàn hệ thống."
       />
       <Panel>
-        <RfidFilter warehouses={warehouses} templates={templates} onSearch={setFilters} />
+        <RfidFilter warehouses={warehouses} templates={templates} onSearch={setFilters} hideWarehouse={warehouse !== WorkspaceScope.Unselected} />
         {canWrite && selected.length > 0 && (
           <div className="flex items-center gap-3 border-b border-border/70 bg-primary-soft px-5 py-2.5 text-sm">
             <span>Đã chọn <span className="num font-semibold">{selected.length}</span> RFID</span>
@@ -123,7 +128,7 @@ export function RfidPage() {
             <Button size="sm" variant="ghost" onClick={() => table.current?.clearSelection()}><X />Bỏ chọn</Button>
           </div>
         )}
-        <RfidTable tableRef={table} params={filters} selectable={canWrite} actions={rowActions} onRowClick={detail.open}
+        <RfidTable tableRef={table} params={scopedFilters} selectable={canWrite} actions={rowActions} onRowClick={detail.open}
           onSelectionChange={setSelected} onLoaded={(r) => { setRows(r); setSelected([]); }} />
       </Panel>
 

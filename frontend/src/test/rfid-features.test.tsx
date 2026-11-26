@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LabelTemplatePage } from "@/features/label-templates";
 import { RfidPage } from "@/features/rfid";
+import { WorkspaceScope } from "@/constants/warehouse.constants";
+
+const workspace = vi.hoisted(() => ({ warehouse: "all" }));
+vi.mock("@/components/app/workspace", () => ({ useWorkspace: () => workspace }));
 
 vi.mock("@/features/rfid-gate/gate-monitoring-context", () => ({ useGateMonitoring: () => ({ connected: true, connect: vi.fn(), captureEpcs: () => () => {} }) }));
 
@@ -43,10 +47,17 @@ const wrap = (ui: React.ReactNode) => {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 };
 
-beforeEach(() => { calls.length = 0; mockApi(); });
+beforeEach(() => { workspace.warehouse = WorkspaceScope.Unselected; calls.length = 0; mockApi(); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Quản lý RFID", () => {
+  it("lọc theo kho/cửa hàng đang làm việc trên thanh đầu trang", async () => {
+    workspace.warehouse = "w1";
+    wrap(<RfidPage />);
+    await screen.findByText("AAAA1111BBBB2222CCCC3333");
+    const list = calls.find(c => new URL(c.url).pathname === "/api/rfid");
+    expect(new URL(list!.url).searchParams.get("warehouseId")).toBe("w1");
+  });
   it("tải danh sách từ API, hiện nhãn trạng thái và gửi phân trang", async () => {
     wrap(<RfidPage />);
     expect(await screen.findByText("AAAA1111BBBB2222CCCC3333")).toBeInTheDocument();

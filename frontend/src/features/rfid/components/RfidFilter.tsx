@@ -9,7 +9,8 @@ import type { AssignedWarehouse } from "@/types/warehouse.types";
 const loadSkus = skuOptionsLoader(SkuOptionsRoute.Rfid);
 
 /** Bộ lọc danh sách RFID. Tùy chọn kho và mẫu tem do trang cha cấp. */
-export function RfidFilter({ warehouses, templates, onSearch }: {
+export function RfidFilter({ warehouses, templates, onSearch, hideWarehouse = false }: {
+  hideWarehouse?: boolean;
   warehouses: AssignedWarehouse[];
   templates: LabelTemplate[];
   onSearch: (values: FilterValues) => void;
@@ -20,6 +21,6 @@ export function RfidFilter({ warehouses, templates, onSearch }: {
     { key: RfidFilterKey.Sku, label: "SKU", type: "select", loadOptions: loadSkus },
     { key: RfidFilterKey.Warehouse, label: "Kho", type: "select", options: warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })) },
     { key: RfidFilterKey.LabelTemplate, label: "Mẫu tem", type: "select", options: templates.map((t) => ({ value: t.id, label: `${t.code} · ${t.name}` })) },
-  ], [warehouses, templates]);
+  ].filter(f => !hideWarehouse || f.key !== RfidFilterKey.Warehouse) as FilterField[], [warehouses, templates, hideWarehouse]);
   return <FilterBar filters={filters} onSearch={onSearch} />;
 }

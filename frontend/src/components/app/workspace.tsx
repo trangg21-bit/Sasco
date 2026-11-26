@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "./AuthProvider";
@@ -29,7 +29,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     queryFn: () => api<AssignedWarehouse[]>(WarehouseRoute.Profile),
     enabled: !!user,
   });
-  const warehouses = (query.data ?? []).filter(w => user?.warehouseIds.includes(w.id));
+  const warehouses = useMemo(() => (query.data ?? []).filter(w => user?.warehouseIds.includes(w.id)), [query.data, user?.warehouseIds]);
   const selectedId = selection.userId === user?.id && warehouses.some(w => w.id === selection.warehouse)
     ? selection.warehouse : user?.preferredWarehouseId;
   const warehouse = warehouses.find(w => w.id === selectedId)?.id
@@ -40,22 +40,23 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [user?.id]);
   const saveWarehouse = useMutation({
     mutationFn: ({ warehouseId }: { warehouseId: string; userId: string }) =>
-      api<{ preferredWarehouseId: string }>(WarehouseRoute.Preferred, HttpMethod.Put, { warehouseId }),
-    onSuccess: async ({ preferredWarehouseId }, { userId }) => {
+      api<{ preferredWarehouseId?: string }>(WarehouseRoute.Preferred, HttpMethod.Put, { warehouseId }),
+    onSuccess: async (res, { userId, warehouseId }) => {
+      const targetId = res?.preferredWarehouseId ?? warehouseId;
       await client.cancelQueries({ queryKey: [QueryKey.Auth], exact: true });
       client.setQueryData<AuthStatus>([QueryKey.Auth], current =>
         current?.user?.id === userId
-          ? { ...current, user: { ...current.user, preferredWarehouseId } }
+          ? { ...current, user: { ...current.user, preferredWarehouseId: targetId } }
           : current,
       );
-      setSelection({ userId, warehouse: preferredWarehouseId });
+      setSelection({ userId, warehouse: targetId });
     },
     onError: error => toast.error(`Không lưu được kho/cửa hàng. ${getErrorMessage(error)}`),
   });
-  const setWarehouse = (value: string) => {
+  const setWarehouse = useCallback((value: string) => {
     if (!user || lockReason || saveWarehouse.isPending || value === warehouse || !warehouses.some(w => w.id === value)) return;
     saveWarehouse.mutate({ userId: user.id, warehouseId: value });
-  };
+  }, [user, lockReason, saveWarehouse, warehouse, warehouses]);
   return (
     <WorkspaceContext.Provider value={{
       warehouse, warehouses, setWarehouse, lockReason,
