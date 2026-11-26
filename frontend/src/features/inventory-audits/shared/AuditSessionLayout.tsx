@@ -75,20 +75,6 @@ export function AuditSessionLayout({
   const [cancelling, setCancelling] = useState(false);
   const [lifecycleOpen, setLifecycleOpen] = useState(false);
   const mutation = useAuditMutation();
-  if (query.isPending)
-    return <p className="p-8 text-sm text-muted-foreground">Đang tải phiên kiểm kê…</p>;
-  if (query.isError)
-    return (
-      <Panel>
-        <div role="alert" className="space-y-3 p-5">
-          <p>{getErrorMessage(query.error)}</p>
-          <Button onClick={back}>Về danh sách</Button>
-          <Button variant="outline" onClick={() => void query.refetch()}>
-            Thử lại
-          </Button>
-        </div>
-      </Panel>
-    );
   const detail = query.data;
   useEffect(() => {
     if (warehouseId && detail?.audit && warehouseId !== detail.audit.warehouseId) {
@@ -103,7 +89,21 @@ export function AuditSessionLayout({
         chooseSession(active ? active.id : undefined);
       });
     }
-  }, [warehouseId, detail?.audit?.warehouseId, chooseSession]);
+  }, [warehouseId, detail?.audit, chooseSession]);
+  if (query.isPending)
+    return <p className="p-8 text-sm text-muted-foreground">Đang tải phiên kiểm kê…</p>;
+  if (query.isError || !detail)
+    return (
+      <Panel>
+        <div role="alert" className="space-y-3 p-5">
+          <p>{query.isError ? getErrorMessage(query.error) : "Không tìm thấy phiên kiểm kê."}</p>
+          <Button onClick={back}>Về danh sách</Button>
+          <Button variant="outline" onClick={() => void query.refetch()}>
+            Thử lại
+          </Button>
+        </div>
+      </Panel>
+    );
   const a = detail.audit;
   const terminal = a.status === AuditStatus.Closed || a.status === AuditStatus.Cancelled;
   const status = AUDIT_STATUS_MAP[a.status];

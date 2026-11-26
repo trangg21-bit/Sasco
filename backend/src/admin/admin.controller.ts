@@ -17,6 +17,9 @@ export class AdminController {
   @Get(AdminRoute.Data)
   data(@Req() req: AuthRequest) { return this.service.data(req.user); }
 
+  @Post(AdminRoute.Reset)
+  reset(@Req() req: AuthRequest) { return this.service.resetSoftware(req.user); }
+
   @Post(AdminResource.Users) @RequirePermission(Permission.UsersWrite)
   createUser(@Req() req: AuthRequest, @Body() body: unknown) { return this.service.saveUser(req.user, userSchema.parse(body)); }
   @Put(`${AdminResource.Users}/${AdminRoute.Id}`) @RequirePermission(Permission.UsersWrite)

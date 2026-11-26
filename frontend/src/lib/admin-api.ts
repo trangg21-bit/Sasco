@@ -45,6 +45,7 @@ export const ApiRoute = {
   Logout: "/auth/logout",
   Setup: "/auth/setup",
   AdminData: "/admin/data",
+  AdminReset: "/admin/reset",
   Admin: "/admin",
   Active: "active",
   RfidGateVerify: "/rfid-gate/verify",

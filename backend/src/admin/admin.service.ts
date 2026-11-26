@@ -185,4 +185,54 @@ export class AdminService {
       }
     });
   }
+
+  /**
+   * Reset toàn bộ dữ liệu nghiệp vụ của phần mềm; chỉ giữ lại:
+   * Người dùng, Nhóm người dùng, Ca làm việc, Kho/Cửa hàng, Loại hàng hóa, Nhóm hàng hóa, Đơn vị tính
+   * (cùng lịch sử migration và phiên đăng nhập hiện tại).
+   */
+  async resetSoftware(actor: SessionUser) {
+    const preserved = new Set([
+      "schema_migrations",
+      "sessions",
+      "users",
+      "groups",
+      "user_groups",
+      "shifts",
+      "warehouses",
+      "user_warehouses",
+      "warehouse_areas",
+      "product_types",
+      "product_groups",
+      "product_group_units",
+      "units",
+    ]);
+
+    return this.db.transaction(async client => {
+      const authorized = await client.query(
+        `SELECT 1 FROM sasco.users u
+         JOIN sasco.user_groups ug ON ug.user_id = u.id
+         JOIN sasco.groups g ON g.id = ug.group_id
+         WHERE u.id = $1 AND u.active AND g.system
+         LIMIT 1`,
+        [actor.id],
+      );
+      if (!authorized.rowCount) {
+        throw new ForbiddenException("Chỉ quản trị viên hệ thống mới được phép Reset phần mềm.");
+      }
+
+      const { rows } = await client.query<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables
+         WHERE table_schema = 'sasco' AND table_type = 'BASE TABLE'
+         ORDER BY table_name`,
+      );
+      const targets = rows.map(r => r.table_name).filter(name => !preserved.has(name));
+      if (targets.length > 0) {
+        const quoted = targets.map(name => `sasco."${name.replace(/"/g, '""')}"`).join(", ");
+        await client.query(`TRUNCATE TABLE ${quoted} RESTART IDENTITY CASCADE`);
+      }
+
+      return { reset: true, clearedTables: targets.length };
+    });
+  }
 }

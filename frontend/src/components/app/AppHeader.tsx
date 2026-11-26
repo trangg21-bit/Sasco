@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
   ChevronRight,
   Inbox,
+  RotateCcw,
   Search,
   Warehouse as WhIcon,
   AlertTriangle,
@@ -30,7 +32,8 @@ import { toast } from "sonner";
 import { products } from "@/data/mock";
 import { useAuth } from "./AuthProvider";
 import { UserAvatar } from "./UserAvatar";
-import { AppRoute, getErrorMessage, Permission } from "@/lib/admin-api";
+import { ConfirmDialog } from "@/components/common";
+import { api, AppRoute, ApiRoute, getErrorMessage, HttpMethod, Permission } from "@/lib/admin-api";
 import { useDashboardNotifications } from "@/hooks/dashboard.hooks";
 import { TOUR_ATTRIBUTE, TourTarget } from "@/constants/onboarding.constants";
 import { useOnboarding } from "@/features/onboarding/OnboardingProvider";
@@ -42,6 +45,7 @@ import { WorkspaceSelector } from "./WorkspaceSelector";
 
 export function AppHeader() {
   const auth = useAuth();
+  const queryClient = useQueryClient();
   const onboarding = useOnboarding();
   const currentUser = {
     name: auth.user!.name,
@@ -55,6 +59,26 @@ export function AppHeader() {
   const [readIds, setReadIds] = useState<string[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  const canResetSoftware = auth.can(Permission.UsersWrite, Permission.GroupsWrite);
+
+  const handleResetSoftware = async () => {
+    if (resetting) return;
+    setResetting(true);
+    try {
+      await api<{ reset: boolean; clearedTables: number }>(ApiRoute.AdminReset, HttpMethod.Post);
+      setResetOpen(false);
+      await queryClient.invalidateQueries();
+      toast.success("Đã reset dữ liệu phần mềm thành công.");
+      await navigate({ to: AppRoute.Overview });
+    } catch (error) {
+      toast.error(`Không thể reset phần mềm. ${getErrorMessage(error)}`);
+    } finally {
+      setResetting(false);
+    }
+  };
 
   const results = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -229,6 +253,18 @@ export function AppHeader() {
             <DropdownMenuItem onClick={() => window.setTimeout(onboarding.start, 200)}>
               Hướng dẫn sử dụng
             </DropdownMenuItem>
+            {canResetSoftware && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onClick={() => window.setTimeout(() => setResetOpen(true), 200)}
+                >
+                  <RotateCcw className="mr-2 size-4" />
+                  Reset phần mềm
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {
@@ -242,6 +278,19 @@ export function AppHeader() {
       </div>
       <ProfileDialog open={profileOpen} onOpenChange={setProfileOpen} />
       <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
+      <ConfirmDialog
+        open={resetOpen}
+        onOpenChange={(v) => {
+          if (!resetting) setResetOpen(v);
+        }}
+        destructive
+        confirmLabel={resetting ? "Đang reset…" : "Xác nhận Reset"}
+        title="Reset toàn bộ dữ liệu phần mềm?"
+        description="Toàn bộ dữ liệu nghiệp vụ (sản phẩm, SKU, RFID, mẫu tem, phiếu nhập, tồn kho, đơn hàng, kiểm kê, thiết bị…) sẽ bị xóa vĩnh viễn và không thể hoàn tác. Hệ thống chỉ giữ lại: Người dùng, Nhóm người dùng, Ca làm việc, Kho/Cửa hàng, Loại hàng hóa, Nhóm hàng hóa và Đơn vị tính."
+        onConfirm={() => {
+          void handleResetSoftware();
+        }}
+      />
     </header>
   );
 }
