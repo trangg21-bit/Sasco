@@ -21,7 +21,7 @@ import { rfidService } from "@/services/rfid.service";
 import { receiptService } from "@/services/receipt.service";
 import { RFID_STATUS_LABEL } from "@/constants/rfid.constants";
 import type { AssignedWarehouse } from "@/types/warehouse.types";
-import type { RfidTag } from "@/types/rfid.types";
+import { RfidStatus, type RfidTag } from "@/types/rfid.types";
 import {
   checkLocation,
   parseLocationEpcs,
@@ -140,18 +140,26 @@ function LocationWorkspace({
   const availableAreas = areas.filter((a) => a.warehouseId === warehouseId);
   const areaNames = new Map(availableAreas.map((area) => [area.id, area.name]));
   const warehouse = warehouses.find((w) => w.id === warehouseId);
-  const eligible = rows.filter((r) => checkLocation(r, warehouseId, "") === LocationCheck.Ready);
-  const invalid = rows.filter((r) => checkLocation(r, warehouseId, "") !== LocationCheck.Ready);
+  const staged = rows.filter((r) => {
+    const areaId = destinations.get(r.epc);
+    return !!areaId && checkLocation(r, warehouseId, areaId) === LocationCheck.Ready;
+  });
+  const alreadyPlaced = rows.filter((r) => r.tag?.status === RfidStatus.OnShelf &&
+    r.tag.warehouseId === warehouseId && !!r.tag.areaId);
+  const assignedRows = [...staged, ...alreadyPlaced.filter((r) => !destinations.has(r.epc))];
+  const assignedEpcs = new Set(assignedRows.map((r) => r.epc));
+  const pendingRows = rows.filter((r) => !assignedEpcs.has(r.epc));
+  const eligible = pendingRows.filter((r) => checkLocation(r, warehouseId, "") === LocationCheck.Ready);
+  const invalid = pendingRows.filter((r) => checkLocation(r, warehouseId, "") !== LocationCheck.Ready);
   const selected = new Set(eligible.filter((r) => selection?.has(r.epc) ?? true).map((r) => r.epc));
-  const ready = eligible.filter((r) => destinations.has(r.epc) &&
-    checkLocation(r, warehouseId, destinations.get(r.epc)!) === LocationCheck.Ready);
+  const ready = staged;
   const shelfCounts = new Map<string, number>();
   for (const row of ready) {
     const area = destinations.get(row.epc)!;
     shelfCounts.set(area, (shelfCounts.get(area) ?? 0) + 1);
   }
   const groups = new Map<string, LocationRow[]>();
-  for (const row of rows) {
+  for (const row of pendingRows) {
     const key = row.tag?.skuId ?? row.epc;
     const group = groups.get(key) ?? [];
     group.push(row);
@@ -334,7 +342,8 @@ function LocationWorkspace({
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <StatusBadge status={`${rows.length} món trong danh sách`} tone="neutral" />
               <StatusBadge status={`${selected.size} đang tích`} tone="neutral" />
-              <StatusBadge status={`${ready.length} chờ xếp kệ`} tone="brand" />
+              <StatusBadge status={`${eligible.length} chờ chọn kệ`} tone="neutral" />
+              <StatusBadge status={`${staged.length} chờ lưu kệ`} tone="brand" />
               {invalid.length > 0 && warehouseId && (
                 <>
                   <StatusBadge status={`${invalid.length} không hợp lệ`} tone="danger" />
@@ -365,7 +374,9 @@ function LocationWorkspace({
                 </Button>
               )}
             </div>
-            <div className="max-h-72 overflow-auto rounded-xl border border-border">
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold">Chưa gán kệ ({pendingRows.length})</h3>
+              <div className="max-h-72 overflow-auto rounded-xl border border-border">
               <DataTable minWidth={640}>
                 <thead>
                   <tr>
@@ -382,10 +393,12 @@ function LocationWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {!rows.length && (
+                  {!pendingRows.length && (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-muted-foreground">
-                        Chọn hàng từ danh sách RFID hoặc quét EPC trên các món cần đưa lên kệ.
+                        {assignedRows.length
+                          ? "Các món đã chọn kệ được chuyển xuống danh sách bên dưới."
+                          : "Chọn hàng từ danh sách RFID hoặc quét EPC trên các món cần đưa lên kệ."}
                       </td>
                     </tr>
                   )}
@@ -466,6 +479,57 @@ function LocationWorkspace({
                 </tbody>
               </DataTable>
             </div>
+            </section>
+            {assignedRows.length > 0 && (
+              <section className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">Đã xếp / chọn kệ ({assignedRows.length})</h3>
+                </div>
+                <p className="text-xs text-muted-foreground">Bỏ khỏi danh sách này để xóa món khỏi lượt phân khu hiện tại. Vị trí đã lưu trong kho không bị thay đổi.</p>
+                <div className="max-h-52 overflow-auto rounded-xl border border-border">
+                  <DataTable minWidth={640}>
+                    <thead>
+                      <tr>
+                        <Th>Sản phẩm / EPC</Th>
+                        <Th>Kho</Th>
+                        <Th>Kệ đích</Th>
+                        <Th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {assignedRows.map((row) => {
+                        const areaId = destinations.get(row.epc);
+                        const isStaged = destinations.has(row.epc);
+                        return (
+                        <tr key={row.epc}>
+                          <td>
+                            <p className="text-sm font-semibold">{row.tag?.skuName ?? "Thẻ chưa được nhận diện"}</p>
+                            {row.tag && <p className="text-xs text-muted-foreground">{row.tag.skuCode}</p>}
+                            <p className="mt-1 font-mono text-xs">{row.epc}</p>
+                          </td>
+                          <td className="text-xs">{row.tag?.warehouseName ?? warehouse?.name ?? "—"}</td>
+                          <td>
+                            <StatusBadge
+                              status={isStaged
+                                ? `Chờ lưu · ${areaNames.get(areaId!) ?? "Kệ không còn khả dụng"}`
+                                : row.tag?.areaName ?? "Đã xếp kệ"}
+                              tone={isStaged ? "brand" : "success"}
+                            />
+                          </td>
+                          <td>
+                            <Button size="sm" variant="ghost" aria-label={`Bỏ EPC ${row.epc} khỏi danh sách phân khu`}
+                              disabled={blocked} onClick={() => remove([row.epc])}>
+                              <Trash2 />
+                            </Button>
+                          </td>
+                        </tr>
+                        );
+                      })}
+                    </tbody>
+                  </DataTable>
+                </div>
+              </section>
+            )}
             {shelfCounts.size > 0 && (
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm">
                 <span className="font-medium">Sẽ xếp vào</span>
