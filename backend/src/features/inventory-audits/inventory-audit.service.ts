@@ -487,9 +487,10 @@ export class InventoryAuditService {
       // A supplemental run carries forward valid reads from the selected completed run.
       // The operator only needs to scan tags that were missed; final counts remain cumulative.
       if ([Status.Reconciling, Status.Counted].includes(audit.status) && audit.selected_run_id) {
-        const previousReads = (await c.query(`SELECT epc,tag_id,sku_id,classification,tag_status,read_count,first_read_at,last_read_at
-          FROM sasco.inventory_audit_scan_reads WHERE audit_id=$1 AND run_id=$2 AND classification=$3 ORDER BY epc`,
-          [id, audit.selected_run_id, Read.Valid])).rows;
+        const previousReads = (await c.query(`SELECT r.epc,r.tag_id,r.sku_id,r.classification,r.tag_status,r.read_count,r.first_read_at,r.last_read_at
+          FROM sasco.inventory_audit_scan_reads r JOIN sasco.inventory_audit_scan_runs sr ON sr.id=r.run_id
+          WHERE r.audit_id=$1 AND r.run_id=$2 AND r.classification=$3 AND sr.status=$4 ORDER BY r.epc`,
+          [id, audit.selected_run_id, Read.Valid, Scan.Completed])).rows;
         for (const read of previousReads) await c.query(`INSERT INTO sasco.inventory_audit_scan_reads
           (id,audit_id,run_id,epc,tag_id,sku_id,classification,tag_status,read_count,first_read_at,last_read_at,created_by,updated_by)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)`,
