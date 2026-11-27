@@ -178,7 +178,8 @@ export function HandoverPrintDialog({
             </table>
             <p>
               Thiếu / thừa cộng riêng theo từng quầy và SKU, không bù trừ giữa các quầy. Hàng trong
-              dự kiến được đối chiếu theo vị trí tồn tại thời điểm chốt.
+              dự kiến được đối chiếu theo vị trí tại thời điểm chụp tồn. Kết quả đối chiếu gồm EPC
+              quét hợp lệ và EPC có giao dịch bán qua POS từ lúc chụp tồn đến hết lượt quét.
             </p>
             <table>
               <thead>

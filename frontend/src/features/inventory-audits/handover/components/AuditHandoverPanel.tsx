@@ -313,6 +313,10 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
               Bấm vào quầy / khu vực để xem SKU và số lượng của riêng quầy đó. Ưu tiên quầy có thiếu
               hàng.
             </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Số thực đếm gồm EPC quét hợp lệ và EPC có giao dịch bán qua POS từ lúc chụp tồn đến
+              hết lượt quét.
+            </p>
           </div>
           <StatusBadge
             status={

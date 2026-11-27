@@ -456,7 +456,7 @@ export class PosService {
         )).rows.map((row: any) => row.epc as string);
         const existing = (await c.query(`SELECT id FROM sasco.inventory_source_events WHERE source_system=$1 AND source_id=$2`, [PosSourceSystem, order.code])).rows[0];
         const sourceEventId = existing?.id ?? (await this._recordSaleInternal(c, { id: order.cashier_id }, {
-          warehouseId: order.warehouse_id, documentCode: order.code, effectiveAt: new Date(), epcs,
+          warehouseId: order.warehouse_id, documentCode: order.code, epcs,
         })).id;
         await c.query(`UPDATE sasco.sales_payment_attempts SET status=$2, reference_code=$3, transaction_reference=$3, provider_transaction_id=$3, provider_status=$4 WHERE id=$1`,
           [attempt.id, PosPaymentStatus.Success, transactionCode, providerStatus]);
@@ -524,7 +524,6 @@ export class PosService {
         const result = await this._recordSaleInternal(c, actor, {
           warehouseId: order.warehouse_id,
           documentCode: docCode,
-          effectiveAt: new Date(),
           epcs,
         });
         sourceEventId = result.id;
@@ -542,15 +541,14 @@ export class PosService {
   private async _recordSaleInternal(
     c: PoolClient,
     actor: Pick<SessionUser, "id">,
-    input: { warehouseId: string; documentCode: string; effectiveAt: Date; epcs: string[] }
+    input: { warehouseId: string; documentCode: string; epcs: string[] }
   ): Promise<{ id: string }> {
     const epcs = [...new Set(input.epcs)].sort();
-    const effective = input.effectiveAt;
-    const normalized = { warehouseId: input.warehouseId, documentCode: input.documentCode, effectiveAt: effective.toISOString(), epcs };
-    const hash = createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
-
-    if (!(await c.query("SELECT 1 FROM sasco.warehouses WHERE id=$1 AND active", [input.warehouseId])).rowCount)
+    if (!(await c.query("SELECT 1 FROM sasco.warehouses WHERE id=$1 AND active FOR UPDATE", [input.warehouseId])).rowCount)
       throw new BadRequestException("Kho không hoạt động.");
+    const effective: string = (await c.query("SELECT clock_timestamp()::text AS effective")).rows[0].effective;
+    const normalized = { warehouseId: input.warehouseId, documentCode: input.documentCode, effectiveAt: effective, epcs };
+    const hash = createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
 
     // Khóa và xác thực tags
     const tags = (await c.query(

@@ -139,8 +139,13 @@ export function AuditScanPanel({ detail }: { detail: AuditDetail }) {
             },
           },
           { key: "classification", title: "Kết quả", type: "status", statusMap: AUDIT_READ_MAP },
+          {
+            key: "saleId",
+            title: "Nguồn đối chiếu",
+            render: (r) => (r.saleId ? "Bán qua POS sau khi chụp tồn" : "Quét RFID"),
+          },
           { key: "readCount", title: "Lần đọc", type: "number" },
-          { key: "firstReadAt", title: "Đọc lần đầu", type: "datetime" },
+          { key: "firstReadAt", title: "Ghi nhận lần đầu", type: "datetime" },
           { key: "lastReadAt", title: "Đọc gần nhất", type: "datetime" },
         ]}
       />
