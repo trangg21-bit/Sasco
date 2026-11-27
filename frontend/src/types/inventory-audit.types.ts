@@ -106,6 +106,7 @@ export interface AuditReadRow {
   skuId: string | null;
   classification: Value<typeof AuditRead>;
   readCount: number;
+  saleId?: string | null;
   firstReadAt: string;
   lastReadAt: string;
   warehouseName?: string | null;
