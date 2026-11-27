@@ -1,4 +1,4 @@
-import { Printer, CheckCircle2 } from "lucide-react";
+import { Printer } from "lucide-react";
 import sascoLogo from "@/assets/sasco-logo.png";
 import {
   Dialog,
@@ -283,16 +283,9 @@ export function ReceiptDialog({
         }
       >
         <DialogHeader className="shrink-0 bg-white px-6 py-3 pr-12 border-b border-slate-200 no-print">
-          <div className="flex items-center justify-between pr-6">
-            <div className="flex items-center gap-2">
-              <DialogTitle className="text-sm font-bold text-slate-900">
-                {docDialogTitle}
-              </DialogTitle>
-              <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-300 flex items-center gap-1">
-                <CheckCircle2 className="size-3" /> Hợp lệ
-              </span>
-            </div>
-          </div>
+          <DialogTitle className="text-sm font-bold text-slate-900">
+            {docDialogTitle}
+          </DialogTitle>
         </DialogHeader>
 
         {/* Khung chứa mẫu in */}

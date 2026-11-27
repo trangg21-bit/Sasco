@@ -2,8 +2,10 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import {
   QrCode,
   CreditCard,
+  Check,
   CheckCircle2,
   ArrowLeft,
+  ArrowRight,
   Loader2,
   Smartphone,
   Wifi,
@@ -11,23 +13,20 @@ import {
   ShieldCheck,
   Clock,
   AlertCircle,
-  CheckCircle,
   ExternalLink,
+  X,
 } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import QRCode from "qrcode";
-import { type SalesOrderView } from "@/lib/admin-api";
+import { PosOrderStatus, type SalesOrderView } from "@/lib/admin-api";
 
 type CheckoutStep =
   | "select"       // Chọn phương thức thanh toán
   | "qr-waiting"   // Chờ QR (ảnh 2)
-  | "processing"   // Đang xử lý (ảnh 3)
-  | "success"      // Thành công (ảnh 4)
   | "card-waiting" // Chờ quẹt thẻ
-  | "card-confirm" // Xác nhận thẻ
 
 interface CheckoutDialogProps {
   open: boolean;
@@ -42,10 +41,8 @@ interface CheckoutDialogProps {
     paymentUrl?: string;
     expiresAt?: string;
   } | null>;
-  onSimulate: (attemptId: string, success: boolean, reason?: string) => Promise<unknown>;
+  onSimulate: (attemptId: string, success: boolean, reason?: string) => Promise<SalesOrderView | null>;
   onCheckEpayPayment: (attemptId: string, silent?: boolean) => Promise<unknown>;
-  onReceiptOpen: (mode?: "invoice" | "receipt") => void;
-  onNewOrder?: (() => void) | undefined;
 }
 
 const SascoLogo = () => (
@@ -68,10 +65,9 @@ export function CheckoutDialog({
   onStartPayment,
   onSimulate,
   onCheckEpayPayment,
-  onReceiptOpen,
-  onNewOrder,
 }: CheckoutDialogProps) {
-  const [step, setStep] = useState<CheckoutStep>("select");
+  const [paymentStep, setStep] = useState<CheckoutStep>("select");
+  const step = order.status === PosOrderStatus.Paid ? "success" : paymentStep;
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [attemptAmount, setAttemptAmount] = useState(0);
   const [expiresAt, setExpiresAt] = useState<string | undefined>(undefined);
@@ -86,6 +82,9 @@ export function CheckoutDialog({
   const settledRef = useRef(false);
   const attemptFailedRef = useRef(false);
   const clickTimeoutRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (clickTimeoutRef.current !== null) window.clearTimeout(clickTimeoutRef.current);
+  }, []);
 
   // Reset khi dialog mở
   useEffect(() => {
@@ -119,11 +118,7 @@ export function CheckoutDialog({
     async (silent = false) => {
       if (!attemptId) return;
       try {
-        const result = (await onCheckEpayPayment(attemptId, silent)) as { status?: string } | null;
-        if (result?.status === "paid") {
-          setStep("processing");
-          setTimeout(() => setStep("success"), 1200);
-        }
+        await onCheckEpayPayment(attemptId, silent);
       } catch {
         // silent
       }
@@ -227,12 +222,12 @@ export function CheckoutDialog({
           setAttemptAmount(restarted.amount);
           attemptFailedRef.current = false;
         }
-        const simulation = await onSimulate(activeAttemptId, success, reason);
-        if (success && !simulation) throw new Error("Backend chưa xác nhận ghi nhận thanh toán.");
+        const result = await onSimulate(activeAttemptId, success, reason);
+        if (!result || (success && result.status !== PosOrderStatus.Paid)) {
+          throw new Error("Backend chưa xác nhận ghi nhận thanh toán.");
+        }
         if (success) {
           setCardError(null);
-          setStep("processing");
-          setTimeout(() => setStep("success"), 1200);
         } else if (stayOnCardScreen) {
           attemptFailedRef.current = true;
           settledRef.current = false;
@@ -276,17 +271,14 @@ export function CheckoutDialog({
   const timerText = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
   const isCardWarningTime = timeLeft <= 20;
 
-  const handleClose = () => {
-    if (step === "success") {
-      onClose();
-      return;
-    }
-    onClose();
-  };
-
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="w-[95vw] max-w-[760px] sm:max-w-[760px] max-h-[94vh] p-0 overflow-hidden sm:rounded-2xl border-0 shadow-2xl">
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent
+        showCloseButton={step !== "success"}
+        className={step === "success"
+          ? "w-[calc(100%-2rem)] max-w-[480px] gap-0 overflow-y-auto rounded-3xl p-0 shadow-[0_26px_80px_rgba(10,24,50,0.4)] sm:rounded-3xl"
+          : "w-[95vw] max-w-[760px] sm:max-w-[760px] max-h-[94vh] p-0 overflow-hidden sm:rounded-2xl border-0 shadow-2xl"}
+      >
         {/* ─── BƯỚC 1: Chọn phương thức ─── */}
         {step === "select" && (
           <div className="bg-white flex flex-col">
@@ -485,100 +477,42 @@ export function CheckoutDialog({
           </div>
         )}
 
-        {/* ─── BƯỚC 3: Đang xử lý ─── */}
-        {step === "processing" && (
-          <div className="bg-[#dce8f7] flex flex-col min-h-[400px]">
-            <div className="px-6 pt-5 pb-4">
-              <SascoLogo />
-            </div>
-            <div className="px-6 pb-2">
-              <DialogTitle className="text-lg font-black text-slate-900">Thanh Toán Hoàn Tất</DialogTitle>
-              <DialogDescription className="sr-only">Đang xử lý thanh toán</DialogDescription>
-            </div>
-
-            <div className="px-6 pb-4 space-y-1">
-              <div className="flex justify-between text-sm text-slate-700">
-                <span>Tổng ({order.lines.length} sản phẩm)</span>
-                <span className="font-mono font-semibold">{formatMoney(order.totalAmount)}</span>
-              </div>
-              <div className="flex justify-between text-sm font-black text-slate-900 pt-1 border-t border-slate-300/50">
-                <span>Tổng cộng</span>
-                <span className="font-mono">{formatMoney(order.totalAmount)}</span>
-              </div>
-            </div>
-
-            <div className="flex-1 flex flex-col items-center justify-center gap-4 pb-10">
-              <Loader2 className="size-14 animate-spin text-emerald-600" />
-              <p className="text-lg font-black text-emerald-700">Đang xử lý...</p>
-            </div>
-          </div>
-        )}
-
-        {/* ─── BƯỚC 4: Thành công ─── */}
         {step === "success" && (
-          <div className="bg-[#dce8f7] flex flex-col min-h-[400px]">
-            <div className="px-6 pt-5 pb-4">
-              <SascoLogo />
-            </div>
-            <div className="px-6 pb-2">
-              <DialogTitle className="text-lg font-black text-slate-900">Thanh Toán Hoàn Tất</DialogTitle>
-              <DialogDescription className="sr-only">Thanh toán thành công</DialogDescription>
-            </div>
-
-            <div className="flex-1 grid grid-cols-2 gap-4 px-6 pb-5 items-stretch">
-              {/* Trái: chú ý tới nhân viên */}
-              <div className="flex flex-col items-center justify-center gap-3 text-center bg-white/75 rounded-2xl border border-amber-200 p-5 shadow-2xs">
-                <div className="size-12 rounded-xl bg-amber-50 border border-amber-200/70 flex items-center justify-center">
-                  <AlertCircle className="size-6 text-amber-600" />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-slate-700 leading-relaxed">
-                    Nhắc nhở khách mang đủ sản phẩm và giấy tờ trước khi rời cửa hàng.
-                  </p>
-                </div>
+          <div className="relative min-w-0 bg-white">
+            <div className="relative isolate flex flex-col items-center overflow-hidden bg-[#102855] px-5 pb-7 pt-9 text-center text-white sm:px-8 sm:pb-8">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_0%,#315c9f_0%,transparent_66%),linear-gradient(125deg,#10234a_4%,#193e78_65%,#145362_120%)]" />
+              <div aria-hidden="true" className="pointer-events-none absolute -right-23 -top-20 -z-10 size-66 rounded-full border border-white/15 shadow-[0_0_0_24px_rgba(255,255,255,0.05),0_0_0_48px_rgba(255,255,255,0.035)]" />
+              <div aria-hidden="true" className="pointer-events-none absolute -bottom-25 -left-16 -z-10 size-55 rounded-full border border-sky-200/20 shadow-[0_0_0_24px_rgba(147,197,253,0.06)]" />
+              <div aria-hidden="true" className="relative grid size-24 place-items-center rounded-full border border-emerald-200/35 bg-emerald-200/10 motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:fade-in motion-safe:duration-500">
+                <span className="absolute -left-3 top-5 size-1.5 rotate-45 rounded-[1px] bg-emerald-200/80" />
+                <span className="absolute -right-3 bottom-4 size-2 rotate-45 rounded-[1px] bg-sky-200/65" />
+                <span className="grid size-[72px] place-items-center rounded-full bg-linear-to-br from-[#d2ffe9] to-[#7cf0c3] text-[#075940] shadow-[0_0_28px_rgba(123,240,194,0.35)] ring-1 ring-inset ring-white/55">
+                  <Check className="size-10" strokeWidth={2.5} />
+                </span>
               </div>
+              <DialogTitle className="mt-5 text-[clamp(1.35rem,5.2vw,1.75rem)] font-bold leading-tight text-white">
+                Thanh toán thành công
+              </DialogTitle>
+            </div>
 
-              {/* Phải: check thanh toán hoàn tất */}
-              <div className="flex flex-col items-center justify-center gap-3 text-center bg-white/85 rounded-2xl border border-emerald-300 p-5 shadow-2xs">
-                <CheckCircle className="size-14 text-emerald-600 stroke-[1.5]" />
-                <p className="text-base font-black text-slate-900">Thanh Toán Hoàn Tất</p>
+            <div className="px-5 py-5 sm:px-8 sm:py-6">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-center sm:px-5">
+                <p className="text-sm font-medium text-slate-600">Số tiền đã thanh toán</p>
+                <p className="mt-1 break-words text-[clamp(1.75rem,7vw,2.5rem)] font-bold leading-tight tracking-tight text-[#102855] tabular-nums">
+                  {formatMoney(order.totalAmount)}
+                </p>
+                <DialogDescription className="mt-3 flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1 border-t border-dashed border-slate-200 pt-3 text-xs text-slate-600">
+                  <span>Mã đơn</span>
+                  <strong className="break-all font-mono font-semibold text-slate-800">{order.code}</strong>
+                </DialogDescription>
               </div>
-            </div>
-
-            <div className="px-6 pb-5 flex gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="flex-1 text-xs bg-white/60 hover:bg-white border-slate-300"
-                onClick={() => {
-                  onClose();
-                  onReceiptOpen("invoice");
-                }}
-              >
-                In hóa đơn
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="flex-1 text-xs bg-white/60 hover:bg-white border-slate-300"
-                onClick={() => {
-                  onClose();
-                  onReceiptOpen("receipt");
-                }}
-              >
-                In biên lai
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                className="flex-1 text-xs bg-[#1657CB] hover:bg-[#1249AF] text-white font-bold"
-                onClick={onClose}
-              >
-                Hoàn tất
+              <Button type="button" className="mt-4 h-12 w-full gap-2 rounded-xl text-sm font-semibold" onClick={onClose}>
+                Hoàn tất <ArrowRight className="size-4" aria-hidden="true" />
               </Button>
             </div>
+            <DialogClose aria-label="Đóng" className="absolute right-3 top-3 grid size-9 cursor-pointer place-items-center rounded-full border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              <X className="size-4" aria-hidden="true" />
+            </DialogClose>
           </div>
         )}
 

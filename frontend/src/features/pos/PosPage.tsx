@@ -9,6 +9,8 @@ import { usePosOrder } from "./hooks/usePosOrder";
 import { PassengerForm } from "./components/PassengerForm";
 import { OrderLines } from "./components/OrderLines";
 import { PaymentPanel } from "./components/PaymentPanel";
+import { CheckoutDialog } from "./components/CheckoutDialog";
+import { PaidOrderSummary } from "./components/PaidOrderSummary";
 import { ReceiptDialog } from "./components/ReceiptDialog";
 import { CashierCameraPreviewDialog } from "./components/CashierCameraPreviewDialog";
 import { DraftOrdersModal } from "./components/DraftOrdersModal";
@@ -34,24 +36,29 @@ export function PosPage() {
   );
 
   const pos = usePosOrder({ initialOrderId: urlOrderId, onOrderIdChange: handleOrderIdChange });
-  const orderWarehouseId = pos.order?.warehouseId;
+  const paidOrder = pos.order?.status === PosOrderStatus.Paid ? pos.order : null;
+  const orderWarehouseId = paidOrder ? undefined : pos.order?.warehouseId;
   useEffect(() => {
     if (orderWarehouseId && orderWarehouseId !== warehouse) setWarehouse(orderWarehouseId);
   }, [orderWarehouseId, warehouse, setWarehouse]);
-  const orderActive = !!pos.order;
+  const orderActive = !!pos.order && !paidOrder;
   useEffect(() => {
     setLockReason(orderActive ? "Hãy lưu nháp hoặc kết thúc giao dịch hiện tại trước khi đổi kho/cửa hàng." : "");
     return () => setLockReason("");
   }, [orderActive, setLockReason]);
   const { rfidDesktop, openDeviceManager, subscribeEpcs } = useDeviceManager();
+  const [checkoutOrderId, setCheckoutOrderId] = useState<string | null>(null);
+  const checkoutOpen = !!pos.order && checkoutOrderId === pos.order.id;
+  const canScan = !checkoutOpen && (pos.order?.status === PosOrderStatus.Draft ||
+    pos.order?.status === PosOrderStatus.PendingPayment);
 
   useEffect(() => {
+    if (!canScan) return;
     return subscribeEpcs((epcs) => {
-      if (pos.order && pos.scanEpcs) void pos.scanEpcs(epcs);
+      void pos.scanEpcs(epcs);
     });
-  }, [subscribeEpcs, pos.order, pos.scanEpcs]);
-  const [showReceipt, setShowReceipt] = useState(false);
-  const [receiptMode, setReceiptMode] = useState<"invoice" | "receipt">("invoice");
+  }, [canScan, subscribeEpcs, pos.scanEpcs]);
+  const [receiptMode, setReceiptMode] = useState<"invoice" | "receipt" | null>(null);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [cashierCamera, setCashierCamera] = useState<CameraView | null>(null);
   const [showCameraPreview, setShowCameraPreview] = useState(false);
@@ -162,7 +169,7 @@ export function PosPage() {
     refreshDraftCount();
   };
 
-  const subHeaderActions = pos.order
+  const subHeaderActions = pos.order && !paidOrder
     ? [
         {
           label: "Tạo giao dịch mới",
@@ -174,7 +181,20 @@ export function PosPage() {
       ]
     : [];
 
-  return (
+  const checkout = pos.order && checkoutOpen && (
+    <CheckoutDialog key={pos.order.id} open order={pos.order} loading={pos.loading}
+      onClose={() => setCheckoutOrderId(null)} onStartPayment={pos.startPayment}
+      onSimulate={pos.simulatePayment} onCheckEpayPayment={pos.checkEpayPayment} />
+  );
+
+  const workspace = paidOrder ? (
+    <>
+      <PaidOrderSummary order={paidOrder} onDocument={setReceiptMode} onNewOrder={handleCreateNewOrder} />
+      {receiptMode && (
+        <ReceiptDialog order={paidOrder} open mode={receiptMode} onClose={() => setReceiptMode(null)} />
+      )}
+    </>
+  ) : (
     <>
       <SubHeader
         title="Bán hàng miễn thuế"
@@ -292,30 +312,15 @@ export function PosPage() {
                   order={pos.order}
                   loading={pos.loading}
                   embedded
-                  onStartPayment={pos.startPayment}
-                  onSimulate={pos.simulatePayment}
-                  onCheckEpayPayment={pos.checkEpayPayment}
+                  onCheckout={() => setCheckoutOrderId(currentOrderId ?? null)}
                   onCancel={pos.cancelOrder}
                   onHold={handleHoldOrder}
-                  onReceiptOpen={(mode = "invoice") => {
-                    setReceiptMode(mode);
-                    setShowReceipt(true);
-                  }}
                   onNewOrder={handleCreateNewOrder}
                 />
               }
             />
           </div>
         </div>
-      )}
-
-      {pos.order && (
-        <ReceiptDialog
-          order={pos.order}
-          open={showReceipt}
-          onClose={() => setShowReceipt(false)}
-          mode={receiptMode}
-        />
       )}
 
       <ConfirmDialog
@@ -358,4 +363,6 @@ export function PosPage() {
       />
     </>
   );
+
+  return <>{workspace}{checkout}</>;
 }

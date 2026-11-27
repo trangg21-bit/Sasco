@@ -1,9 +1,7 @@
-import { useState } from "react";
-import { CreditCard, FileText, Ban, CheckCircle2, XCircle, Clock, RefreshCw, ReceiptText, ShoppingBag, ShieldCheck } from "lucide-react";
+import { CreditCard, Ban, CheckCircle2, XCircle, Clock, RefreshCw, ShoppingBag, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { CheckoutDialog } from "./CheckoutDialog";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { PosOrderStatus, type SalesOrderView } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
@@ -11,12 +9,9 @@ import { cn } from "@/lib/utils";
 interface PaymentPanelProps {
   order: SalesOrderView | null;
   loading: boolean;
-  onStartPayment: (method: "qr" | "card") => Promise<{ attemptId: string; amount: number; method: string; qrData?: string; paymentUrl?: string; expiresAt?: string } | null>;
-  onSimulate: (attemptId: string, success: boolean, reason?: string) => Promise<unknown>;
-  onCheckEpayPayment: (attemptId: string, silent?: boolean) => Promise<unknown>;
+  onCheckout: () => void;
   onCancel: () => Promise<unknown>;
   onHold?: (() => void | Promise<unknown>) | undefined;
-  onReceiptOpen: (mode?: "invoice" | "receipt") => void;
   onNewOrder?: (() => void) | undefined;
   /** Khi true: không bọc trong Panel, render nội dung trực tiếp (nhúng vào card chung) */
   embedded?: boolean | undefined;
@@ -35,17 +30,12 @@ const formatMoney = (val: number) =>
 export function PaymentPanel({
   order,
   loading,
-  onStartPayment,
-  onSimulate,
-  onCheckEpayPayment,
+  onCheckout,
   onCancel,
   onHold,
-  onReceiptOpen,
   onNewOrder,
   embedded,
 }: PaymentPanelProps) {
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-
   if (!order) {
     if (embedded) return null;
     return (
@@ -66,11 +56,9 @@ export function PaymentPanel({
   }
 
   const isEditable = order.status === PosOrderStatus.Draft || order.status === PosOrderStatus.PendingPayment;
-  const isPaid = order.status === PosOrderStatus.Paid;
   const isCancelled = order.status === PosOrderStatus.Cancelled;
   const hasItems = order.lines.length > 0;
   const totalQuantity = order.lines.reduce((sum, l) => sum + l.quantity, 0);
-  const totalRfid = order.lines.reduce((sum, l) => sum + (l.rfidTags?.length || l.epcs?.length || 0), 0);
 
   const body = (
     <>
@@ -160,42 +148,12 @@ export function PaymentPanel({
                 type="button"
                 className="w-full h-9.5 px-2 bg-[#1657CB] hover:bg-[#1249AF] text-white text-xs font-semibold rounded-xl shadow-xs flex items-center justify-center cursor-pointer active:scale-95 transition-all"
                 disabled={loading}
-                onClick={() => setCheckoutOpen(true)}
+                onClick={onCheckout}
               >
                 <ShoppingBag className="size-3.5 mr-1.5 shrink-0" />
                 <span className="truncate">Thanh toán đơn hàng</span>
               </Button>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* Khi đã thanh toán */}
-      {isPaid && (
-        <div className="space-y-3">
-          <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-950 space-y-1">
-            <div className="flex items-center gap-1.5 font-bold text-emerald-900">
-              <CheckCircle2 className="size-4 text-emerald-600" /> Đã thanh toán thành công
-            </div>
-          </div>
-
-          <div className="flex gap-2.5">
-            <Button
-              type="button"
-              className="flex-1 h-10 text-xs font-semibold"
-              onClick={() => onReceiptOpen?.("invoice")}
-            >
-              <FileText className="size-4 mr-2" /> Xem/In hóa đơn
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1 h-10 text-xs font-semibold text-slate-700 hover:bg-slate-100 border-slate-300"
-              onClick={() => onReceiptOpen?.("receipt")}
-            >
-              <ReceiptText className="size-4 mr-2" /> Xem/In biên lai
-            </Button>
           </div>
         </div>
       )}
@@ -282,18 +240,6 @@ export function PaymentPanel({
         </Panel>
       )}
 
-      {/* Popup thanh toán */}
-      <CheckoutDialog
-        open={checkoutOpen}
-        order={order}
-        loading={loading}
-        onClose={() => setCheckoutOpen(false)}
-        onStartPayment={onStartPayment}
-        onSimulate={onSimulate}
-        onCheckEpayPayment={onCheckEpayPayment}
-        onReceiptOpen={onReceiptOpen}
-        onNewOrder={onNewOrder}
-      />
     </>
   );
 }

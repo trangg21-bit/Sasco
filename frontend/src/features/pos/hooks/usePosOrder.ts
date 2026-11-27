@@ -16,12 +16,19 @@ export function usePosOrder(options: UsePosOrderOptions = {}) {
   const [order, setOrder] = useState<SalesOrderView | null>(null);
   const [loading, setLoading] = useState(false);
   const [scanResults, setScanResults] = useState<ScannedEpcResult[]>([]);
+  const applyOrderUpdate = useCallback((result: SalesOrderView) => {
+    setOrder((current) => {
+      if (current?.id !== result.id) return current;
+      if (current.status === PosOrderStatus.Paid && result.status !== PosOrderStatus.Paid) return current;
+      return result;
+    });
+  }, []);
   const refreshOrder = useCallback(() => {
     if (!order) return;
     void api<SalesOrderView>(`/pos/orders/${order.id}`)
-      .then((updated) => setOrder((current) => (current?.id === updated.id ? updated : current)))
+      .then(applyOrderUpdate)
       .catch(() => {});
-  }, [order]);
+  }, [order, applyOrderUpdate]);
   useWarehouseRealtime(
     [order?.warehouseId],
     [RealtimeTopic.Pos],
@@ -146,15 +153,14 @@ export function usePosOrder(options: UsePosOrderOptions = {}) {
     if (!order) return null;
     try {
       const result = await api<SalesOrderView>(`/pos/orders/${order.id}/payments/${attemptId}/status`);
-      setOrder(result);
-      if (result.status === PosOrderStatus.Paid) toast.success("EPAY đã xác nhận thanh toán thành công.");
-      else if (!silent && result.status === PosOrderStatus.PendingPayment) toast.info("Khách chưa hoàn tất thanh toán trên EPAY.");
+      applyOrderUpdate(result);
+      if (!silent && result.status === PosOrderStatus.PendingPayment) toast.info("Khách chưa hoàn tất thanh toán trên EPAY.");
       return result;
     } catch (e: any) {
       if (!silent) toast.error(e.message ?? "Chưa kiểm tra được trạng thái thanh toán.");
       return null;
     }
-  }, [order]);
+  }, [order, applyOrderUpdate]);
 
   const simulatePayment = useCallback(async (attemptId: string, success: boolean, failureReason?: string) => {
     if (!order) return null;
@@ -165,10 +171,8 @@ export function usePosOrder(options: UsePosOrderOptions = {}) {
         "POST",
         { success, failureReason: failureReason ?? null },
       );
-      setOrder(result);
-      if (success) {
-        toast.success("Thanh toán thành công! Tồn kho và mã RFID đã được cập nhật.");
-      } else {
+      applyOrderUpdate(result);
+      if (!success) {
         toast.error(`Thanh toán bị từ chối: ${failureReason ?? "Không thành công"}`);
       }
       return result;
@@ -178,7 +182,7 @@ export function usePosOrder(options: UsePosOrderOptions = {}) {
     } finally {
       setLoading(false);
     }
-  }, [order]);
+  }, [order, applyOrderUpdate]);
 
   const resetOrder = useCallback(() => {
     setOrder(null);
