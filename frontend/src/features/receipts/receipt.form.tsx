@@ -57,18 +57,19 @@ export function receiptFormConfig(o: {
   /** Nút bổ sung cạnh "Thêm dòng" (Import Excel) */
   linesToolbar: (ctx: { rows: FormValues[]; setRows: (rows: FormValues[]) => void }) => ReactNode;
 }): FormConfig {
-  const { receipt } = o;
+  const { receipt, warehouses } = o;
+  const isReceivingWarehouse = (id: unknown) => warehouses.some((w) => w.id === id);
   return {
     title: "Tạo phiếu nhập kho",
     editTitle: "Chỉnh sửa phiếu nhập",
     description: receipt
       ? "Lưu thay đổi sẽ xóa danh sách EPC đã quét. Cần quét lại để nhận hàng."
-      : "Ghi nhận hàng nhập vào kho/cửa hàng. Phiếu chỉ cộng tồn kho khi được hoàn tất.",
+      : "Ghi nhận hàng nhập kho. Phiếu chỉ cộng tồn kho khi được hoàn tất.",
     isEdit: receipt !== null,
     defaultColumns: 6,
     ...(receipt ? {
       data: {
-        [ReceiptField.Warehouse]: receipt.warehouseId,
+        [ReceiptField.Warehouse]: isReceivingWarehouse(receipt.warehouseId) ? receipt.warehouseId : "",
         [ReceiptField.Supplier]: receipt.supplierName,
         [ReceiptField.ReceiptDate]: receipt.receiptDate,
         [ReceiptField.InvoiceNo]: receipt.invoiceNo ?? "",
@@ -78,8 +79,9 @@ export function receiptFormConfig(o: {
     } : {}),
     fields: [
       { key: ReceiptField.Warehouse, type: "select", label: "Kho nhận", required: true, placeholder: "Chọn kho",
-        ...(o.defaultWarehouseId ? { defaultValue: o.defaultWarehouseId, disabled: true } : {}),
-        options: o.warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })), validation: { errorMessage: "Chọn kho nhận" } },
+        ...(isReceivingWarehouse(o.defaultWarehouseId) ? { defaultValue: o.defaultWarehouseId } : {}),
+        options: warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })),
+        validation: { errorMessage: "Chọn kho nhận", custom: isReceivingWarehouse } },
       { key: ReceiptField.Supplier, type: "text", label: "Nhà cung cấp", required: true, placeholder: "Tên nhà cung cấp",
         validation: { maxLength: SUPPLIER_MAX_LENGTH, errorMessage: "Nhập nhà cung cấp" } },
       { key: ReceiptField.ReceiptDate, type: "date", label: "Ngày chứng từ", required: true, placeholder: "Chọn ngày chứng từ", defaultValue: toISODate(new Date()) },

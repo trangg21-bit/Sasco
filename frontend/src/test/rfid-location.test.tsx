@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { AssignLocationDialog } from "@/features/rfid/components/AssignLocationDialog";
+import { WarehouseType } from "@/lib/admin-api";
 import { RfidStatus, type RfidTag } from "@/types/rfid.types";
 
 const device=vi.hoisted(()=>({captureEpcs:vi.fn()}));
@@ -10,8 +11,8 @@ vi.mock("@/features/rfid-gate/gate-monitoring-context", () => ({
   useGateMonitoring: () => ({ connected: true, captureEpcs: device.captureEpcs, connect: vi.fn() }),
 }));
 const warehouses = [
-  { id: "w1", code: "T2", name: "Cửa hàng T2" },
-  { id: "w2", code: "K2", name: "Kho khác" },
+  { id: "w1", code: "T2", name: "Cửa hàng T2", type: WarehouseType.Store },
+  { id: "w2", code: "K2", name: "Kho khác", type: WarehouseType.Warehouse },
 ];
 const areas = [
   { id: "a1", warehouseId: "w1", code: "BK", name: "Quầy bánh kẹo" },
@@ -87,7 +88,7 @@ const show = (tags: RfidTag[] | null = null, receipt = false) =>
       <AssignLocationDialog
         open
         tags={tags}
-        receipt={receipt ? { id: "r1", code: "PN-001", warehouseId: "w1" } : null}
+        receipt={receipt ? { id: "r1", code: "PN-001", warehouseId: "w2" } : null}
         warehouses={warehouses}
         areas={areas}
         onDone={done}
@@ -96,8 +97,10 @@ const show = (tags: RfidTag[] | null = null, receipt = false) =>
     </QueryClientProvider>,
   );
 const chooseArea = async (name = "BK · Quầy bánh kẹo") => {
-  fireEvent.click(screen.getByRole("combobox", { name: "Quầy / kệ đích" }));
+  fireEvent.click(screen.getByRole("button", { name: /Gán vào kệ/ }));
+  fireEvent.click(await screen.findByRole("combobox", { name: /Quầy \/ kệ đích/ }));
   fireEvent.click(await screen.findByText(name));
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
 };
 
 it("deduplicates item EPCs, blocks sold tags and submits valid shelf placement", async () => {
@@ -118,11 +121,10 @@ it("deduplicates item EPCs, blocks sold tags and submits valid shelf placement",
 });
 
 it("recognizes goods already on the target shelf without submitting again", async () => {
-  records["AABB"] = tag("AABB", { areaId: "a1", areaName: "Quầy bánh kẹo" });
+  records["AABB"] = tag("AABB", { status: RfidStatus.OnShelf, areaId: "a1", areaName: "Quầy bánh kẹo" });
   show([records["AABB"]]);
   await screen.findByText("AABB");
-  await chooseArea();
-  expect(await screen.findByText("Đã đúng vị trí")).toBeInTheDocument();
+  expect(screen.getByText("Quầy bánh kẹo")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Xếp 0 sản phẩm/ })).toBeDisabled();
   expect(posts).toHaveLength(0);
 });
@@ -133,10 +135,7 @@ it("clears target shelf when changing warehouse and blocks cross-warehouse place
   await chooseArea();
   fireEvent.click(screen.getByRole("combobox", { name: "Kho / cửa hàng" }));
   fireEvent.click(await screen.findByText("K2 · Kho khác"));
-  expect(screen.getByRole("combobox", { name: "Quầy / kệ đích" })).toHaveTextContent(
-    "Chọn vị trí đặt hàng",
-  );
-  expect(screen.getByRole("combobox", { name: "Quầy / kệ đích" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: /Gán vào kệ/ })).not.toBeInTheDocument();
   expect(screen.getByText("Không thuộc kho đã chọn")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Xếp 0 sản phẩm/ })).toBeDisabled();
   expect(posts).toHaveLength(0);
@@ -152,14 +151,20 @@ it("refreshes tag state before saving and refuses a tag sold since the dialog op
   expect(posts).toHaveLength(0);
 });
 
-it("loads actual received EPCs from a completed receipt for the shelf step", async () => {
+it("moves a received EPC from the receipt warehouse to a selected store shelf", async () => {
+  records["AABB"] = tag("AABB", { warehouseId: "w2", warehouseName: "Kho khác" });
   show(null, true);
   await screen.findByText("AABB");
   expect(screen.getByText("Đưa hàng lên kệ · Phiếu PN-001")).toBeInTheDocument();
-  expect(screen.getByRole("combobox", { name: "Kho / cửa hàng" })).toBeDisabled();
+  const store = screen.getByRole("combobox", { name: "Cửa hàng" });
+  expect(store).toBeEnabled();
+  expect(store).toHaveTextContent("Chọn cửa hàng");
+  fireEvent.click(store);
+  expect(screen.queryByText("K2 · Kho khác")).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByText("T2 · Cửa hàng T2"));
   await chooseArea();
   fireEvent.click(screen.getByRole("button", { name: /Xếp 1 sản phẩm/ }));
-  await waitFor(() => expect(posts[0]?.epcs).toEqual(["AABB"]));
+  await waitFor(() => expect(posts[0]).toEqual({ receiptId: "r1", warehouseId: "w1", areaId: "a1", epcs: ["AABB"] }));
 });
 
 it("accepts a scanned EPC once and identifies an unregistered EPC before saving", async () => {

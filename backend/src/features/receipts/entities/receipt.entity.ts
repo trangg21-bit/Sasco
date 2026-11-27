@@ -1,6 +1,7 @@
 import { AuditEntity, SoftDeleteEntity } from "../../../common/entities";
 
 export const ReceiptStatus = { Draft: "draft", Completed: "completed", Cancelled: "cancelled" } as const;
+export const ReceiptReference = { Type: "receipt" } as const;
 export type ReceiptStatusValue = typeof ReceiptStatus[keyof typeof ReceiptStatus];
 
 export const RECEIPT_STATUS_LABEL: Record<ReceiptStatusValue, string> = {

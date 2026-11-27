@@ -2,6 +2,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type { PoolClient } from "pg";
 import { SessionUser } from "../../admin/contracts";
+import { WarehouseType } from "../../admin/keys";
 import { auditColumns, insertAudit, newEntityId, notDeleted, softDelete, softDeleteColumns, updateAudit } from "../../common/entities";
 import { listAssignedWarehouses } from "../../common/warehouses";
 import { likeContains, offsetOf, orderBy, Page } from "../../common/pagination";
@@ -12,7 +13,7 @@ import { RfidStatus } from "../rfid/entities/rfid-tag.entity";
 import { RfidService } from "../rfid/rfid.service";
 import { InventoryAuditStatus as AuditStatus } from "../inventory-audits/inventory-audit.keys";
 import { ImportQuery, ReceiptExportQuery, ReceiptInput, ReceiptLineInput, ReceiptListQuery } from "./dto/receipt.dto";
-import { ReceiptLine, ReceiptStatus, ReceiptStatusValue, ReceiptView } from "./entities/receipt.entity";
+import { ReceiptLine, ReceiptReference, ReceiptStatus, ReceiptStatusValue, ReceiptView } from "./entities/receipt.entity";
 import { SkusService } from "../skus/skus.service";
 import { buildImportTemplate, buildReceiptExport, ImportResult, parseImportRows, resolveImportRows } from "./receipts.excel";
 import { readSheetRows } from "../../common/excel";
@@ -36,7 +37,6 @@ const SORTABLE = {
 };
 
 /** Chặn giao dịch nhận hàng quá lớn. */
-const ReceiptReference = { Type: "receipt" } as const;
 const MAX_UNITS_PER_RECEIPT = 50_000;
 const MAX_EXPORT_ROWS = 5000;
 
@@ -250,7 +250,7 @@ export class ReceiptsService {
         try {
           await this.inventory.apply(client, {
             warehouseId: receipt.warehouseId, skuId: line.skuId, quantityChange: -line.quantity, type: MovementType.Adjust,
-            refType: "receipt", refId: id, note: `Hủy phiếu nhập ${receipt.code}`, actorId: actor.id, movementId,
+            refType: ReceiptReference.Type, refId: id, note: `Hủy phiếu nhập ${receipt.code}`, actorId: actor.id, movementId,
           });
         } catch (error) {
           if (error instanceof ConflictException) throw new ConflictException("Tồn kho không đủ để trừ lại: hàng của phiếu đã được xuất hoặc bán.");
@@ -300,12 +300,13 @@ export class ReceiptsService {
 
   /* ───────────── Nội bộ ───────────── */
 
-  /** Người dùng phải được gán vào kho và kho phải đang hoạt động. */
+  /** Kho nhận phải đang hoạt động và được gán cho người dùng. */
   private async assertWarehouse(client: PoolClient, actor: SessionUser, warehouseId: string) {
     if (!actor.warehouseIds.includes(warehouseId)) throw new ForbiddenException("Bạn không được gán vào kho này.");
-    const wh = await client.query("SELECT active FROM sasco.warehouses WHERE id = $1", [warehouseId]);
+    const wh = await client.query("SELECT active, type FROM sasco.warehouses WHERE id = $1", [warehouseId]);
     if (!wh.rowCount) throw new NotFoundException("Không tìm thấy kho.");
-    if (!wh.rows[0].active) throw new BadRequestException("Kho/cửa hàng đã ngừng hoạt động.");
+    if (wh.rows[0].type !== WarehouseType.Warehouse) throw new BadRequestException("Chọn địa điểm thuộc loại Kho để nhận hàng.");
+    if (!wh.rows[0].active) throw new BadRequestException("Kho đã ngừng hoạt động.");
   }
 
   /** Khóa phiếu để sửa; phải thuộc kho được gán và đang Nháp, nếu không báo `notDraft`. */

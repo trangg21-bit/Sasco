@@ -141,6 +141,8 @@ function ReceivingWorkspace({
               </p>
             </div>
             <EpcScanInput
+              autoScan
+              hideControls
               key={scanRevision}
               onScan={scan}
               disabled={blocked || reads.isPending || !!reads.error}

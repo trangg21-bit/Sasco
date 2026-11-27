@@ -46,7 +46,7 @@ export const rfidService = {
   assignmentSkus: (productId: string, q?: string) =>
     api<Page<{ id: string; code: string; name: string }>>(`${base}/products/${productId}/skus${toQuery({ q, pageSize: 50 })}`),
   /** Gán khu vực / phân khu cho thẻ RFID. */
-  assignLocations: (input: { warehouseId: string } & (
+  assignLocations: (input: { warehouseId: string; receiptId?: string } & (
     { areaId: string; epcs: string[] } | { placements: { areaId: string; epcs: string[] }[] }
   )) =>
     api<{ assigned: number }>("/inventory-audits/locations", HttpMethod.Post, input),

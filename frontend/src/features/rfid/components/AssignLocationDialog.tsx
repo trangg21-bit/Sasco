@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAssignLocation } from "@/hooks/rfid.hooks";
-import { getErrorMessage } from "@/lib/admin-api";
+import { getErrorMessage, WarehouseType } from "@/lib/admin-api";
 import { rfidService } from "@/services/rfid.service";
 import { receiptService } from "@/services/receipt.service";
 import { RFID_STATUS_LABEL } from "@/constants/rfid.constants";
@@ -71,13 +71,16 @@ function LocationWorkspace({
   optionsError,
   optionsLoading = false,
 }: Props) {
+  const locations = receipt ? warehouses.filter((w) => w.type === WarehouseType.Store) : warehouses;
   const sourceWarehouse =
     receipt?.warehouseId ??
     (tags?.length && tags.every((t) => t.warehouseId === tags[0]?.warehouseId)
       ? tags[0]?.warehouseId
       : null);
   const [warehouseId, setWarehouseId] = useState(
-    sourceWarehouse ?? (warehouses.length === 1 ? warehouses[0]!.id : ""),
+    receipt
+      ? (locations.find((w) => w.id === sourceWarehouse)?.id ?? "")
+      : (sourceWarehouse ?? (locations.length === 1 ? locations[0]!.id : "")),
   );
   const [destinations, setDestinations] = useState<Map<string, string>>(() => new Map());
   const [selection, setSelection] = useState<Set<string> | null>(null);
@@ -95,6 +98,7 @@ function LocationWorkspace({
   const mounted = useRef(true);
   const queue = useRef(Promise.resolve());
   const source = useRef({ tags, receipt });
+  const receiptEpcs = useRef(new Set<string>());
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -116,8 +120,10 @@ function LocationWorkspace({
           throw new Error(
             "Phiếu chưa có danh sách EPC thực nhận. Hãy quét EPC trên các món hàng để phân khu.",
           );
-        const data = await lookupRows(parseLocationEpcs(epcs.join("\n")));
+        const parsed = parseLocationEpcs(epcs.join("\n"));
+        const data = await lookupRows(parsed);
         if (!stale) {
+          if (origin.receipt) receiptEpcs.current = new Set(parsed);
           setRows(data);
           rowsRef.current = data;
         }
@@ -139,18 +145,20 @@ function LocationWorkspace({
   });
   const availableAreas = areas.filter((a) => a.warehouseId === warehouseId);
   const areaNames = new Map(availableAreas.map((area) => [area.id, area.name]));
-  const warehouse = warehouses.find((w) => w.id === warehouseId);
+  const warehouse = locations.find((w) => w.id === warehouseId);
+  const checkPlacement = (row: LocationRow, areaId = "") =>
+    checkLocation(row, warehouseId, areaId, receipt?.warehouseId);
   const staged = rows.filter((r) => {
     const areaId = destinations.get(r.epc);
-    return !!areaId && checkLocation(r, warehouseId, areaId) === LocationCheck.Ready;
+    return !!areaId && checkPlacement(r, areaId) === LocationCheck.Ready;
   });
   const alreadyPlaced = rows.filter((r) => r.tag?.status === RfidStatus.OnShelf &&
     r.tag.warehouseId === warehouseId && !!r.tag.areaId);
   const assignedRows = [...staged, ...alreadyPlaced.filter((r) => !destinations.has(r.epc))];
   const assignedEpcs = new Set(assignedRows.map((r) => r.epc));
   const pendingRows = rows.filter((r) => !assignedEpcs.has(r.epc));
-  const eligible = pendingRows.filter((r) => checkLocation(r, warehouseId, "") === LocationCheck.Ready);
-  const invalid = pendingRows.filter((r) => checkLocation(r, warehouseId, "") !== LocationCheck.Ready);
+  const eligible = pendingRows.filter((r) => checkPlacement(r) === LocationCheck.Ready);
+  const invalid = pendingRows.filter((r) => checkPlacement(r) !== LocationCheck.Ready);
   const selected = new Set(eligible.filter((r) => selection?.has(r.epc) ?? true).map((r) => r.epc));
   const ready = staged;
   const shelfCounts = new Map<string, number>();
@@ -188,6 +196,8 @@ function LocationWorkspace({
         (epc) => !rowsRef.current.some((r) => r.epc === epc),
       );
       if (!epcs.length) return;
+      if (receipt && epcs.some((epc) => !receiptEpcs.current.has(epc)))
+        throw new Error("EPC không thuộc danh sách hàng thực nhận của phiếu nhập.");
       if (epcs.length + rowsRef.current.length > LocationLimit.Batch)
         throw new Error("Tối đa 500 EPC mỗi lần phân khu.");
       setBusy(true);
@@ -223,7 +233,7 @@ function LocationWorkspace({
       if (
         latest.some(
           (r) =>
-            checkLocation(r, warehouseId, "") !== LocationCheck.Ready,
+            checkPlacement(r) !== LocationCheck.Ready,
         )
       )
         throw new Error(
@@ -234,7 +244,7 @@ function LocationWorkspace({
         const areaId = destinations.get(row.epc);
         if (!areaId) continue;
         if (!areaNames.has(areaId)) throw new Error("Quầy/kệ đã đổi. Chọn lại vị trí trước khi lưu.");
-        if (checkLocation(row, warehouseId, areaId) !== LocationCheck.Ready) continue;
+        if (checkPlacement(row, areaId) !== LocationCheck.Ready) continue;
         const epcs = byShelf.get(areaId) ?? [];
         epcs.push(row.epc);
         byShelf.set(areaId, epcs);
@@ -245,9 +255,10 @@ function LocationWorkspace({
         return;
       }
       sent = true;
+      const target = { warehouseId, ...(receipt ? { receiptId: receipt.id } : {}) };
       await assign.mutateAsync(placements.length === 1
-        ? { warehouseId, ...placements[0]! }
-        : { warehouseId, placements });
+        ? { ...target, ...placements[0]! }
+        : { ...target, placements });
     } catch (e) {
       if (!sent) toast.error(getErrorMessage(e));
     } finally {
@@ -287,23 +298,24 @@ function LocationWorkspace({
             <div className="space-y-4">
               <div className="space-y-1.5">
                 <label htmlFor="location-warehouse" className="text-sm font-medium">
-                  Kho / cửa hàng
+                  {receipt ? "Cửa hàng" : "Kho / cửa hàng"}
                 </label>
                 <ComboSelect
                   id="location-warehouse"
                   value={warehouseId}
-                  disabled={blocked || !!receipt}
+                  disabled={blocked}
                   onChange={(v) => {
                     setWarehouseId(String(v ?? ""));
                     setDestinations(new Map());
                     setSelection(null);
                   }}
-                  options={warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))}
-                  placeholder="Chọn kho đang chứa hàng"
+                  options={locations.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))}
+                  placeholder={receipt ? "Chọn cửa hàng" : "Chọn kho đang chứa hàng"}
                 />
               </div>
               <p className="text-sm text-muted-foreground">
                 Tích các sản phẩm ở bảng dưới rồi bấm &quot;Gán vào kệ&quot; để chọn quầy/kệ đích tạm thời. Lặp lại cho từng kệ, sau đó bấm nút &quot;Xếp sản phẩm vào quầy/kệ&quot; để lưu vào hệ thống.
+                {receipt && " Khi lưu, hàng đã chọn còn ở kho nhận sẽ được chuyển tồn sang cửa hàng."}
               </p>
             {!!optionsError && (
               <p role="alert" className="text-sm text-destructive">
@@ -404,18 +416,18 @@ function LocationWorkspace({
                   )}
                   {[...groups.values()].flatMap((group) => {
                     const groupEpcs = group.filter((item) =>
-                      checkLocation(item, warehouseId, "") === LocationCheck.Ready).map((item) => item.epc);
+                      checkPlacement(item) === LocationCheck.Ready).map((item) => item.epc);
                     return group.map((row, index) => {
                       const areaId = destinations.get(row.epc) ?? "";
-                      const check = checkLocation(row, warehouseId, areaId);
+                      const check = checkPlacement(row, areaId);
                       const label = !warehouseId
-                        ? "Chọn kho để đối chiếu"
+                        ? (receipt ? "Chọn cửa hàng để đối chiếu" : "Chọn kho để đối chiếu")
                         : check === LocationCheck.Unknown
                           ? "Không tìm thấy EPC"
                           : check === LocationCheck.NotInStock
                             ? `Không thể xếp kệ · ${RFID_STATUS_LABEL[row.tag!.status]}`
                             : check === LocationCheck.WrongWarehouse
-                              ? "Không thuộc kho đã chọn"
+                              ? (receipt ? "Không thuộc kho nhận hoặc cửa hàng đã chọn" : "Không thuộc kho đã chọn")
                               : check === LocationCheck.AlreadyPlaced
                                 ? "Đã đúng vị trí"
                                 : areaId ? areaNames.get(areaId) ?? "Chọn lại kệ đích" : "Chưa chọn kệ";
@@ -540,7 +552,9 @@ function LocationWorkspace({
             )}
             {invalid.length > 0 && warehouseId && (
               <p role="alert" className="text-xs text-destructive">
-                Gỡ các thẻ không hợp lệ trước khi lưu. Chỉ phân khu hàng đang tồn tại kho đã chọn.
+                {receipt
+                  ? "Gỡ thẻ không hợp lệ trước khi lưu. Hàng phải đang tồn ở kho nhận hoặc cửa hàng đã chọn."
+                  : "Gỡ các thẻ không hợp lệ trước khi lưu. Chỉ phân khu hàng đang tồn tại kho đã chọn."}
               </p>
             )}
           </div>

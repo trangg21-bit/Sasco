@@ -3,10 +3,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
-import { ReceiptApi, receiptPath, ReceiptAction } from "@/constants/receipt.constants";
+import { ReceiptApi, receiptPath, ReceiptAction, ReceiptFilterKey } from "@/constants/receipt.constants";
 import { SkuOptionsRoute } from "@/constants/sku.constants";
 import { WarehouseRoute, WorkspaceScope } from "@/constants/warehouse.constants";
 import { ReceiptPage } from "@/features/receipts";
+import { WarehouseType } from "@/lib/admin-api";
 import { ReceiptStatus } from "@/types/receipt.types";
 
 const workspace = vi.hoisted(() => ({ warehouse: "all" }));
@@ -16,7 +17,9 @@ vi.mock("@/features/rfid-gate/gate-monitoring-context", () => ({ useGateMonitori
 vi.mock("@/components/app/AuthProvider", () => ({ useAuth: () => ({ can: () => true, user: null }) }));
 
 const SKU = "11111111-1111-4111-8111-111111111111";
-const WAREHOUSE = { id: "w1", code: "KA", name: "Kho A" };
+const WAREHOUSE = { id: "w1", code: "KA", name: "Kho A", type: WarehouseType.Warehouse };
+const OTHER_WAREHOUSE = { id: "w2", code: "KB", name: "Kho B", type: WarehouseType.Warehouse };
+const STORE = { id: "s1", code: "CH", name: "Cửa hàng", type: WarehouseType.Store };
 
 const receipt = (over: Record<string, unknown> = {}) => ({
   id: "r1", code: "PN-2611-0001", warehouseId: WAREHOUSE.id, warehouseName: WAREHOUSE.name, supplierName: "DKSH", receiptDate: "2026-11-12",
@@ -36,9 +39,16 @@ function mockApi() {
     const method = init?.method ?? "GET";
     calls.push({ path, method, search: u.searchParams, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
     const json = (data: unknown, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(data), json: async () => data });
-    if (path === ReceiptApi.Base && method === "GET")
-      return json({ items: [receipt({ status: completed ? ReceiptStatus.Completed : ReceiptStatus.Draft }), receipt({ id: "r2", code: "PN-2611-0002", status: ReceiptStatus.Completed })], total: 2, page: 1, pageSize: 10 });
-    if (path === WarehouseRoute.Receipts) return json([WAREHOUSE]);
+    if (path === ReceiptApi.Base && method === "GET") {
+      const warehouseId = u.searchParams.get(ReceiptFilterKey.Warehouse);
+      const receipts = [
+        receipt({ status: completed ? ReceiptStatus.Completed : ReceiptStatus.Draft }),
+        receipt({ id: "r2", code: "PN-2611-0002", status: ReceiptStatus.Completed }),
+      ];
+      const items = warehouseId ? receipts.filter((r) => r.warehouseId === warehouseId) : receipts;
+      return json({ items, total: items.length, page: 1, pageSize: 10 });
+    }
+    if (path === WarehouseRoute.Receipts) return json([WAREHOUSE, OTHER_WAREHOUSE, STORE]);
     if (path === "/rfid/areas") return json([{id:"a1",warehouseId:WAREHOUSE.id,code:"A",name:"Quầy A"}]);
     if (path === receiptPath("r2",ReceiptAction.Reads)) return json([{tagId:"t1",lineId:"l1",epc:"AABBCCDD",skuCode:"AO-S-DO",skuName:"Áo thun",scannedAt:new Date().toISOString()}]);
     if (path === "/rfid/lookup") return json({items:[{id:"t1",epc:"AABBCCDD",skuId:SKU,skuCode:"AO-S-DO",skuName:"Áo thun",status:"in_stock",warehouseId:WAREHOUSE.id,warehouseName:WAREHOUSE.name,areaId:null,areaName:null}],notFound:[]});
@@ -72,6 +82,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("Quản lý phiếu nhập", () => {
   it("phiếu đã hoàn tất mở bước đưa hàng lên kệ bằng EPC thực nhận", async () => {
+    workspace.warehouse = STORE.id;
     renderPage();await screen.findByText("PN-2611-0002");await openRowMenu(1);
     fireEvent.click(await screen.findByRole("menuitem",{name:/Đưa hàng lên kệ/}));
     expect(await screen.findByText("Đưa hàng lên kệ · Phiếu PN-2611-0002")).toBeInTheDocument();
@@ -79,6 +90,7 @@ describe("Quản lý phiếu nhập", () => {
     expect(calls.some(c=>c.path===receiptPath("r2",ReceiptAction.Reads))).toBe(true);
   });
   it("tải danh sách, hiện trạng thái và gửi phân trang", async () => {
+    workspace.warehouse = STORE.id;
     renderPage();
     expect(await screen.findByText("PN-2611-0001")).toBeInTheDocument();
     expect(screen.getByText("Nháp")).toBeInTheDocument();
@@ -87,6 +99,13 @@ describe("Quản lý phiếu nhập", () => {
     const list = calls.find((c) => c.path === ReceiptApi.Base && c.method === "GET")!;
     expect(list.search.get("page")).toBe("1");
     expect(list.search.get("pageSize")).toBe("10");
+    expect(list.search.has(ReceiptFilterKey.Warehouse)).toBe(false);
+    fireEvent.click(screen.getByText("Tất cả kho"));
+    fireEvent.click(await screen.findByText(`${WAREHOUSE.code} · ${WAREHOUSE.name}`));
+    fireEvent.click(screen.getByRole("button", { name: "Tìm kiếm" }));
+    await waitFor(() => expect(calls.some((c) =>
+      c.path === ReceiptApi.Base && c.method === "GET" && c.search.get(ReceiptFilterKey.Warehouse) === WAREHOUSE.id,
+    )).toBe(true));
   });
 
   it("chỉ phiếu Nháp mới có thao tác sửa / hoàn tất / hủy / xóa", async () => {
@@ -103,6 +122,9 @@ describe("Quản lý phiếu nhập", () => {
     fireEvent.click(await screen.findByRole("menuitem",{name:/Quét nhận hàng/}));
     const dialog=await screen.findByRole("dialog");
     await within(dialog).findByText(/EPC đã nhận \(1\)/);
+    expect(within(dialog).queryByLabelText("EPC thực tế")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Quét bằng thiết bị" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Kết nối thiết bị" })).not.toBeInTheDocument();
     const complete=within(dialog).getByRole("button",{name:"Xác nhận nhập kho"});
     expect(complete).toBeDisabled();
     fireEvent.change(within(dialog).getByPlaceholderText(/Ghi rõ số lượng/),{target:{value:"Thiếu hàng, đã kiểm tra"}});
@@ -170,14 +192,19 @@ describe("Quản lý phiếu nhập", () => {
     expect(within(dialog).getAllByRole("alert").length).toBeGreaterThan(0);
   });
 
-  it("tạo phiếu hợp lệ: gửi đúng thân yêu cầu với dòng sản phẩm", async () => {
+  it.each([STORE.id, OTHER_WAREHOUSE.id])("tạo phiếu từ điểm làm việc %s: chọn kho nhận và gửi đúng dữ liệu", async (workspaceId) => {
+    workspace.warehouse = workspaceId;
     renderPage();
     await screen.findByText("PN-2611-0001");
     fireEvent.click(screen.getByRole("button", { name: /Tạo phiếu nhập/ }));
     const dialog = await screen.findByRole("dialog");
 
-    fireEvent.click(within(dialog).getByRole("combobox"));
-    fireEvent.click(await screen.findByText(`${WAREHOUSE.code} · ${WAREHOUSE.name}`));
+    const warehouseSelect = within(dialog).getByRole("combobox");
+    expect(warehouseSelect).toBeEnabled();
+    fireEvent.click(warehouseSelect);
+    const warehouseList = await screen.findByRole("listbox");
+    expect(within(warehouseList).queryByText(`${STORE.code} · ${STORE.name}`)).not.toBeInTheDocument();
+    fireEvent.click(within(warehouseList).getByText(`${WAREHOUSE.code} · ${WAREHOUSE.name}`));
     fireEvent.change(within(dialog).getByLabelText(/Nhà cung cấp/), { target: { value: "  DKSH  " } });
     fireEvent.click(within(dialog).getByRole("button", { name: /Thêm dòng/ }));
     const row = within(dialog).getAllByRole("row")[1]!;

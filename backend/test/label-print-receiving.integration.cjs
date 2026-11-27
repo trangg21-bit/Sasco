@@ -7,6 +7,11 @@ process.loadEnvFile(resolve(__dirname,"../.env"));
 const { Client } = require("pg");
 const { ReceiptsService } = require("../.test-build/features/receipts/receipts.service");
 const { InventoryService } = require("../.test-build/features/inventory/inventory.service");
+const { InventoryAuditService } = require("../.test-build/features/inventory-audits/inventory-audit.service");
+const { MovementType } = require("../.test-build/features/inventory/entities/inventory.entity");
+const { Permission, WarehouseType } = require("../.test-build/admin/keys");
+const { RfidStatus } = require("../.test-build/features/rfid/entities/rfid-tag.entity");
+const { assignLocations } = require("../.test-build/features/inventory-audits/dto/inventory-audit.dto");
 const { RfidService } = require("../.test-build/features/rfid/rfid.service");
 const { LabelPrintService } = require("../.test-build/features/rfid/label-print.service");
 const { LabelTemplatesService } = require("../.test-build/features/label-templates/label-templates.service");
@@ -89,5 +94,35 @@ test("print preparation, real EPC verification and receiving are separate; dupli
     const pending=await draft(1);await receipts.receive(actor,pending.id,second.items[0].epc);
     await receipts.cancel(actor,pending.id,"Hủy nháp");
     assert.equal((await receipts.receive(actor,competing.id,second.items[0].epc)).length,1);
+
+    const store = randomUUID(), shelf = randomUUID();
+    await c.query("INSERT INTO sasco.warehouses(id,code,name,type) VALUES($1,$2,'Store test',$3)", [store, `ST-${suffix}`, WarehouseType.Store]);
+    await c.query(`INSERT INTO sasco.warehouse_areas(id,warehouse_id,code,name,created_by,updated_by)
+      VALUES($1,$2,'SHELF','Shelf test',$3,$3)`, [shelf,store,user]);
+    const operator = { ...actor, warehouseIds: [warehouse, store], permissions: [Permission.ReceiptsRead, Permission.RfidWrite] };
+    const locations = new InventoryAuditService(db, new InventoryService(db, skus));
+    const epc = second.items[0].epc;
+    const placement = assignLocations.parse({ receiptId: competing.id, warehouseId: store, areaId: shelf, epcs: [epc] });
+    await assert.rejects(locations.assignLocations(operator, placement), /phiếu nhập đã hoàn tất/);
+    await receipts.complete(actor, competing.id, "Thiếu một món, đã kiểm tra");
+    await assert.rejects(locations.assignLocations({ ...operator, warehouseIds: [store] }, placement), /Không tìm thấy phiếu/);
+    await assert.rejects(locations.assignLocations(operator, { ...placement, epcs: [epc, valid.epc] }), /Mọi EPC phải thuộc phiếu/);
+    assert.equal(await balance(), 1);
+    assert.deepEqual(await locations.assignLocations(operator, placement), { assigned: 1 });
+    assert.deepEqual(await locations.assignLocations(operator, placement), { assigned: 1 });
+    assert.equal(await balance(), 0);
+    const storeBalance = await c.query("SELECT quantity FROM sasco.inventory_balances WHERE warehouse_id=$1 AND sku_id=$2", [store, sku]);
+    assert.equal(storeBalance.rows[0].quantity, 1);
+    const tagLocation = (await c.query(`SELECT t.status,t.warehouse_id,l.warehouse_id AS location_warehouse_id,l.area_id
+      FROM sasco.rfid_tags t JOIN sasco.inventory_tag_locations l ON l.tag_id=t.id WHERE t.epc=$1`, [epc])).rows[0];
+    assert.deepEqual(tagLocation, { status: RfidStatus.OnShelf, warehouse_id: store, location_warehouse_id: store, area_id: shelf });
+    const ledger = (await c.query(`SELECT m.warehouse_id,m.quantity_change,l.area_id,t.epc FROM sasco.inventory_movements m
+      JOIN sasco.inventory_movement_tag_links l ON l.movement_id=m.id JOIN sasco.rfid_tags t ON t.id=l.tag_id
+      WHERE m.ref_id=$1 AND m.type=$2 ORDER BY m.quantity_change`, [competing.id, MovementType.Transfer])).rows;
+    assert.deepEqual(ledger, [
+      { warehouse_id: warehouse, quantity_change: -1, area_id: null, epc },
+      { warehouse_id: store, quantity_change: 1, area_id: shelf, epc },
+    ]);
+    await assert.rejects(receipts.reverse(operator, competing.id, "Nhập nhầm"), /chuyển kho/);
   }finally{await c.query("ROLLBACK");await c.end();}
 });

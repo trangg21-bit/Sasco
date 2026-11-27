@@ -37,9 +37,10 @@ export const cancelAudit = z.object({ reason: text(500) }).strict();
 export const createArea = z.object({ warehouseId: auditId, code: text(30).transform(s => s.toUpperCase()), name: text(150) }).strict();
 const locationAssignment = z.object({ areaId: auditId,
   epcs: z.array(text(64).transform(s => s.toUpperCase())).min(1).max(500) }).strict();
+const locationTarget = { warehouseId: auditId, receiptId: auditId.optional() };
 export const assignLocations = z.union([
-  locationAssignment.extend({ warehouseId: auditId }).strict(),
-  z.object({ warehouseId: auditId, placements: z.array(locationAssignment).min(1).max(500) }).strict()
+  locationAssignment.extend(locationTarget).strict(),
+  z.object({ ...locationTarget, placements: z.array(locationAssignment).min(1).max(500) }).strict()
     .superRefine(({ placements }, context) => {
       const epcs = placements.flatMap((placement) => placement.epcs);
       if (epcs.length > 500 || new Set(epcs).size !== epcs.length) {

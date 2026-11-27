@@ -7,6 +7,7 @@ require("reflect-metadata");
 process.loadEnvFile(resolve(__dirname, "../.env"));
 const { Client } = require("pg");
 const { InventoryAuditService } = require("../.test-build/features/inventory-audits/inventory-audit.service");
+const { InventoryService } = require("../.test-build/features/inventory/inventory.service");
 const { InventorySourceService } = require("../.test-build/features/inventory-audits/inventory-source.service");
 const { Permission, WarehouseType } = require("../.test-build/admin/keys");
 const { RfidStatus } = require("../.test-build/features/rfid/entities/rfid-tag.entity");
@@ -67,7 +68,7 @@ test("live inventory audit workflow across shifts and EPC source synchronization
         catch (error) { await client.query(`ROLLBACK TO SAVEPOINT ${name}`); await client.query(`RELEASE SAVEPOINT ${name}`); throw error; }
       },
     };
-    const audits = new InventoryAuditService(db), sources = new InventorySourceService(db);
+    const audits = new InventoryAuditService(db, new InventoryService(db)), sources = new InventorySourceService(db);
     const businessDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
     const input = { businessDate, giverId, warehouseId: warehouse, areaId: null, shiftId: shift, receiverId, note: "Workflow test" };
     const source = (bucket, sourceId, ids, areaId = null) => ({ warehouseId: warehouse, areaId, sourceSystem: Source.System,

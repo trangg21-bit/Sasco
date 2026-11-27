@@ -26,10 +26,13 @@ export interface LocationArea {
   name: string;
 }
 
-export function checkLocation(row: LocationRow, warehouseId: string, areaId: string) {
+export function checkLocation(row: LocationRow, warehouseId: string, areaId: string, sourceWarehouseId?: string) {
   if (!row.tag) return LocationCheck.Unknown;
   if (row.tag.status !== RfidStatus.InStock && row.tag.status !== RfidStatus.OnShelf) return LocationCheck.NotInStock;
-  if (row.tag.warehouseId !== warehouseId) return LocationCheck.WrongWarehouse;
+  if (row.tag.warehouseId !== warehouseId) {
+    return warehouseId && sourceWarehouseId && row.tag.warehouseId === sourceWarehouseId
+      ? LocationCheck.Ready : LocationCheck.WrongWarehouse;
+  }
   if (areaId && row.tag.areaId === areaId) return LocationCheck.AlreadyPlaced;
   return LocationCheck.Ready;
 }

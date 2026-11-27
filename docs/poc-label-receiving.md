@@ -14,7 +14,7 @@ Luồng demo: **RFID → In tem RFID → Quản lý phiếu nhập → Quét nh�
 
 ## Lập phiếu và nhận hàng
 
-1. Tạo phiếu nhập, chọn kho/cửa hàng, nhà cung cấp. Có thể quét barcode bằng máy quét USB kiểu bàn phím kết thúc bằng Enter để thêm SKU dự kiến. Mỗi lần quét tăng một món, kể cả quét lại cùng barcode.
+1. Tạo phiếu nhập, chọn kho nhận đang hoạt động mà tài khoản được cấp quyền, rồi nhập nhà cung cấp. Có thể quét barcode bằng máy quét USB kiểu bàn phím kết thúc bằng Enter để thêm SKU dự kiến. Mỗi lần quét tăng một món, kể cả quét lại cùng barcode.
 2. Lưu nháp hoặc Lưu và nhận hàng. Từ danh sách phiếu, chọn Quét nhận hàng để tiếp tục phiên đã lưu.
 3. Quét EPC thực tế. Barcode chỉ xác định SKU; EPC xác định từng món. EPC chưa gán, sai SKU, đã nhập kho/bán/hủy hoặc đang được nhận trên phiếu khác không được tính.
 4. Quét lặp một EPC chỉ tính một lần. So sánh Dự kiến / Thực nhận / Chênh lệch; gỡ EPC nhập nhầm trước khi chốt. Cần gỡ hết EPC đã nhận nếu muốn sửa nội dung phiếu nháp.
@@ -24,14 +24,14 @@ Luồng demo: **RFID → In tem RFID → Quản lý phiếu nhập → Quét nh�
 ## Đưa hàng lên kệ và phân khu (KB1.8)
 
 1. Mở từ phiếu đã hoàn tất, hoặc chọn hàng Trong kho tại màn RFID → Phân khu. Màn phân khu tự nhận EPC từ thiết bị đã kết nối khi mở, không cần bật quét hoặc bấm Ghi nhận. Khung nhập/quét thủ công được ẩn; vẫn có mục dán danh sách EPC nếu cần. Quét trùng chỉ giữ một món, tối đa 500 món mỗi lần.
-2. Chọn đúng kho/cửa hàng đang chứa hàng và quầy/kệ đích đã khai báo. Đổi kho sẽ xóa lựa chọn kệ cũ. Phân khu không thay thế phiếu chuyển kho.
+2. Từ phiếu nhập đã hoàn tất, chọn cửa hàng và quầy/kệ đích. Khi xác nhận, các EPC thực nhận được chọn còn ở kho nhận sẽ chuyển tồn từ kho sang cửa hàng và được đưa lên kệ. Nếu mở từ màn RFID, chọn đúng kho/cửa hàng đang chứa hàng. Đổi địa điểm sẽ xóa lựa chọn kệ cũ.
 3. Kiểm tra sản phẩm, EPC và vị trí hiện tại. Thẻ chưa nhập kho, đã bán/hủy/thất lạc, không tồn tại hoặc thuộc kho khác bị chặn; gỡ các thẻ này trước khi lưu. Hàng đã đúng vị trí được đánh dấu và không gán lại.
-4. Đưa hàng vào đúng quầy/kệ trên thực tế, sau đó xác nhận vị trí trong phần mềm. Phần mềm ghi nhận vị trí do nhân viên chọn, không tự xác định kệ từ tín hiệu đầu đọc.
-5. Thao tác giữ nguyên số lượng tồn, cập nhật vị trí từng EPC để các phiên kiểm kê/giao ca theo khu vực lấy đúng danh sách hàng. Không thay đổi phân khu khi kho đang có phiên kiểm kê chưa chốt.
+4. Đưa hàng vào đúng quầy/kệ trên thực tế, sau đó xác nhận vị trí trong phần mềm. Phần mềm ghi nhận vị trí do nhân viên chọn.
+5. Chuyển từ kho sang cửa hàng ghi giảm tồn kho nguồn, tăng tồn cửa hàng và lưu lịch sử theo EPC. Xếp lại kệ trong cùng địa điểm chỉ cập nhật vị trí. Hệ thống chặn thao tác khi kiểm kê đang khóa tồn của kho nguồn hoặc cửa hàng.
 
 ## Dùng thiết bị trong POC
 
-Kết nối Serial hiện có được dùng chung, không mở hai lần một cổng COM. Mở Phân khu RFID sẽ tự chuyển EPC vào màn phân khu và tạm dừng đối chiếu cổng ra; đóng màn thì trở lại giám sát cổng. Màn xác minh tem và nhận hàng vẫn có nút bật/dừng quét riêng. Khi vận hành thực tế, đầu đọc cố định tại cổng cần dành riêng cho giám sát; nhận hàng dùng đầu đọc riêng.
+Kết nối Serial hiện có được dùng chung. Khi mở màn Nhận hàng hoặc Phân khu RFID, EPC từ đầu đọc đã kết nối tự chuyển vào màn đang mở và tạm dừng đối chiếu cổng ra. Khi đóng màn, hệ thống trở lại giám sát cổng. Màn xác minh tem có nút bật/dừng quét riêng. Khi vận hành thực tế, dùng đầu đọc riêng cho giám sát cổng và nhận hàng.
 
 ## Giới hạn hiện tại
 
