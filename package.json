@@ -1,0 +1,19 @@
+{
+  "name": "sasco",
+  "private": true,
+  "scripts": {
+    "setup": "npm --prefix frontend install && npm --prefix backend ci",
+    "dev": "npm run dev:frontend",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run start:dev",
+    "build": "npm run build:frontend && npm run build:backend",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend run build",
+    "build:passport-reader": "npm --prefix backend run build:passport-reader --",
+    "test": "npm --prefix frontend test",
+    "lint": "npm --prefix frontend run lint",
+    "db:migrate": "npm --prefix backend run db:migrate",
+    "test:e2e": "npm --prefix e2e test",
+    "test:e2e:headed": "npm --prefix e2e run test:headed"
+  }
+}

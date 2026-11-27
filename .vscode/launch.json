@@ -1,0 +1,44 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend: NestJS",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/backend/node_modules/@nestjs/cli/bin/nest.js",
+      "args": ["start", "--watch"],
+      "cwd": "${workspaceFolder}/backend",
+      "env": { "PORT": "3001" },
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "outFiles": ["${workspaceFolder}/backend/dist/**/*.js"],
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
+      "presentation": { "hidden": true }
+    },
+    {
+      "name": "Frontend: Vite",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/frontend/node_modules/vite/bin/vite.js",
+      "args": ["dev", "--host", "localhost", "--port", "5173", "--strictPort"],
+      "cwd": "${workspaceFolder}/frontend",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"],
+      "serverReadyAction": {
+        "pattern": "Local:\\s+(https?://\\S+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      },
+      "presentation": { "hidden": true }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "SASCO: Backend + Frontend",
+      "configurations": ["Backend: NestJS", "Frontend: Vite"],
+      "stopAll": true,
+      "presentation": { "order": 1 }
+    }
+  ]
+}

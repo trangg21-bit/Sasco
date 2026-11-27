@@ -1,0 +1,1 @@
+export { LabelTemplatePage } from "./LabelTemplatePage";

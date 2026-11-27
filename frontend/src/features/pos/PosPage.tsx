@@ -1,0 +1,361 @@
+import { useState, useEffect, useCallback } from "react";
+import { ShoppingCart, RefreshCw, Store, Video, Radio, Clock } from "lucide-react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { SubHeader, ConfirmDialog } from "@/components/common";
+import { WorkspaceScope } from "@/constants/warehouse.constants";
+import { useWorkspace } from "@/components/app/workspace";
+import { useDeviceManager } from "@/features/devices";
+import { usePosOrder } from "./hooks/usePosOrder";
+import { PassengerForm } from "./components/PassengerForm";
+import { OrderLines } from "./components/OrderLines";
+import { PaymentPanel } from "./components/PaymentPanel";
+import { ReceiptDialog } from "./components/ReceiptDialog";
+import { CashierCameraPreviewDialog } from "./components/CashierCameraPreviewDialog";
+import { DraftOrdersModal } from "./components/DraftOrdersModal";
+import { api, ApiRoute, CameraView, PosOrderStatus } from "@/lib/admin-api";
+import { cn } from "@/lib/utils";
+
+export function PosPage() {
+  const { warehouse, setWarehouse, setLockReason } = useWorkspace();
+  const activeWarehouseId =
+    warehouse !== WorkspaceScope.Unselected ? warehouse : "";
+
+  const navigate = useNavigate({ from: "/pos" });
+  const { orderId: urlOrderId } = useSearch({ from: "/pos" });
+
+  const handleOrderIdChange = useCallback(
+    (id: string | null) => {
+      void navigate({
+        search: id ? { orderId: id } : {},
+        replace: true,
+      });
+    },
+    [navigate],
+  );
+
+  const pos = usePosOrder({ initialOrderId: urlOrderId, onOrderIdChange: handleOrderIdChange });
+  const orderWarehouseId = pos.order?.warehouseId;
+  useEffect(() => {
+    if (orderWarehouseId && orderWarehouseId !== warehouse) setWarehouse(orderWarehouseId);
+  }, [orderWarehouseId, warehouse, setWarehouse]);
+  const orderActive = !!pos.order;
+  useEffect(() => {
+    setLockReason(orderActive ? "Hãy lưu nháp hoặc kết thúc giao dịch hiện tại trước khi đổi kho/cửa hàng." : "");
+    return () => setLockReason("");
+  }, [orderActive, setLockReason]);
+  const { rfidDesktop, openDeviceManager, subscribeEpcs } = useDeviceManager();
+
+  useEffect(() => {
+    return subscribeEpcs((epcs) => {
+      if (pos.order && pos.scanEpcs) void pos.scanEpcs(epcs);
+    });
+  }, [subscribeEpcs, pos.order, pos.scanEpcs]);
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [receiptMode, setReceiptMode] = useState<"invoice" | "receipt">("invoice");
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [cashierCamera, setCashierCamera] = useState<CameraView | null>(null);
+  const [showCameraPreview, setShowCameraPreview] = useState(false);
+  const [draftModalOpen, setDraftModalOpen] = useState(false);
+  const [draftCount, setDraftCount] = useState(0);
+  const [confirmHoldToSwitchOpen, setConfirmHoldToSwitchOpen] = useState(false);
+  const [pendingTargetOrderId, setPendingTargetOrderId] = useState<string | null>(null);
+
+  const currentOrderId = pos.order?.id;
+  const refreshDraftCount = useCallback(() => {
+    if (!activeWarehouseId) return;
+    api<{ items: { id: string }[]; total: number }>(
+      `/pos/orders?status=draft&warehouseId=${activeWarehouseId}&pageSize=50`,
+    )
+      .then((res) => {
+        const items = res.items ?? [];
+        const count = currentOrderId
+          ? items.filter((o) => o.id !== currentOrderId).length
+          : res.total || items.length;
+        setDraftCount(count);
+      })
+      .catch(() => {});
+  }, [activeWarehouseId, currentOrderId]);
+
+  useEffect(() => {
+    refreshDraftCount();
+  }, [refreshDraftCount, pos.order?.id, pos.order?.status]);
+
+  useEffect(() => {
+    if (!activeWarehouseId) return;
+    api<CameraView[]>(`${ApiRoute.Cameras}?warehouseId=${activeWarehouseId}`)
+      .then((cams) => {
+        // Ưu tiên camera có locationType là cashier hoặc tên/mã là POS / Quầy thu ngân
+        const found =
+          cams.find((c) => c.locationType === "cashier") ||
+          cams.find(
+            (c) =>
+              c.code.toUpperCase().includes("POS") ||
+              c.name.toLowerCase().includes("thu ngân") ||
+              c.locationName?.toLowerCase().includes("thu ngân"),
+          );
+        setCashierCamera(found ?? null);
+      })
+      .catch(() => setCashierCamera(null));
+  }, [activeWarehouseId]);
+
+  const handleHoldOrder = async () => {
+    if (!pos.order) return;
+    const success = await pos.holdOrder();
+    if (success) {
+      refreshDraftCount();
+    }
+  };
+
+  const handleSelectDraftOrder = async (targetOrderId: string) => {
+    if (targetOrderId === pos.order?.id) return;
+
+    // Nếu đơn hiện tại chưa thanh toán và có sản phẩm -> hỏi xác nhận lưu nháp đơn hiện tại rồi chuyển
+    const isOrderActive =
+      pos.order &&
+      (pos.order.status === PosOrderStatus.Draft || pos.order.status === PosOrderStatus.PendingPayment) &&
+      (pos.order.totalAmount > 0 || (pos.order.lines && pos.order.lines.length > 0));
+
+    if (isOrderActive) {
+      setPendingTargetOrderId(targetOrderId);
+      setConfirmHoldToSwitchOpen(true);
+      return;
+    }
+
+    await pos.loadOrder(targetOrderId);
+    refreshDraftCount();
+  };
+
+  const handleConfirmHoldAndSwitch = async () => {
+    if (!pendingTargetOrderId) return;
+    setConfirmHoldToSwitchOpen(false);
+    await pos.holdOrder();
+    await pos.loadOrder(pendingTargetOrderId);
+    setPendingTargetOrderId(null);
+    refreshDraftCount();
+  };
+
+  const handleCreateNewOrder = async () => {
+    if (!pos.order) {
+      pos.resetOrder();
+      return;
+    }
+    // Nếu đơn đã thanh toán hoặc đã hủy -> reset ngay mở giao dịch mới
+    if (pos.order.status === PosOrderStatus.Paid || pos.order.status === PosOrderStatus.Cancelled) {
+      pos.resetOrder();
+      return;
+    }
+    // Nếu đơn trống (chưa có sản phẩm nào) -> tự động hủy luôn và reset
+    if (pos.order.totalAmount === 0 && (!pos.order.lines || pos.order.lines.length === 0)) {
+      await pos.cancelOrder();
+      pos.resetOrder();
+      refreshDraftCount();
+      return;
+    }
+    // Đơn có sản phẩm nhưng chưa thanh toán -> mở popup xác nhận hủy để tạo mới
+    setConfirmCancelOpen(true);
+  };
+
+  const handleConfirmCancelAndNew = async () => {
+    setConfirmCancelOpen(false);
+    await pos.cancelOrder();
+    pos.resetOrder();
+    refreshDraftCount();
+  };
+
+  const subHeaderActions = pos.order
+    ? [
+        {
+          label: "Tạo giao dịch mới",
+          icon: <RefreshCw />,
+          variant: "outline" as const,
+          disabled: () => pos.loading,
+          onClick: handleCreateNewOrder,
+        },
+      ]
+    : [];
+
+  return (
+    <>
+      <SubHeader
+        title="Bán hàng miễn thuế"
+        description="Tạo đơn, quét sản phẩm và thanh toán cho khách xuất cảnh, quá cảnh."
+        icon={<ShoppingCart className="size-5.5 text-white" />}
+        actions={subHeaderActions}
+      >
+        <button
+          type="button"
+          onClick={() => setDraftModalOpen(true)}
+          className={cn(
+            "h-10 flex items-center gap-1.5 rounded-xl border px-3 text-xs font-medium shadow-xs transition-colors cursor-pointer hover:border-amber-400 active:scale-95",
+            draftCount > 0
+              ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+              : "border-slate-200 bg-white/95 text-slate-600 hover:bg-slate-50",
+          )}
+          title="Xem danh sách đơn hàng đang lưu nháp"
+        >
+          <Clock className={cn("size-3.5", draftCount > 0 ? "text-amber-600" : "text-slate-400")} />
+          <span>Đơn lưu nháp</span>
+          {draftCount > 0 && (
+            <span className="rounded-full bg-amber-600 text-white px-1.5 py-0.5 text-[10px] font-bold leading-none">
+              {draftCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openDeviceManager("rfid-desktop")}
+          className={cn(
+            "h-10 flex items-center gap-1.5 rounded-xl border px-3 text-xs font-medium shadow-xs transition-colors cursor-pointer hover:border-blue-400 active:scale-95",
+            rfidDesktop.connected
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              : "border-slate-200 bg-white/95 text-slate-600 hover:bg-slate-50",
+          )}
+          title="Nhấp để mở Quản lý thiết bị ngoại vi"
+        >
+          <Radio
+            className={cn(
+              "size-3.5",
+              rfidDesktop.connected
+                ? "text-emerald-600 animate-pulse"
+                : "text-slate-400",
+            )}
+          />
+          <span>{rfidDesktop.connected ? "RFID: Đã kết nối" : "RFID: Chưa kết nối"}</span>
+        </button>
+        {cashierCamera && (
+          <button
+            type="button"
+            onClick={() => setShowCameraPreview(true)}
+            className="h-10 group flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 hover:bg-slate-50 px-3 text-xs shadow-xs transition-all cursor-pointer hover:border-blue-400 active:scale-95"
+            title="Nhấp để xem luồng trực tiếp từ Camera quầy thu ngân"
+          >
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+              <span className="relative inline-flex size-2 rounded-full bg-rose-500" />
+            </span>
+            <div className="flex items-center gap-1.5 font-medium text-slate-700">
+              <Video className="size-3.5 text-slate-500 group-hover:text-blue-600 transition-colors" />
+              <span className="font-bold text-rose-600 tracking-tight">REC</span>
+              <span className="text-slate-300">|</span>
+              <span>Camera quầy thu ngân</span>
+            </div>
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600 border border-slate-200 group-hover:bg-blue-50 group-hover:text-blue-700 group-hover:border-blue-200 transition-colors">
+              {cashierCamera.code}
+            </span>
+          </button>
+        )}
+      </SubHeader>
+
+      {!activeWarehouseId && (
+        <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive flex items-center gap-2">
+          <Store className="size-4 shrink-0" />
+          <span>Bạn chưa chọn cửa hàng làm việc. Vui lòng chọn cửa hàng từ thanh công cụ trên cùng để thực hiện bán hàng.</span>
+        </div>
+      )}
+
+      {/* Trạng thái chờ giao dịch: form nhập khách */}
+      {!pos.order && (
+        <PassengerForm
+          order={null}
+          warehouseId={activeWarehouseId}
+          loading={pos.loading}
+          onSubmit={(data) => pos.createOrder(activeWarehouseId, data)}
+        />
+      )}
+
+      {/* Trạng thái có giao dịch: layout 2 cột */}
+      {pos.order && (
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
+          {/* Cột trái: Thông tin khách hàng (gọn) */}
+          <div className="min-w-0">
+            <PassengerForm
+              order={pos.order}
+              warehouseId={activeWarehouseId}
+              loading={pos.loading}
+              onSubmit={(data) => pos.createOrder(activeWarehouseId, data)}
+            />
+          </div>
+
+          {/* Cột phải: Danh sách sản phẩm + Thanh toán gộp chung thành 1 Card duy nhất */}
+          <div className="min-w-0">
+            <OrderLines
+              order={pos.order}
+              scanResults={pos.scanResults}
+              loading={pos.loading}
+              onScan={pos.scanEpcs}
+              onRemove={pos.removeScannedItem}
+              onEdit={pos.editScannedEpc}
+              reader={rfidDesktop}
+              footer={
+                <PaymentPanel
+                  order={pos.order}
+                  loading={pos.loading}
+                  embedded
+                  onStartPayment={pos.startPayment}
+                  onSimulate={pos.simulatePayment}
+                  onCheckEpayPayment={pos.checkEpayPayment}
+                  onCancel={pos.cancelOrder}
+                  onHold={handleHoldOrder}
+                  onReceiptOpen={(mode = "invoice") => {
+                    setReceiptMode(mode);
+                    setShowReceipt(true);
+                  }}
+                  onNewOrder={handleCreateNewOrder}
+                />
+              }
+            />
+          </div>
+        </div>
+      )}
+
+      {pos.order && (
+        <ReceiptDialog
+          order={pos.order}
+          open={showReceipt}
+          onClose={() => setShowReceipt(false)}
+          mode={receiptMode}
+        />
+      )}
+
+      <ConfirmDialog
+        open={confirmCancelOpen}
+        onOpenChange={setConfirmCancelOpen}
+        destructive
+        title={`Hủy đơn ${pos.order?.code} để tạo giao dịch mới?`}
+        description={`Đơn hàng này chưa hoàn tất thanh toán (${new Intl.NumberFormat("vi-VN").format(pos.order?.totalAmount ?? 0)} ₫). Tiếp tục sẽ tự động cập nhật đơn này sang trạng thái "Đã hủy" và mở giao dịch mới.`}
+        confirmLabel="Hủy đơn & Tạo mới"
+        onConfirm={handleConfirmCancelAndNew}
+      />
+
+      <CashierCameraPreviewDialog
+        open={showCameraPreview}
+        onClose={() => setShowCameraPreview(false)}
+        camera={cashierCamera}
+      />
+
+      <DraftOrdersModal
+        open={draftModalOpen}
+        onClose={() => setDraftModalOpen(false)}
+        warehouseId={activeWarehouseId}
+        currentOrderId={pos.order?.id}
+        onSelectOrder={handleSelectDraftOrder}
+        onDraftCountChange={setDraftCount}
+      />
+
+      <ConfirmDialog
+        open={confirmHoldToSwitchOpen}
+        onOpenChange={(v) => {
+          if (!v) {
+            setConfirmHoldToSwitchOpen(false);
+            setPendingTargetOrderId(null);
+          }
+        }}
+        title="Lưu nháp đơn hiện tại để tiếp tục đơn đã chọn?"
+        description={`Đơn hàng hiện tại (${pos.order?.code}) chưa hoàn tất thanh toán. Đơn sẽ được tự động lưu nháp để bạn có thể tiếp tục xử lý bất cứ lúc nào.`}
+        confirmLabel="Lưu nháp & Chuyển đơn"
+        onConfirm={handleConfirmHoldAndSwitch}
+      />
+    </>
+  );
+}
