@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CommonTable,
   FilterBar,
+  type CommonTableHandle,
   type FilterField,
   type FilterValues,
   type TableColumn,
@@ -23,11 +24,17 @@ const loadSkus = skuOptionsLoader(SkuOptionsRoute.Inventory);
 export function BalancePanel({
   warehouses,
   warehouseId,
+  refreshSignal = 0,
 }: {
   warehouses: AssignedWarehouse[];
   warehouseId?: string;
+  refreshSignal?: number;
 }) {
   const [filters, setFilters] = useState<FilterValues>({});
+  const table = useRef<CommonTableHandle<InventoryBalance>>(null);
+  useEffect(() => {
+    if (refreshSignal) table.current?.reloadCurrentPage();
+  }, [refreshSignal]);
   const tableColumns = useMemo<TableColumn<InventoryBalance>[]>(
     () => [
       { key: key("warehouseName"), title: "Kho", hide: !!warehouseId },
@@ -68,6 +75,7 @@ export function BalancePanel({
     <Panel>
       <FilterBar filters={fields} onSearch={setFilters} />
       <CommonTable<InventoryBalance>
+        ref={table}
         rowKey={(b) => `${b.warehouseId}:${b.skuId}`}
         columns={tableColumns}
         params={scopedFilters}

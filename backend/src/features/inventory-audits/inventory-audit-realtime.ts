@@ -8,6 +8,7 @@ import { Permission } from "../../admin/keys";
 import { sessionToken } from "../../admin/security";
 import { appOrigins } from "../../config";
 import { DatabaseService } from "../../database.service";
+import { Realtime as GeneralRealtime } from "../../realtime.keys";
 import { auditId as auditIdSchema } from "./dto/inventory-audit.dto";
 import { InventoryAuditRealtime as Realtime } from "./inventory-audit.keys";
 
@@ -84,6 +85,7 @@ export class InventoryAuditRealtimeService implements OnModuleDestroy {
     let url: URL;
     try { url = new URL(request.url ?? "/", "http://localhost"); }
     catch { return connection.destroy(); }
+    if (url.pathname === GeneralRealtime.Path) return;
     if (url.pathname !== Realtime.Path) return connection.destroy();
     const parsed = auditIdSchema.safeParse(url.searchParams.get("auditId"));
     const token = sessionToken(request);

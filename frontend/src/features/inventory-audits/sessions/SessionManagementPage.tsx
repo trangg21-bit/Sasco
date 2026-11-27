@@ -14,6 +14,8 @@ import { useAuth } from "@/components/app/AuthProvider";
 import { AppRoute, FilterValue, Permission } from "@/lib/admin-api";
 import { pageOf } from "@/lib/paged";
 import { useAuditMutation } from "@/hooks/inventory-audit.hooks";
+import { useWarehouseRealtime } from "@/hooks/use-warehouse-realtime";
+import { RealtimeTopic } from "@/constants/realtime.constants";
 import { inventoryAuditService } from "@/services/inventory-audit.service";
 import {
   AUDIT_SCREENS,
@@ -62,6 +64,12 @@ function SessionManagementContent({
   );
   const unavailable = warehouse !== FilterValue.All && !selectedWarehouse;
   const mutation = useAuditMutation(() => table.current?.reloadCurrentPage());
+  useWarehouseRealtime(
+    selectedWarehouse ? [selectedWarehouse.id] : options.warehouses.map((item) => item.id),
+    [RealtimeTopic.Audit],
+    () => table.current?.reloadCurrentPage(),
+    () => table.current?.reloadCurrentPage(),
+  );
   return (
     <>
       <SubHeader

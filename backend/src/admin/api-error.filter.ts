@@ -14,7 +14,13 @@ export class ApiErrorFilter implements ExceptionFilter {
       if (error.code === PostgresError.Unique) { status = 409; message = "Mã, tên nhóm hoặc email đã tồn tại."; }
       if (error.code === PostgresError.ForeignKey || error.code === PostgresError.Restrict) { status = 409; message = "Dữ liệu đang được sử dụng hoặc mục được chọn không còn tồn tại."; }
       if (error.code === PostgresError.InvalidValue) { status = 400; message = "Mã định danh không hợp lệ."; }
-      if (error.code === PostgresError.Check) { status = 409; message = "Dữ liệu chưa đáp ứng điều kiện nghiệp vụ. Kiểm tra trạng thái phiên, số lượng EPC và nguồn tồn."; }
+      if (error.code === PostgresError.Check) {
+        status = 409;
+        const databaseMessage = "message" in error && typeof error.message === "string" ? error.message : "";
+        message = databaseMessage.startsWith("Kho đang kiểm kê cuối ca;")
+          ? databaseMessage
+          : "Dữ liệu chưa đáp ứng điều kiện nghiệp vụ. Kiểm tra trạng thái phiên, số lượng EPC và nguồn tồn.";
+      }
     }
     // Keep internal details in server logs for diagnosis; never expose them in the API response.
     if (status === 500) console.error("API request failed", error);

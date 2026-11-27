@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useWarehouseRealtime } from "@/hooks/use-warehouse-realtime";
+import { RealtimeTopic } from "@/constants/realtime.constants";
 import {
   ArrowLeft,
   Boxes,
@@ -52,6 +54,9 @@ export function AuditSessionLayout({
   const [lifecycleOpen, setLifecycleOpen] = useState(false);
   const mutation = useAuditMutation();
   const detail = query.data;
+  useWarehouseRealtime([warehouseId ?? detail?.audit.warehouseId], [RealtimeTopic.Audit], () => {
+    void query.refetch();
+  }, () => void query.refetch());
   useEffect(() => {
     if (warehouseId && detail?.audit && warehouseId !== detail.audit.warehouseId) {
       void inventoryAuditService.list({ warehouseId, page: 1, pageSize: 50 }).then((res) => {

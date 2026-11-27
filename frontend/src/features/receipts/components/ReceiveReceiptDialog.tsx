@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useReceiptDetail } from "@/hooks/receipt.hooks";
 import { useApiMutation } from "@/hooks/use-api-mutation";
-import { RECEIPT_REALTIME_INTERVAL_MS, ReceiptQueryKey } from "@/constants/receipt.constants";
+import { ReceiptQueryKey } from "@/constants/receipt.constants";
 import { receiptService } from "@/services/receipt.service";
 import { getErrorMessage } from "@/lib/admin-api";
 import { ReceiptStatus, type ReceiptTagRead } from "@/types/receipt.types";
@@ -38,13 +38,12 @@ function ReceivingWorkspace({
   onDone: () => void;
 }) {
   const client = useQueryClient();
-  const receipt = useReceiptDetail(id, true);
+  const receipt = useReceiptDetail(id);
   const finished = useRef(false);
   const reads = useQuery({
     queryKey: [ReceiptQueryKey.Reads, id],
     queryFn: () => receiptService.reads(id),
     enabled: receipt.data?.status === ReceiptStatus.Draft,
-    refetchInterval: receipt.data?.status === ReceiptStatus.Draft ? RECEIPT_REALTIME_INTERVAL_MS : false,
   });
   const [reason, setReason] = useState("");
   const [processing, setProcessing] = useState(0);
@@ -117,7 +116,7 @@ function ReceivingWorkspace({
               !!reads.error ||
               !rows.length ||
               (mismatch && !reason.trim()),
-            onClick: () => complete.mutate(),
+            onClick: () => complete.mutate(undefined),
           },
         ],
         content: (

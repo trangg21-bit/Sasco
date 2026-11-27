@@ -24,6 +24,7 @@ export class PosService {
     if (!actor.permissions.includes(Permission.PosSell))
       throw new ForbiddenException("Bạn không có quyền bán hàng.");
   }
+
   private assertWarehouse(actor: SessionUser, warehouseId: string) {
     if (!actor.warehouseIds.includes(warehouseId))
       throw new ForbiddenException("Bạn không được gán vào cửa hàng này.");
@@ -369,12 +370,16 @@ export class PosService {
       const againUrl = process.env.EPAY_AGAIN_URL?.trim() || returnUrl;
       const providerOrderCode = `${pending.order.code}-${pending.attemptId.slice(0, 8)}`;
       const response = await this.epay.createQrOrder({ ...pending.order, code: providerOrderCode }, lines, { returnUrl, cancelUrl, againUrl });
-      const expiryMinutes = Number(response.qrExpire || response.timeLimit || process.env.EPAY_TIME_LIMIT_MINUTES || 15);
+      const configuredLimit = Number(process.env.EPAY_TIME_LIMIT_MINUTES || 15);
+      const timeLimit = Number(response.timeLimit || configuredLimit || 15);
+      const qrExpire = Number(response.qrExpire || 0);
+      const expiryMinutes = qrExpire > 0 ? Math.min(qrExpire, timeLimit) : timeLimit;
       const expiresAt = new Date(Date.now() + expiryMinutes * 60_000);
       await this.db.pool.query(
         `UPDATE sasco.sales_payment_attempts
          SET provider=$9, provider_order_code=$2, provider_transaction_id=$3,
-             payment_url=$4, qr_code=$5, qr_expires_at=$6, provider_status=$7, reference_code=$3
+             payment_url=$4, qr_code=$5, qr_expires_at=$6, provider_status=$7, reference_code=$3,
+             updated_at=now()
          WHERE id=$1 AND status=$8`,
         [pending.attemptId, providerOrderCode, response.transId ?? null, response.paymentUrl ?? null,
           response.qrCode ?? null, expiresAt, EpayPaymentStatus.Unpaid, PosPaymentStatus.Pending, EpayProvider.Name]
@@ -382,12 +387,12 @@ export class PosService {
       const saved = await this.db.pool.query("SELECT 1 FROM sasco.sales_payment_attempts WHERE id=$1 AND provider=$2", [pending.attemptId, EpayProvider.Name]);
       if (!saved.rowCount) throw new ConflictException("Giao dịch đã thay đổi trước khi lưu mã QR.");
       return { attemptId: pending.attemptId, amount: pending.amount, method: pending.method,
-        qrData: response.qrCode ?? undefined, paymentUrl: response.paymentUrl ?? undefined, expiresAt: expiresAt.toISOString() };
+        qrData: response.qrCode || undefined, paymentUrl: response.paymentUrl || undefined, expiresAt: expiresAt.toISOString() };
     } catch (error) {
       await this.db.transaction(async c => {
-        await c.query(`UPDATE sasco.sales_payment_attempts SET status=$2, failure_reason=$3 WHERE id=$1 AND status=$4`,
+        await c.query(`UPDATE sasco.sales_payment_attempts SET status=$2, failure_reason=$3, updated_at=now() WHERE id=$1 AND status=$4`,
           [pending.attemptId, PosPaymentStatus.Failed, error instanceof Error ? error.message.slice(0, 190) : "Không tạo được QR EPAY", PosPaymentStatus.Pending]);
-        await c.query(`UPDATE sasco.sales_orders SET status=$2 WHERE id=$1 AND status=$3`, [orderId, PosOrderStatus.Draft, PosOrderStatus.PendingPayment]);
+        await c.query(`UPDATE sasco.sales_orders SET status=$2, updated_at=now() WHERE id=$1 AND status=$3`, [orderId, PosOrderStatus.Draft, PosOrderStatus.PendingPayment]);
       });
       throw error;
     }

@@ -142,6 +142,7 @@ export function WarehouseAreasManager({
         </div>
         {canWrite && (
           <Button
+            type="button"
             size="sm"
             variant="outline"
             className="h-8 gap-1.5 text-xs"
@@ -202,6 +203,7 @@ export function WarehouseAreasManager({
                               }
                             />
                             <Button
+                              type="button"
                               size="icon"
                               variant="ghost"
                               className="size-7"
@@ -215,6 +217,7 @@ export function WarehouseAreasManager({
                               <Pencil className="size-3.5" />
                             </Button>
                             <Button
+                              type="button"
                               size="icon"
                               variant="ghost"
                               className="size-7 text-destructive hover:text-destructive"
@@ -336,6 +339,7 @@ export function WarehouseAreasManager({
             </DialogHeader>
             <DialogFooter>
               <Button
+                type="button"
                 variant="outline"
                 disabled={busy}
                 onClick={() => setDeleting(null)}
@@ -343,6 +347,7 @@ export function WarehouseAreasManager({
                 Hủy
               </Button>
               <Button
+                type="button"
                 variant="destructive"
                 disabled={busy}
                 onClick={() => void handleDeleteArea()}

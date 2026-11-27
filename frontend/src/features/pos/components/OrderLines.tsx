@@ -193,16 +193,16 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
               </div>
             )}
             <div className="overflow-x-auto max-h-[440px] overflow-y-auto border border-slate-200/80 rounded-lg">
-              <table className="w-full min-w-[820px] text-left text-xs">
+              <table className="w-full min-w-[740px] text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200/70 text-slate-600 font-medium">
                   <tr>
                     <th className="py-2.5 px-3">Mã RFID</th>
-                    <th className="py-2.5 px-3 text-center whitespace-nowrap w-24">Ảnh</th>
+                    <th className="py-2.5 px-2.5 text-center whitespace-nowrap w-24">Ảnh</th>
                     <th className="py-2.5 px-3">Sản phẩm</th>
-                    <th className="py-2.5 px-3 text-center whitespace-nowrap">Trạng thái RFID</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Kết quả</th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap min-w-[120px]">Đơn giá</th>
-                    <th className="py-2.5 px-3 text-center whitespace-nowrap w-24">Thao tác</th>
+                    <th className="py-2.5 px-2.5 text-center whitespace-nowrap">Trạng thái RFID</th>
+                    <th className="py-2.5 px-2.5 whitespace-nowrap w-36 max-w-[144px]">Kết quả</th>
+                    <th className="py-2.5 px-2.5 text-right whitespace-nowrap min-w-[100px]">Đơn giá</th>
+                    <th className="py-2.5 px-2.5 text-center whitespace-nowrap w-20">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -226,7 +226,7 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
                           <div className={`font-medium ${isInvalid ? "text-rose-950" : "text-slate-900"}`}>{item.skuName || "Chưa xác định sản phẩm"}</div>
                           {item.skuCode && <div className={`font-mono text-[11px] mt-0.5 ${isInvalid ? "text-rose-700" : "text-muted-foreground"}`}>{item.skuCode}</div>}
                         </td>
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-3 px-2.5 text-center">
                           <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-medium ${isInvalid
                               ? "bg-rose-100 text-rose-800 ring-1 ring-rose-300"
                               : item.tagStatus === RfidStatus.InStock
@@ -236,7 +236,7 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
                             {item.tagStatus ? rfidStatusLabels[item.tagStatus] ?? "Trạng thái không xác định" : "Không tìm thấy mã RFID"}
                           </span>
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-2.5 w-36 max-w-[144px] leading-snug">
                           {includedInOrder ? (
                             <span className="font-medium text-emerald-700">Đã thêm vào đơn</span>
                           ) : item.status === PosScanStatus.Accepted ? (
@@ -252,7 +252,7 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-3 text-right text-slate-700 font-mono whitespace-nowrap min-w-[120px]">
+                        <td className="py-3 px-2.5 text-right text-slate-700 font-mono whitespace-nowrap min-w-[100px]">
                           {item.unitPrice ? formatMoney(item.unitPrice) : "-"}
                         </td>
                         <td className="py-2 px-3 whitespace-nowrap text-center">

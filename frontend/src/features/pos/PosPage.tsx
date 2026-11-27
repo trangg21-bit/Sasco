@@ -266,8 +266,8 @@ export function PosPage() {
 
       {/* Trạng thái có giao dịch: layout 2 cột */}
       {pos.order && (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
-          {/* Cột trái: Thông tin khách hàng (gọn) */}
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[350px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
+          {/* Cột trái: Thông tin khách hàng */}
           <div className="min-w-0">
             <PassengerForm
               order={pos.order}

@@ -7,6 +7,7 @@ import { AppModule } from "./app.module";
 import { ApiErrorFilter } from "./admin/api-error.filter";
 import { PassportReaderSupervisor } from "./features/devices/passport-reader-supervisor";
 import { InventoryAuditRealtimeService } from "./features/inventory-audits/inventory-audit-realtime";
+import { RealtimeService } from "./realtime.service";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 async function bootstrap() {
@@ -42,6 +43,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3001, process.env.HOST ?? "0.0.0.0");
   app.get(InventoryAuditRealtimeService).start(app.getHttpServer());
+  app.get(RealtimeService).start(app.getHttpServer());
   app.get(PassportReaderSupervisor).start();
 }
 

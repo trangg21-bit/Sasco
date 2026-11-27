@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { api } from "@/lib/admin-api";
-import { PosRoute, PosScanStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
+import { api, PosOrderStatus, PosRoute, PosScanStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
 import { toast } from "sonner";
+import { useWarehouseRealtime } from "@/hooks/use-warehouse-realtime";
+import { RealtimeTopic } from "@/constants/realtime.constants";
 
 interface UsePosOrderOptions {
   /** orderId từ URL — khi có, tự động fetch và khôi phục giao dịch */
@@ -15,6 +16,18 @@ export function usePosOrder(options: UsePosOrderOptions = {}) {
   const [order, setOrder] = useState<SalesOrderView | null>(null);
   const [loading, setLoading] = useState(false);
   const [scanResults, setScanResults] = useState<ScannedEpcResult[]>([]);
+  const refreshOrder = useCallback(() => {
+    if (!order) return;
+    void api<SalesOrderView>(`/pos/orders/${order.id}`)
+      .then((updated) => setOrder((current) => (current?.id === updated.id ? updated : current)))
+      .catch(() => {});
+  }, [order]);
+  useWarehouseRealtime(
+    [order?.warehouseId],
+    [RealtimeTopic.Pos],
+    (event) => { if (event.resourceId === order?.id) refreshOrder(); },
+    refreshOrder,
+  );
 
   // Khôi phục giao dịch từ URL khi mount (chỉ chạy 1 lần)
   const restoredRef = useRef(false);
@@ -134,7 +147,8 @@ export function usePosOrder(options: UsePosOrderOptions = {}) {
     try {
       const result = await api<SalesOrderView>(`/pos/orders/${order.id}/payments/${attemptId}/status`);
       setOrder(result);
-      if (result.status === "paid") toast.success("EPAY đã xác nhận thanh toán thành công.");
+      if (result.status === PosOrderStatus.Paid) toast.success("EPAY đã xác nhận thanh toán thành công.");
+      else if (!silent && result.status === PosOrderStatus.PendingPayment) toast.info("Khách chưa hoàn tất thanh toán trên EPAY.");
       return result;
     } catch (e: any) {
       if (!silent) toast.error(e.message ?? "Chưa kiểm tra được trạng thái thanh toán.");
@@ -160,7 +174,7 @@ export function usePosOrder(options: UsePosOrderOptions = {}) {
       return result;
     } catch (e: any) {
       toast.error(e.message ?? "Lỗi xử lý thanh toán");
-      return null;
+      throw e;
     } finally {
       setLoading(false);
     }

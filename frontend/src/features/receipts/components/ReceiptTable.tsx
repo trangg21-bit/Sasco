@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { CommonTable, type CommonTableHandle, type FilterValues, type RowAction, type TableColumn } from "@/components/common";
-import { RECEIPT_REALTIME_INTERVAL_MS, RECEIPT_STATUS_MAP } from "@/constants/receipt.constants";
+import { RECEIPT_STATUS_MAP } from "@/constants/receipt.constants";
 import { pageOf } from "@/lib/paged";
 import { keyOf } from "@/lib/typed-key";
 import { receiptService, toReceiptListParams } from "@/services/receipt.service";
@@ -36,7 +36,6 @@ export function ReceiptTable({ tableRef, params, actions, onRowClick, onLoaded }
       rowKey="id"
       columns={columns}
       params={params}
-      refreshIntervalMs={RECEIPT_REALTIME_INTERVAL_MS}
       minWidth={1280}
       actions={actions}
       onRowClick={onRowClick}

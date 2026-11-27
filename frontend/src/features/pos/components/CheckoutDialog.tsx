@@ -12,6 +12,7 @@ import {
   Clock,
   AlertCircle,
   CheckCircle,
+  ExternalLink,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -75,6 +76,7 @@ export function CheckoutDialog({
   const [attemptAmount, setAttemptAmount] = useState(0);
   const [expiresAt, setExpiresAt] = useState<string | undefined>(undefined);
   const [qrData, setQrData] = useState<string | undefined>(undefined);
+  const [paymentUrl, setPaymentUrl] = useState<string | undefined>(undefined);
   const [qrImage, setQrImage] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [cardNumber, setCardNumber] = useState("");
@@ -90,7 +92,9 @@ export function CheckoutDialog({
     if (open) {
       setStep("select");
       setAttemptId(null);
+      setExpiresAt(undefined);
       setQrData(undefined);
+      setPaymentUrl(undefined);
       setQrImage(null);
       setCardNumber("");
       setCardError(null);
@@ -178,7 +182,8 @@ export function CheckoutDialog({
       setAttemptId(res.attemptId);
       setAttemptAmount(res.amount);
       setExpiresAt(res.expiresAt);
-      setQrData(res.qrData);
+      setQrData(res.qrData?.trim() || undefined);
+      setPaymentUrl(res.paymentUrl?.trim() || undefined);
       setStep("qr-waiting");
     } finally {
       setWorking(false);
@@ -222,7 +227,8 @@ export function CheckoutDialog({
           setAttemptAmount(restarted.amount);
           attemptFailedRef.current = false;
         }
-        await onSimulate(activeAttemptId, success, reason);
+        const simulation = await onSimulate(activeAttemptId, success, reason);
+        if (success && !simulation) throw new Error("Backend chưa xác nhận ghi nhận thanh toán.");
         if (success) {
           setCardError(null);
           setStep("processing");
@@ -234,8 +240,9 @@ export function CheckoutDialog({
         } else {
           setStep("select");
         }
-      } catch {
+      } catch (error) {
         settledRef.current = false;
+        setCardError(error instanceof Error ? error.message : "Không thể xác nhận thanh toán với hệ thống.");
       } finally {
         setWorking(false);
       }
@@ -279,7 +286,7 @@ export function CheckoutDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="w-[95vw] max-w-[720px] sm:max-w-[720px] p-0 overflow-hidden sm:rounded-2xl border-0 shadow-2xl">
+      <DialogContent className="w-[95vw] max-w-[760px] sm:max-w-[760px] max-h-[94vh] p-0 overflow-hidden sm:rounded-2xl border-0 shadow-2xl">
         {/* ─── BƯỚC 1: Chọn phương thức ─── */}
         {step === "select" && (
           <div className="bg-white flex flex-col">
@@ -360,9 +367,9 @@ export function CheckoutDialog({
 
         {/* ─── BƯỚC 2: Chờ QR ─── */}
         {step === "qr-waiting" && (
-          <div className="bg-[#dce8f7] flex flex-col min-h-[480px]">
+          <div className="bg-[#dce8f7] flex flex-col max-h-[94vh]">
             {/* Header */}
-            <div className="flex items-center justify-between px-6 pt-5 pb-4">
+            <div className="flex items-center justify-between px-6 pt-5 pb-3 pr-14">
               <SascoLogo />
               <div className="flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 text-xs font-mono text-[#1657CB] font-semibold">
                 <Clock className="size-3.5" />
@@ -371,44 +378,89 @@ export function CheckoutDialog({
             </div>
 
             {/* Title */}
-            <div className="px-6 pb-2">
-              <DialogTitle className="text-lg font-black text-slate-900">Quét mã QR</DialogTitle>
-              <DialogDescription className="text-xs text-slate-600 mt-1">
-                Mã đơn: <span className="font-mono font-semibold text-slate-800">{order.code}</span>
-              </DialogDescription>
+            <div className="px-6 pb-3 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <DialogTitle className="text-lg font-black text-slate-900">Quét mã QR</DialogTitle>
+                <DialogDescription className="text-xs text-slate-600 mt-0.5">
+                  Mã đơn: <span className="font-mono font-semibold text-slate-800">{order.code}</span>
+                </DialogDescription>
+              </div>
+              {!qrImage && !qrData && paymentUrl && (
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="font-semibold text-slate-800">
+                    Số tiền: <span className="font-mono text-[#1657CB]">{formatMoney(attemptAmount)}</span>
+                  </span>
+                  <a
+                    href={paymentUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-white/80 hover:bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1657CB] shadow-2xs transition-colors"
+                  >
+                    Mở tab mới <ExternalLink className="size-3" />
+                  </a>
+                </div>
+              )}
             </div>
 
-            {/* Nội dung 2 cột */}
-            <div className="flex-1 px-6 pb-5 grid grid-cols-2 gap-4 items-center">
-              {/* Cột trái: hướng dẫn */}
-              <div className="flex flex-col items-center gap-3 text-center">
-                <div className="size-16 rounded-2xl bg-white/50 flex items-center justify-center">
-                  <Smartphone className="size-9 text-slate-700" />
+            {/* Nội dung QR */}
+            {!qrImage && !qrData && paymentUrl ? (
+              <div className="flex-1 min-h-0 px-6 pb-4 flex flex-col gap-2">
+                <div className="w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+                  <iframe
+                    src={paymentUrl}
+                    title="Mã QR thanh toán EPAY"
+                    className="w-full h-[min(460px,56vh)] border-0 bg-white"
+                    onLoad={(e) => {
+                      try {
+                        if (e.currentTarget.contentWindow?.location.origin === window.location.origin) {
+                          void checkStatus(true);
+                        }
+                      } catch {
+                        // Cross-origin while hosted on EPAY
+                      }
+                    }}
+                  />
                 </div>
-                <p className="text-sm font-semibold text-slate-800">
-                  Số tiền thanh toán <span className="text-[#1657CB]">{formatMoney(attemptAmount)}</span>
-                </p>
-                <p className="text-xs text-slate-700 leading-relaxed">
-                  Quét mã QR bằng ứng dụng ngân hàng hoặc ví điện tử để thực hiện thanh toán.
+                <p className="text-xs text-slate-600 flex items-center justify-center gap-1.5">
+                  <Loader2 className="size-3 animate-spin" /> Đang chờ EPAY xác nhận thanh toán...
                 </p>
               </div>
+            ) : (
+              <div className="flex-1 px-6 pb-5 grid grid-cols-2 gap-4 items-center min-h-[300px]">
+                {/* Cột trái: hướng dẫn */}
+                <div className="flex flex-col items-center gap-3 text-center">
+                  <div className="size-16 rounded-2xl bg-white/50 flex items-center justify-center">
+                    <Smartphone className="size-9 text-slate-700" />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-800">
+                    Số tiền thanh toán <span className="text-[#1657CB]">{formatMoney(attemptAmount)}</span>
+                  </p>
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    Quét mã QR bằng ứng dụng ngân hàng hoặc ví điện tử để thực hiện thanh toán.
+                  </p>
+                </div>
 
-              {/* Cột phải: QR code */}
-              <div className="flex flex-col items-center gap-2">
-                <div className="bg-white rounded-2xl p-3 shadow-sm">
-                  {qrImage ? (
-                    <img src={qrImage} alt="Mã QR thanh toán" className="size-36 object-contain" />
-                  ) : (
-                    <div className="size-36 flex items-center justify-center">
-                      <Loader2 className="size-8 animate-spin text-[#1657CB]" />
-                    </div>
-                  )}
+                {/* Cột phải: QR code */}
+                <div className="flex flex-col items-center gap-2">
+                  <div className="bg-white rounded-2xl p-3 shadow-sm">
+                    {qrImage ? (
+                      <img src={qrImage} alt="Mã QR thanh toán" className="size-36 object-contain" />
+                    ) : qrData ? (
+                      <div className="size-36 flex items-center justify-center">
+                        <Loader2 className="size-8 animate-spin text-[#1657CB]" />
+                      </div>
+                    ) : (
+                      <div className="size-36 flex items-center justify-center text-center text-xs text-rose-700 px-2">
+                        EPAY chưa trả về mã QR hoặc đường dẫn thanh toán.
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-600 animate-pulse flex items-center gap-1.5">
+                    <Loader2 className="size-3 animate-spin" /> Chờ phản hồi...
+                  </p>
                 </div>
-                <p className="text-xs text-slate-600 animate-pulse flex items-center gap-1.5">
-                  <Loader2 className="size-3 animate-spin" /> Chờ phản hồi...
-                </p>
               </div>
-            </div>
+            )}
 
             {/* Footer */}
             <div className="px-6 pb-5 flex items-center gap-3">

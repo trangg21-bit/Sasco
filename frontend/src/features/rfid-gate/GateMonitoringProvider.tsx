@@ -20,6 +20,8 @@ import { GATE_STATUS_LABEL, GATE_STATUS_TONE, type GateReadItem, type GateSnapsh
 import { GateStorageKey, gatePreferenceKey, readGatePreference, saveGatePreference } from "./gate-preferences";
 
 import { GateMonitoringContext } from "./gate-monitoring-context";
+import { useWarehouseRealtime } from "@/hooks/use-warehouse-realtime";
+import { RealtimeTopic } from "@/constants/realtime.constants";
 
 const GATE_VERIFY_INTERVAL_MS = 30_000;
 const GATE_UI_INTERVAL_MS = 200;
@@ -101,6 +103,19 @@ function useGateMonitorState() {
   }, [warehouses, selectedWarehouseId, workspaceWarehouse]);
 
   const selectedWarehouse = warehouses.find((w) => w.id === selectedWarehouseId);
+  const reloadAlerts = useCallback(() => {
+    if (!selectedWarehouseId) return;
+    const query = new URLSearchParams({
+      warehouseId: selectedWarehouseId,
+      resolutionStatus: RfidGateResolutionStatus.Open,
+      page: "1",
+      pageSize: "100",
+    });
+    void api<{ items: RfidGateAlertView[] }>(`${ApiRoute.RfidGateAlerts}?${query}`)
+      .then((result) => setActiveAlerts(result.items))
+      .catch(() => {});
+  }, [selectedWarehouseId]);
+  useWarehouseRealtime([selectedWarehouseId], [RealtimeTopic.Gate], reloadAlerts, reloadAlerts);
 
   // Xử lý khi nhận được 1 bản tin EPC từ Carina (hoặc quét thử thủ công)
   const handleProcessEpc = useCallback(
