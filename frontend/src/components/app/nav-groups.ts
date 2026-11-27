@@ -14,19 +14,17 @@ export const NAV_GROUPS: Record<NavGroupKey, { label: string; icon: LucideIcon }
  * Mỗi mục trong `nav.ts` khai báo `section`; tiêu đề nhóm hiện khi chuyển sang nhóm khác.
  */
 export enum NavSection {
-  Admin = "admin",
-  Catalog = "catalog",
-  Receiving = "receiving",
-  Monitoring = "monitoring",
   Sales = "sales",
   Stocktake = "stocktake",
+  ProductsRfid = "products_rfid",
+  Monitoring = "monitoring",
+  Admin = "admin",
 }
 
 export const NAV_SECTION_LABEL: Record<NavSection, string> = {
-  [NavSection.Admin]: "Quản trị & phiên giao ca",
-  [NavSection.Catalog]: "Danh mục, sản phẩm & SKU",
-  [NavSection.Receiving]: "RFID & nhập hàng",
-  [NavSection.Monitoring]: "Giám sát",
   [NavSection.Sales]: "Bán hàng miễn thuế",
   [NavSection.Stocktake]: "Kiểm kê & chốt ca",
+  [NavSection.ProductsRfid]: "Sản phẩm & RFID",
+  [NavSection.Monitoring]: "Giám sát",
+  [NavSection.Admin]: "Quản trị & cấu hình",
 };

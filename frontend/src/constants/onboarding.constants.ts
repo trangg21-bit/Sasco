@@ -1,6 +1,5 @@
 import {
   Bell,
-  Boxes,
   ClipboardCheck,
   LayoutDashboard,
   PanelLeftClose,
@@ -16,10 +15,9 @@ import { NavSection } from "@/components/app/nav-groups";
 /** Giá trị thuộc tính `data-tour` gắn trên các phần tử được hướng dẫn làm nổi bật. */
 export enum TourTarget {
   Overview = "overview",
-  Catalog = "catalog",
   Sales = "sales",
-  Receiving = "receiving",
   Stocktake = "stocktake",
+  ProductsRfid = "products_rfid",
   Admin = "admin",
   SidebarToggle = "sidebar-toggle",
   Notifications = "notifications",
@@ -30,10 +28,9 @@ export const TOUR_ATTRIBUTE = "data-tour";
 
 /** Mỗi nhóm nghiệp vụ của menu trái ứng với một bước hướng dẫn. */
 export const SECTION_TOUR_TARGET: Partial<Record<NavSection, TourTarget>> = {
-  [NavSection.Catalog]: TourTarget.Catalog,
   [NavSection.Sales]: TourTarget.Sales,
-  [NavSection.Receiving]: TourTarget.Receiving,
   [NavSection.Stocktake]: TourTarget.Stocktake,
+  [NavSection.ProductsRfid]: TourTarget.ProductsRfid,
   [NavSection.Admin]: TourTarget.Admin,
 };
 
@@ -83,23 +80,6 @@ export const TOUR_STEPS: TourStep[] = [
       "Quản lý giao dịch bán hàng POS, tiếp nhận thông tin khách và chuyến bay, thanh toán và đối soát hóa đơn.",
   },
   {
-    id: "catalog",
-    target: TourTarget.Catalog,
-    placement: TourPlacement.Right,
-    icon: Boxes,
-    title: "Danh mục, sản phẩm & SKU",
-    description:
-      "Quản lý loại hàng, nhóm hàng, đơn vị tính, sản phẩm và các SKU của từng sản phẩm.",
-  },
-  {
-    id: "receiving",
-    target: TourTarget.Receiving,
-    placement: TourPlacement.Right,
-    icon: ScanBarcode,
-    title: "RFID & nhập hàng",
-    description: "Cấu hình tem, quản lý RFID, lập phiếu nhập và cập nhật tồn kho khi hàng về.",
-  },
-  {
     id: "stocktake",
     target: TourTarget.Stocktake,
     placement: TourPlacement.Right,
@@ -109,12 +89,21 @@ export const TOUR_STEPS: TourStep[] = [
       "Theo dõi từng phiên giao ca: tồn đầu ca, hàng bán, tồn dự kiến, quét tồn thực tế, xử lý sai lệch rồi chốt tồn và giao ca.",
   },
   {
+    id: "products-rfid",
+    target: TourTarget.ProductsRfid,
+    placement: TourPlacement.Right,
+    icon: ScanBarcode,
+    title: "Sản phẩm & RFID",
+    description: "Quản lý sản phẩm, thẻ RFID, cấu hình tem, lập phiếu nhập và theo dõi tồn kho.",
+  },
+  {
     id: "admin",
     target: TourTarget.Admin,
     placement: TourPlacement.Right,
     icon: ShieldCheck,
-    title: "Quản trị & phiên giao ca",
-    description: "Quản lý người dùng, nhóm quyền, ca làm việc và danh sách kho / cửa hàng.",
+    title: "Quản trị & cấu hình",
+    description:
+      "Quản lý người dùng, nhóm quyền, ca làm việc, danh sách kho / cửa hàng và danh mục.",
   },
   {
     id: "sidebar-toggle",
