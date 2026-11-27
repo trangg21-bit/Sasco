@@ -3,20 +3,24 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InventoryApi, INVENTORY_TAB_LABEL, InventoryTab } from "@/constants/inventory.constants";
-import { WarehouseRoute } from "@/constants/warehouse.constants";
+import { WarehouseRoute, WorkspaceScope } from "@/constants/warehouse.constants";
 import { InventoryPage } from "@/features/inventory";
 import { MovementType } from "@/types/inventory.types";
 
+const workspace = vi.hoisted(() => ({ warehouse: WorkspaceScope.Unselected as string }));
+vi.mock("@/components/app/workspace", () => ({ useWorkspace: () => workspace }));
 vi.mock("@/components/app/AuthProvider", () => ({ useAuth: () => ({ can: () => true, user: null }) }));
 
 const SKU = "11111111-1111-4111-8111-111111111111";
-const calls: string[] = [];
+const calls: { path: string; search: URLSearchParams }[] = [];
 
 beforeEach(() => {
+  workspace.warehouse = WorkspaceScope.Unselected;
   calls.length = 0;
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    const path = new URL(url).pathname.replace(/^\/api/, "");
-    calls.push(path);
+    const u = new URL(url);
+    const path = u.pathname.replace(/^\/api/, "");
+    calls.push({ path, search: u.searchParams });
     const json = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
     if (path === WarehouseRoute.Inventory) return json([{ id: "w1", code: "KA", name: "Kho A" }]);
     if (path === InventoryApi.Balances)
@@ -35,7 +39,7 @@ describe("Theo dõi tồn kho", () => {
     renderPage();
     expect(await screen.findByText("Kho A")).toBeInTheDocument();
     expect(screen.getByText("120")).toBeInTheDocument();
-    expect(calls).toContain(InventoryApi.Balances);
+    expect(calls.some((c) => c.path === InventoryApi.Balances)).toBe(true);
   });
 
   it("tab lịch sử hiện biến động kèm dấu và mã chứng từ", async () => {
@@ -45,6 +49,17 @@ describe("Theo dõi tồn kho", () => {
     fireEvent.click(screen.getByRole("tab", { name: INVENTORY_TAB_LABEL[InventoryTab.Movements] }));
     expect(await screen.findByText("PN-2611-0001")).toBeInTheDocument();
     expect(screen.getByText("+120")).toBeInTheDocument();
-    await waitFor(() => expect(calls).toContain(InventoryApi.Movements));
+    await waitFor(() => expect(calls.some((c) => c.path === InventoryApi.Movements)).toBe(true));
+  });
+
+  it("ẩn bộ lọc chọn kho, ẩn cột Kho và tự lọc theo kho đang làm việc", async () => {
+    workspace.warehouse = "w1";
+    renderPage();
+    expect(await screen.findByText("AO-S-DO")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /^Kho/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Tất cả kho")).not.toBeInTheDocument();
+    expect(
+      calls.find((c) => c.path === InventoryApi.Balances)?.search.get("warehouseId"),
+    ).toBe("w1");
   });
 });

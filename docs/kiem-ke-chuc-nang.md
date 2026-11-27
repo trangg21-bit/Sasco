@@ -1,6 +1,6 @@
 # Kiểm kê và giao ca — chức năng đã triển khai
 
-Tiêu đề nhóm **Kiểm kê & Giao ca** hiển thị giống nhóm Quản lý. Các màn bên dưới là các mục ngang cấp, mỗi mục có biểu tượng riêng; không có menu con mở/thu gọn. Khi sidebar thu nhỏ, từng màn vẫn có biểu tượng và tooltip riêng.
+Menu chỉ có một mục **Quản lý phiên giao ca** cho luồng kiểm kê/giao ca. Trong menu **Thao tác** của từng dòng phiên có **Kiểm kê & đối chiếu** và **Chốt tồn & giao ca**, mở giao diện tương ứng với đúng `auditId` của dòng đã chọn. Khi đang ở hai màn này, menu Quản lý phiên giao ca vẫn được đánh dấu đang chọn; nút **Danh sách phiên** quay về danh sách.
 Trang quản lý phiên: `/inventory-audit/sessions`; URL cũ `/inventory-audit` tự chuyển hướng và giữ phiên đang chọn. Sáu chức năng có trang và URL riêng:
 
 | Màn | URL |

@@ -17,18 +17,18 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Panel } from "@/components/app/PageHeader";
 import { DateField, displayDate } from "@/components/common/DateField";
 import { PosPassengerType, type SalesOrderView } from "@/lib/admin-api";
-import {
-  BoardingPassScannerDialog,
-  type ParsedBoardingPass,
-} from "./BoardingPassScannerDialog";
-import {
-  PassportReaderDialog,
-  type ParsedPassport,
-} from "./PassportReaderDialog";
+import { BoardingPassScannerDialog, type ParsedBoardingPass } from "./BoardingPassScannerDialog";
+import { PassportReaderDialog, type ParsedPassport } from "./PassportReaderDialog";
 
 interface PassengerFormProps {
   order: SalesOrderView | null;
@@ -43,7 +43,18 @@ const PASSENGER_TYPE_LABEL: Record<string, string> = {
   [PosPassengerType.Arrival]: "Nhập cảnh",
 };
 
-const PRESET_GD1 = {
+interface PassengerPreset {
+  passengerName: string;
+  passportNumber: string;
+  passportExpiry: string;
+  nationality: string;
+  dateOfBirth: string;
+  passengerType: string;
+  flightNumber: string;
+  flightDestination: string;
+}
+
+const PRESET_GD1: PassengerPreset = {
   passengerName: "NGUYEN VAN ANH",
   passportNumber: "B1234567",
   passportExpiry: "2028-12-30",
@@ -54,7 +65,7 @@ const PRESET_GD1 = {
   flightDestination: "Tokyo Narita (NRT)",
 };
 
-const PRESET_GD2 = {
+const PRESET_GD2: PassengerPreset = {
   passengerName: "TRAN THI BICH",
   passportNumber: "C9876543",
   passportExpiry: "2029-08-20",
@@ -64,6 +75,23 @@ const PRESET_GD2 = {
   flightNumber: "VN456",
   flightDestination: "Seoul Incheon (ICN)",
 };
+
+/** Tính tuổi chính xác theo ngày sinh định dạng `YYYY-MM-DD`. */
+function calculateAge(dobIso: string | null | undefined): number | null {
+  if (!dobIso) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dobIso);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const now = new Date();
+  let age = now.getFullYear() - year;
+  const currentMonth = now.getMonth() + 1;
+  if (currentMonth < month || (currentMonth === month && now.getDate() < day)) {
+    age -= 1;
+  }
+  return age >= 0 ? age : null;
+}
 
 export function PassengerForm({ order, warehouseId, loading, onSubmit }: PassengerFormProps) {
   const [showBoardingScanner, setShowBoardingScanner] = useState(false);
@@ -137,7 +165,7 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
     }
   };
 
-  const applyPreset = (preset: typeof PRESET_GD1) => {
+  const applyPreset = (preset: PassengerPreset) => {
     setName(preset.passengerName);
     setPassport(preset.passportNumber);
     setExpiry(preset.passportExpiry);
@@ -173,14 +201,7 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
 
   if (order) {
     const isExpired = order.passportExpiry && new Date(order.passportExpiry) < new Date();
-
-    // Tính tuổi nếu có ngày sinh
-    let age: number | null = null;
-    if (order.dateOfBirth) {
-      const dobDate = new Date(order.dateOfBirth);
-      const diff = Date.now() - dobDate.getTime();
-      age = Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
-    }
+    const age = calculateAge(order.dateOfBirth);
 
     const isDepartureOrTransit =
       order.passengerType === PosPassengerType.Departure ||
@@ -188,10 +209,15 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
     const isArrival = order.passengerType === PosPassengerType.Arrival;
     const isUnder18 = age !== null && age < 18;
 
-    const passengerTypeLabel = order.passengerType ? PASSENGER_TYPE_LABEL[order.passengerType] : undefined;
+    const passengerTypeLabel = order.passengerType
+      ? PASSENGER_TYPE_LABEL[order.passengerType]
+      : undefined;
 
     return (
-      <section aria-label="Thông tin khách hàng" className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <section
+        aria-label="Thông tin khách hàng"
+        className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+      >
         <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-4 pt-5">
           <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
             <UserRound className="size-5" />
@@ -227,13 +253,35 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <div>
               <dt className="text-xs text-muted-foreground">Số hộ chiếu</dt>
-              <dd className="mt-0.5 break-words font-mono font-medium">{order.passportNumber || "Chưa có"}</dd>
+              <dd className="mt-0.5 break-words font-mono font-medium">
+                {order.passportNumber || "Chưa có"}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Hạn hộ chiếu</dt>
-              <dd className={isExpired ? "mt-0.5 font-semibold text-destructive" : "mt-0.5 font-medium"}>
+              <dd
+                className={
+                  isExpired ? "mt-0.5 font-semibold text-destructive" : "mt-0.5 font-medium"
+                }
+              >
                 {order.passportExpiry ? displayDate(order.passportExpiry) : "Không xác định"}
                 {isExpired && " · Hết hạn"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Ngày sinh</dt>
+              <dd className="mt-0.5 font-medium">
+                {order.dateOfBirth ? displayDate(order.dateOfBirth) : "Chưa có"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Tuổi</dt>
+              <dd
+                className={isUnder18 ? "mt-0.5 font-semibold text-amber-700" : "mt-0.5 font-medium"}
+              >
+                {age !== null
+                  ? `${age} tuổi${isUnder18 ? " · Dưới 18 tuổi" : ""}`
+                  : "Không xác định"}
               </dd>
             </div>
             <div>
@@ -248,7 +296,8 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
 
           {isUnder18 && (
             <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs font-medium text-amber-950">
-              <AlertTriangle className="size-4 shrink-0" /> Khách dưới 18 tuổi. Không bán rượu hoặc thuốc lá.
+              <AlertTriangle className="size-4 shrink-0" /> Khách dưới 18 tuổi. Không bán rượu hoặc
+              thuốc lá.
             </p>
           )}
           {isDepartureOrTransit && (
@@ -256,17 +305,25 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
               <p className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
                 <ShieldCheck className="size-4 shrink-0" /> Đủ điều kiện mua hàng miễn thuế
               </p>
-              <p className="pl-6 text-muted-foreground">Không giới hạn số lượng và trị giá hàng hóa bán tại quầy.</p>
+              <p className="pl-6 text-muted-foreground">
+                Không giới hạn số lượng và trị giá hàng hóa bán tại quầy.
+              </p>
               <p className="flex items-start gap-2 border-t border-border pt-2 text-amber-800 dark:text-amber-300">
                 <Megaphone className="mt-0.5 size-4 shrink-0" />
-                <span>Nhắc khách kiểm tra quy định và hạn mức hải quan tại <strong>{order.flightDestination || "nước đến"}</strong>.</span>
+                <span>
+                  Nhắc khách kiểm tra quy định và hạn mức hải quan tại{" "}
+                  <strong>{order.flightDestination || "nước đến"}</strong>.
+                </span>
               </p>
             </div>
           )}
           {isArrival && (
             <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
               <Info className="mt-0.5 size-4 shrink-0" />
-              <span><strong>Áp dụng định mức nhập cảnh.</strong> Hàng hóa áp dụng định mức hành lý miễn thuế theo Nghị định 134/2016/NĐ-CP của Hải quan Việt Nam.</span>
+              <span>
+                <strong>Áp dụng định mức nhập cảnh.</strong> Hàng hóa áp dụng định mức hành lý miễn
+                thuế theo Nghị định 134/2016/NĐ-CP của Hải quan Việt Nam.
+              </span>
             </p>
           )}
         </div>
@@ -278,10 +335,7 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
     <>
       <Panel
         title={
-          <span
-            onClick={handleSecretTitleClick}
-            className="cursor-default select-none"
-          >
+          <span onClick={handleSecretTitleClick} className="cursor-default select-none">
             1. Tiếp nhận khách & Thông tin chuyến bay
           </span>
         }
@@ -320,7 +374,7 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
         }
       >
         <form onSubmit={handleSubmit} className="p-4 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="psg-name" className="text-xs">
                 Họ và tên hành khách <span className="text-destructive font-bold">*</span>
@@ -359,11 +413,25 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
                 clearable={false}
               />
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="psg-nationality" className="text-xs">
+                Quốc tịch
+              </Label>
+              <Input
+                id="psg-nationality"
+                placeholder="VD: Việt Nam"
+                value={nationality}
+                onChange={(e) => setNationality(e.target.value)}
+                className="text-xs"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="psg-dob" className="text-xs">Ngày sinh (tính tuổi)</Label>
+              <Label htmlFor="psg-dob" className="text-xs">
+                Ngày sinh (tính tuổi)
+              </Label>
               <DateField
                 id="psg-dob"
                 value={dob}

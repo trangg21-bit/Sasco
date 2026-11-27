@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Ban, Eye, Plus } from "lucide-react";
+import { Ban, ClipboardCheck, Eye, LockKeyhole, Plus } from "lucide-react";
 import {
   CommonTable,
   FilterBar,
@@ -15,11 +15,23 @@ import { AppRoute, FilterValue, Permission } from "@/lib/admin-api";
 import { pageOf } from "@/lib/paged";
 import { useAuditMutation } from "@/hooks/inventory-audit.hooks";
 import { inventoryAuditService } from "@/services/inventory-audit.service";
-import { AUDIT_STATUS_MAP, AuditAction, AuditDialog, AuditStatus } from "@/constants/inventory-audit.constants";
+import {
+  AUDIT_SCREENS,
+  AUDIT_STATUS_MAP,
+  AuditAction,
+  AuditDialog,
+  AuditStatus,
+  AuditTab,
+} from "@/constants/inventory-audit.constants";
 import type { AuditOptions, AuditSession } from "@/types/inventory-audit.types";
 import { AuditPageBoundary } from "../shared/AuditPageBoundary";
 import { CreateAuditForm } from "./components/CreateAuditForm";
 import { SessionDetailSidebar } from "./components/SessionDetailSidebar";
+
+const auditScreenIcons = {
+  [AuditTab.Workspace]: ClipboardCheck,
+  [AuditTab.Handover]: LockKeyhole,
+} as const;
 
 export function SessionManagementPage() {
   return (
@@ -42,7 +54,9 @@ function SessionManagementContent({
   const chooseSession = (auditId?: string) =>
     void navigate({ to: AppRoute.InventoryAuditWorkspace, search: { auditId } });
   const [dialog, setDialog] = useState<typeof AuditDialog.Create | null>(null);
-  const [cancellingSession, setCancellingSession] = useState<{ id: string; code: string } | null>(null);
+  const [cancellingSession, setCancellingSession] = useState<{ id: string; code: string } | null>(
+    null,
+  );
   const selectedWarehouse = options.warehouses.find(
     (w) => w.code === warehouse || w.id === warehouse,
   );
@@ -116,7 +130,14 @@ function SessionManagementContent({
             onRowClick={(a) => setSelectedId(a.id)}
             actions={[
               { label: "Xem chi tiết", icon: <Eye />, onClick: (a) => setSelectedId(a.id) },
-              { label: "Mở phiên", icon: <ArrowRight />, onClick: (a) => chooseSession(a.id) },
+              ...AUDIT_SCREENS.map(({ screen, label, to }) => {
+                const Icon = auditScreenIcons[screen];
+                return {
+                  label,
+                  icon: <Icon />,
+                  onClick: (a: AuditSession) => void navigate({ to, search: { auditId: a.id } }),
+                };
+              }),
               {
                 label: "Hủy phiên",
                 icon: <Ban />,

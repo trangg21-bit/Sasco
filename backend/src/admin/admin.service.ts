@@ -6,6 +6,24 @@ import { hashPassword } from "./auth.service";
 import { GroupInput, permissionCatalog, SessionUser, ShiftInput, UserInput, WarehouseInput } from "./contracts";
 import { Permission, PostgresError } from "./keys";
 
+export const RESET_PRESERVED_TABLES = new Set([
+  "schema_migrations",
+  "sessions",
+  "users",
+  "groups",
+  "user_groups",
+  "shifts",
+  "warehouses",
+  "user_warehouses",
+  "warehouse_areas",
+  "product_types",
+  "product_groups",
+  "product_group_units",
+  "units",
+  "cameras",
+  "gate_cameras",
+]);
+
 @Injectable()
 export class AdminService {
   constructor(private readonly db: DatabaseService) {}
@@ -221,26 +239,10 @@ export class AdminService {
 
   /**
    * Reset toàn bộ dữ liệu nghiệp vụ của phần mềm; chỉ giữ lại:
-   * Người dùng, Nhóm người dùng, Ca làm việc, Kho/Cửa hàng, Loại hàng hóa, Nhóm hàng hóa, Đơn vị tính
-   * (cùng lịch sử migration và phiên đăng nhập hiện tại).
+   * Người dùng, Nhóm người dùng, Ca làm việc, Kho/Cửa hàng, Loại hàng hóa, Nhóm hàng hóa, Đơn vị tính,
+   * Camera giám sát & liên kết cổng (cùng lịch sử migration và phiên đăng nhập hiện tại).
    */
   async resetSoftware(actor: SessionUser) {
-    const preserved = new Set([
-      "schema_migrations",
-      "sessions",
-      "users",
-      "groups",
-      "user_groups",
-      "shifts",
-      "warehouses",
-      "user_warehouses",
-      "warehouse_areas",
-      "product_types",
-      "product_groups",
-      "product_group_units",
-      "units",
-    ]);
-
     return this.db.transaction(async client => {
       const authorized = await client.query(
         `SELECT 1 FROM sasco.users u
@@ -259,7 +261,7 @@ export class AdminService {
          WHERE table_schema = 'sasco' AND table_type = 'BASE TABLE'
          ORDER BY table_name`,
       );
-      const targets = rows.map(r => r.table_name).filter(name => !preserved.has(name));
+      const targets = rows.map(r => r.table_name).filter(name => !RESET_PRESERVED_TABLES.has(name));
       if (targets.length > 0) {
         const quoted = targets.map(name => `sasco."${name.replace(/"/g, '""')}"`).join(", ");
         await client.query(`TRUNCATE TABLE ${quoted} RESTART IDENTITY CASCADE`);

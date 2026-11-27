@@ -174,9 +174,9 @@ function buildSkuDrawerDetail(detail: AuditDetail, line: AuditLine) {
     }
 
     const areaName =
+      tag?.lastSeenLocation ||
       diff?.areaName ||
       read?.areaName ||
-      tag?.lastSeenLocation ||
       diff?.lastSeenLocation ||
       defaultArea;
     const lastSeenAt = read?.lastReadAt ?? diff?.lastSeenAt ?? tag?.lastSeenAt ?? null;
@@ -260,7 +260,13 @@ const epcColumns: TableColumn<HandoverSkuEpcRow>[] = [
  * Bảng chi tiết tồn bàn giao theo SKU kèm bộ lọc nhanh (chênh lệch, nhóm hàng, khu vực)
  * và drawer xem phân bổ theo từng quầy/kệ & danh sách mã EPC.
  */
-export function HandoverStockTable({ detail }: { detail: AuditDetail }) {
+export function HandoverStockTable({
+  detail,
+  scopedArea,
+}: {
+  detail: AuditDetail;
+  scopedArea?: string;
+}) {
   const [filters, setFilters] = useState<FilterValues>({});
   const [selected, setSelected] = useState<AuditLine | null>(null);
 
@@ -292,6 +298,10 @@ export function HandoverStockTable({ detail }: { detail: AuditDetail }) {
     return detail.lines
       .filter((line) => {
         if (matchStatus === AuditHandoverMatch.DiffOnly && !hasDiscrepancy(line)) return false;
+        if (matchStatus === AuditHandoverMatch.Missing && (line.differenceQuantity ?? 0) >= 0)
+          return false;
+        if (matchStatus === AuditHandoverMatch.Extra && (line.differenceQuantity ?? 0) <= 0)
+          return false;
         if (matchStatus === AuditHandoverMatch.Matched && line.differenceQuantity !== 0) {
           return false;
         }
@@ -324,6 +334,7 @@ export function HandoverStockTable({ detail }: { detail: AuditDetail }) {
     [detail, selected],
   );
 
+  const StockContainer = scopedArea ? "div" : Panel;
   const selectedBadge = selected ? (
     selected.differenceQuantity === null ? (
       <StatusBadge status="Chưa kiểm đếm" tone="neutral" />
@@ -339,17 +350,25 @@ export function HandoverStockTable({ detail }: { detail: AuditDetail }) {
 
   return (
     <>
-      <Panel className="mt-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">
-              Chi tiết tồn bàn giao theo SKU
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Ưu tiên đưa SKU có chênh lệch lên đầu. Bấm vào một dòng để xem phân bổ theo quầy/kệ và
-              mã EPC.
-            </p>
-          </div>
+      <StockContainer className={scopedArea ? "space-y-4" : "mt-4"}>
+        <div
+          className={
+            scopedArea
+              ? "flex flex-wrap items-center justify-between gap-3"
+              : "flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5"
+          }
+        >
+          {!scopedArea && (
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">
+                {scopedArea ? `SKU tại ${scopedArea}` : "Chi tiết tồn bàn giao theo SKU"}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Ưu tiên đưa SKU có chênh lệch lên đầu. Bấm vào một dòng để xem phân bổ theo quầy/kệ
+                và mã EPC.
+              </p>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <StatusBadge
               status={`Tổng: ${totalSkuCount.toLocaleString("vi-VN")} SKU`}
@@ -364,8 +383,12 @@ export function HandoverStockTable({ detail }: { detail: AuditDetail }) {
               tone="success"
             />
           </div>
+          {scopedArea && (
+            <p className="text-xs text-muted-foreground">Chọn một sản phẩm để xem chi tiết EPC</p>
+          )}
         </div>
         <FilterBar
+          className={scopedArea ? "rounded-xl border border-border/60 bg-muted/20" : ""}
           filters={[
             {
               key: AuditHandoverFilterKey.Query,
@@ -392,43 +415,78 @@ export function HandoverStockTable({ detail }: { detail: AuditDetail }) {
               key: AuditHandoverFilterKey.AreaName,
               type: "select",
               placeholder: "Quầy / Khu vực",
-              hidden: areaOptions.length === 0,
+              hidden: !!scopedArea || areaOptions.length === 0,
               options: areaOptions.map((value) => ({ value, label: value })),
             },
           ]}
           onSearch={setFilters}
         />
-        <CommonTable
-          data={rows}
-          params={filters}
-          rowKey="id"
-          minHeight={0}
-          minWidth={960}
-          onRowClick={setSelected}
-          rowClassName={(row) =>
-            hasDiscrepancy(row) ? "bg-warning-soft/35 hover:bg-warning-soft/55" : ""
-          }
-          emptyText="Không có SKU phù hợp với bộ lọc hiện tại."
-          columns={[
-            { key: "skuCode", title: "SKU", primary: true, allowCopy: true },
-            { key: "productName", title: "Tên hàng" },
-            {
-              key: "groupName",
-              title: "Nhóm hàng",
-              render: (row) => row.groupName || "—",
-            },
-            { key: "expectedQuantity", title: "Dự kiến", type: "number" },
-            { key: "actualQuantity", title: "Thực tế", type: "number" },
-            {
-              key: "differenceQuantity",
-              title: "Chênh lệch",
-              type: "number",
-              render: (row) => formatSignedDiff(row.differenceQuantity),
-            },
-            { key: "handoverQuantity", title: "Đã bàn giao", type: "number" },
-          ]}
-        />
-      </Panel>
+        <div
+          className={scopedArea ? "overflow-hidden rounded-xl border border-border/70" : undefined}
+        >
+          <CommonTable
+            data={rows}
+            params={filters}
+            rowKey="id"
+            minHeight={0}
+            minWidth={960}
+            onRowClick={setSelected}
+            rowClassName={(row) =>
+              hasDiscrepancy(row) ? "bg-warning-soft/35 hover:bg-warning-soft/55" : ""
+            }
+            emptyText="Không có SKU phù hợp với bộ lọc hiện tại."
+            columns={[
+              { key: "skuCode", title: "SKU", primary: true, allowCopy: true },
+              { key: "productName", title: "Tên hàng" },
+              {
+                key: "groupName",
+                title: "Nhóm hàng",
+                render: (row) => row.groupName || "—",
+              },
+              { key: "expectedQuantity", title: "Dự kiến", type: "number" },
+              { key: "actualQuantity", title: "Thực tế", type: "number" },
+              {
+                key: "differenceQuantity",
+                title: "Thiếu",
+                type: "number",
+                render: (row) =>
+                  row.differenceQuantity === null ? (
+                    "—"
+                  ) : (
+                    <span
+                      className={
+                        row.differenceQuantity < 0
+                          ? "font-semibold text-destructive"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {Math.max(0, -row.differenceQuantity)}
+                    </span>
+                  ),
+              },
+              {
+                key: "extraQuantity",
+                title: "Thừa",
+                render: (row) =>
+                  row.differenceQuantity === null ? (
+                    "—"
+                  ) : (
+                    <span
+                      className={
+                        row.differenceQuantity > 0
+                          ? "font-semibold text-warning"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {Math.max(0, row.differenceQuantity)}
+                    </span>
+                  ),
+              },
+              { key: "handoverQuantity", title: "Đã bàn giao", type: "number" },
+            ]}
+          />
+        </div>
+      </StockContainer>
       <ViewSidebar
         open={!!selected}
         onOpenChange={(open) => !open && setSelected(null)}

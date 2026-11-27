@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   Boxes,
@@ -9,7 +9,7 @@ import {
   ShoppingBag,
   TriangleAlert,
 } from "lucide-react";
-import { ComboSelect, ConfirmDialog, FormDialog, SubHeader } from "@/components/common";
+import { ConfirmDialog, FormDialog, SubHeader } from "@/components/common";
 import { Panel } from "@/components/app/PageHeader";
 import { KpiCard, KpiRow } from "@/components/app/KpiCard";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -48,35 +48,6 @@ export function AuditSessionLayout({
 }) {
   const auth = useAuth();
   const query = useAuditDetail(id);
-  const loadSessions = useCallback(
-    async (q: string) => {
-      const result = await inventoryAuditService.list({ q, warehouseId, page: 1, pageSize: 50 });
-      const activeList: string[] = [
-        AuditStatus.Working,
-        AuditStatus.Counting,
-        AuditStatus.Reconciling,
-        AuditStatus.Counted,
-      ];
-      const sorted = [...result.items].sort((x, y) => {
-        const xA = activeList.includes(x.status) ? 1 : 0;
-        const yA = activeList.includes(y.status) ? 1 : 0;
-        return yA - xA;
-      });
-      return sorted.map((item) => ({
-        value: item.id,
-        label: `${item.code} · ${item.warehouseName} · ${item.shiftName}${
-          activeList.includes(item.status)
-            ? " (Đang làm việc)"
-            : item.status === AuditStatus.Closed
-              ? " (Đã chốt)"
-              : item.status === AuditStatus.Scheduled
-                ? " (Đã lên lịch)"
-                : ""
-        }`,
-      }));
-    },
-    [warehouseId],
-  );
   const [cancelling, setCancelling] = useState(false);
   const [lifecycleOpen, setLifecycleOpen] = useState(false);
   const mutation = useAuditMutation();
@@ -153,19 +124,6 @@ export function AuditSessionLayout({
     detail.salesSummary?.itemCount ??
     saleMovements.reduce((n, m) => n + Math.abs(m.quantityChange), 0);
   const salesRevenue = detail.salesSummary?.revenue ?? 0;
-  const activeList: string[] = [
-    AuditStatus.Working,
-    AuditStatus.Counting,
-    AuditStatus.Reconciling,
-    AuditStatus.Counted,
-  ];
-  const sessionStatusSuffix = activeList.includes(a.status)
-    ? " (Đang làm việc)"
-    : a.status === AuditStatus.Closed
-      ? " (Đã chốt)"
-      : a.status === AuditStatus.Scheduled
-        ? " (Đã lên lịch)"
-        : "";
   return (
     <>
       <SubHeader
@@ -193,28 +151,6 @@ export function AuditSessionLayout({
       >
         <StatusBadge status={status.label} tone={status.tone} />
       </SubHeader>
-      <Panel className="mb-4">
-        <div className="flex flex-wrap items-center gap-3 p-4">
-          <label htmlFor="audit-session-selector" className="text-sm font-medium">
-            Phiên giao ca
-          </label>
-          <ComboSelect
-            id="audit-session-selector"
-            className="min-w-64 flex-1"
-            value={id}
-            clearable={false}
-            searchable
-            options={[
-              {
-                value: id,
-                label: `${a.code} · ${a.warehouseName} · ${a.shiftName}${sessionStatusSuffix}`,
-              },
-            ]}
-            loadOptions={loadSessions}
-            onChange={(value) => value && chooseSession(String(value))}
-          />
-        </div>
-      </Panel>
       {(scheduled || working) && !wrongWarehouse && (
         <Panel className="mb-4">
           <div className="flex flex-wrap items-center justify-between gap-4 p-4">
@@ -235,57 +171,57 @@ export function AuditSessionLayout({
         </Panel>
       )}
       {!hideSummary && (
-      <KpiRow className="grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
-        <KpiCard
-          size="sm"
-          icon={Boxes}
-          label="Tồn đầu ca"
-          value={
-            scheduled
-              ? "Chưa bắt đầu"
-              : detail.lines.reduce((n, l) => n + l.openingQuantity, 0).toLocaleString("vi-VN")
-          }
-        />
-        <KpiCard
-          size="sm"
-          icon={ClipboardCheck}
-          label="Tồn dự kiến"
-          value={scheduled ? "Chưa bắt đầu" : expected.toLocaleString("vi-VN")}
-        />
-        <KpiCard
-          size="sm"
-          icon={ScanLine}
-          label="Thực tế hợp lệ"
-          value={a.selectedRunId ? actual.toLocaleString("vi-VN") : "Chưa quét"}
-          tone="success"
-        />
-        <KpiCard
-          size="sm"
-          icon={PackageMinus}
-          label="Số lượng thiếu"
-          value={missingValue}
-          tone="danger"
-        />
-        <KpiCard
-          size="sm"
-          icon={TriangleAlert}
-          label="EPC chênh lệch / ngoại lệ"
-          value={exceptionValue}
-          tone="warning"
-        />
-        <KpiCard
-          size="sm"
-          icon={ShoppingBag}
-          label="Đã bán trong ca"
-          value={scheduled ? "Chưa bắt đầu" : fmtVnd(salesRevenue)}
-          hint={
-            scheduled
-              ? undefined
-              : `${salesOrderCount.toLocaleString("vi-VN")} đơn · ${salesItemCount.toLocaleString("vi-VN")} sản phẩm`
-          }
-          tone="brand"
-        />
-      </KpiRow>
+        <KpiRow className="grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          <KpiCard
+            size="sm"
+            icon={Boxes}
+            label="Tồn đầu ca"
+            value={
+              scheduled
+                ? "Chưa bắt đầu"
+                : detail.lines.reduce((n, l) => n + l.openingQuantity, 0).toLocaleString("vi-VN")
+            }
+          />
+          <KpiCard
+            size="sm"
+            icon={ClipboardCheck}
+            label="Tồn dự kiến"
+            value={scheduled ? "Chưa bắt đầu" : expected.toLocaleString("vi-VN")}
+          />
+          <KpiCard
+            size="sm"
+            icon={ScanLine}
+            label="Thực tế hợp lệ"
+            value={a.selectedRunId ? actual.toLocaleString("vi-VN") : "Chưa quét"}
+            tone="success"
+          />
+          <KpiCard
+            size="sm"
+            icon={PackageMinus}
+            label="Số lượng thiếu"
+            value={missingValue}
+            tone="danger"
+          />
+          <KpiCard
+            size="sm"
+            icon={TriangleAlert}
+            label="EPC chênh lệch / ngoại lệ"
+            value={exceptionValue}
+            tone="warning"
+          />
+          <KpiCard
+            size="sm"
+            icon={ShoppingBag}
+            label="Đã bán trong ca"
+            value={scheduled ? "Chưa bắt đầu" : fmtVnd(salesRevenue)}
+            hint={
+              scheduled
+                ? undefined
+                : `${salesOrderCount.toLocaleString("vi-VN")} đơn · ${salesItemCount.toLocaleString("vi-VN")} sản phẩm`
+            }
+            tone="brand"
+          />
+        </KpiRow>
       )}
       {warehouseId && warehouseId !== a.warehouseId ? (
         <Panel>

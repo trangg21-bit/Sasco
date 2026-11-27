@@ -21,7 +21,7 @@ describe("App routing", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     expect(router.matchRoutes(item.to).at(-1)?.routeId).toBe(item.to);
     expect(pageTitle(item.to)).toBe(item.label);
-    expect(inventoryAuditNav.some((child) => child.to === item.to)).toBe(true);
+    expect(inventoryAuditNav.map((child) => String(child.to))).not.toContain(item.to);
   });
 
   it("matches a page for / instead of falling back to not found", () => {

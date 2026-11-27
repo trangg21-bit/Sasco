@@ -33,6 +33,8 @@ import {
 } from "@/constants/inventory-audit.constants";
 import { AppRoute, Permission } from "@/lib/admin-api";
 import type { AuditDetail, AuditOptions } from "@/types/inventory-audit.types";
+import { buildHandoverReport, scopeHandoverDetail, UNASSIGNED_HANDOVER_AREA } from "@/features/inventory-audits/handover/handover-report";
+import { buildHandoverProductIssues } from "@/features/inventory-audits/handover/handover-discrepancies";
 
 const access = vi.hoisted(() => ({ permissions: [] as string[] }));
 vi.mock("@/components/app/AuthProvider", () => ({
@@ -298,11 +300,28 @@ async function visitTab(label: string) {
   fireEvent.click(screen.getByRole("tab", { name: label }));
 }
 async function visit(label: string) {
-  fireEvent.click(screen.getByRole("link", { name: label }));
+  fireEvent.click(screen.getByRole("link", { name: "Quản lý phiên giao ca" }));
+  const trigger = (await screen.findAllByRole("button", { name: "Thao tác" }))[0]!;
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: label }));
   await screen.findByRole("heading", { name: label, level: 1 });
 }
 
 describe("Kiểm kê và giao ca", () => {
+  it.each(AUDIT_SCREENS)("opens $label from the selected session's action menu", async (item) => {
+    const router = mount();
+    const trigger = (await screen.findAllByRole("button", { name: "Thao tác" }))[0]!;
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    for (const screenDefinition of AUDIT_SCREENS) {
+      expect(await screen.findByRole("menuitem", { name: screenDefinition.label })).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("menuitem", { name: item.label }));
+    await screen.findByRole("heading", { name: item.label, level: 1 });
+    expect(router.state.location.pathname).toBe(item.to);
+    expect(router.state.location.search).toMatchObject({ auditId: "a1" });
+  });
   it("starts a scheduled shift before taking the final stock snapshot", async () => {
     detail.audit.status = AuditStatus.Scheduled;
     detail.audit.startedAt = null;
@@ -362,42 +381,41 @@ describe("Kiểm kê và giao ca", () => {
       await screen.findByRole("heading", { name: item.label, level: 1 });
       expect(router.state.location.pathname).toBe(item.to);
       expect(router.state.location.search).toMatchObject({ auditId: "a1" });
-      expect(await screen.findByLabelText("Phiên giao ca")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: item.label })).toHaveAttribute(
+      expect(screen.queryByLabelText("Phiên giao ca")).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Quản lý phiên giao ca" })).toHaveAttribute(
         "aria-current",
         "page",
       );
     },
   );
-  it("keeps the session across tab switching, menu navigation and browser Back/Forward", async () => {
+  it("keeps the session across tabs, session actions and browser Back/Forward", async () => {
     const router = await openSession();
     await visitTab("Hàng bán trong ca");
     expect(router.state.location.pathname).toBe(AppRoute.InventoryAuditWorkspace);
     expect(router.state.location.search).toMatchObject({ auditId: "a1", tab: AuditTab.Sales });
-    await visit("Chốt tồn & giao ca");
+    await visit("Báo cáo bàn giao ca");
     expect(router.state.location.pathname).toBe(AppRoute.InventoryAuditHandover);
     expect(router.state.location.search).toMatchObject({ auditId: "a1" });
     await act(async () => {
-      router.history.back();
+      router.history.go(-2);
     });
     await screen.findByRole("heading", { name: "Kiểm kê & đối chiếu", level: 1 });
     expect(router.state.location.search).toMatchObject({ auditId: "a1", tab: AuditTab.Sales });
     await act(async () => {
-      router.history.forward();
+      router.history.go(2);
     });
-    await screen.findByRole("heading", { name: "Chốt tồn & giao ca", level: 1 });
+    await screen.findByRole("heading", { name: "Báo cáo bàn giao ca", level: 1 });
     expect(router.state.location.search).toMatchObject({ auditId: "a1" });
   });
-  it("choosing a session on a tab stays on that tab", async () => {
-    const router = mount(`${AppRoute.InventoryAuditWorkspace}?tab=${AuditTab.Expected}`);
-    fireEvent.click(await screen.findByLabelText("Phiên giao ca"));
-    fireEvent.click(await screen.findByRole("option", { name: /KK-TEST/ }));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ auditId: "a1", tab: AuditTab.Expected }));
+  it("opens the requested session and tab without a session selector", async () => {
+    const router = mount(`${AppRoute.InventoryAuditWorkspace}?auditId=a1&tab=${AuditTab.Expected}`);
     expect(await screen.findByText("SKU-01")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Phiên giao ca")).not.toBeInTheDocument();
     expect(screen.getByText(/Dự kiến = Đầu ca/)).toBeInTheDocument();
+    expect(router.state.location.search).toMatchObject({ auditId: "a1", tab: AuditTab.Expected });
     expect(router.state.location.pathname).toBe(AppRoute.InventoryAuditWorkspace);
   });
-  it("renders a static section heading with peer navigation links", async () => {
+  it("groups audit screens under the session management sidebar entry", async () => {
     await openSession();
     expect(
       screen.getByText(NAV_SECTION_LABEL[NavSection.Stocktake], { selector: "p" }),
@@ -406,20 +424,17 @@ describe("Kiểm kê và giao ca", () => {
       screen.queryByRole("button", { name: NAV_SECTION_LABEL[NavSection.Stocktake] }),
     ).not.toBeInTheDocument();
     const sessionLink = screen.getByRole("link", { name: "Quản lý phiên giao ca" });
+    expect(sessionLink).toHaveAttribute("aria-current", "page");
     for (const item of AUDIT_SCREENS) {
-      const link = screen.getByRole("link", { name: item.label });
-      expect(link.querySelector("svg")).not.toBeNull();
-      expect(link.closest("li")?.parentElement).toBe(sessionLink.closest("li")?.parentElement);
+      expect(screen.queryByRole("link", { name: item.label })).not.toBeInTheDocument();
     }
   });
-  it("keeps every screen accessible as an icon link when the sidebar is collapsed", async () => {
+  it("keeps session management active when the sidebar is collapsed on a child screen", async () => {
     mount(`${AppRoute.InventoryAuditWorkspace}?auditId=a1`, true);
     await screen.findByRole("heading", { name: "Kiểm kê & đối chiếu", level: 1 });
+    expect(screen.getByRole("link", { name: "Quản lý phiên giao ca" })).toHaveAttribute("aria-current", "page");
     for (const item of AUDIT_SCREENS)
-      expect(screen.getByRole("link", { name: item.label })).toHaveAttribute(
-        "href",
-        `${item.to}?auditId=a1`,
-      );
+      expect(screen.queryByRole("link", { name: item.label })).not.toBeInTheDocument();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
   it("opens real API session data and switches cleanly across all five workspace tabs", async () => {
@@ -453,7 +468,7 @@ describe("Kiểm kê và giao ca", () => {
     );
     await visitTab("Xử lý sai lệch");
     expect(await screen.findByText("BBB")).toBeInTheDocument();
-    await visit("Chốt tồn & giao ca");
+    await visit("Báo cáo bàn giao ca");
     expect(await screen.findByRole("button", { name: /Xác nhận kiểm đếm/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Chốt tồn & giao ca/ })).toBeDisabled();
   });
@@ -468,11 +483,11 @@ describe("Kiểm kê và giao ca", () => {
     detail.audit.status = AuditStatus.Closed;
     detail.audit.closedAt = "2026-11-13T09:01Z";
     await openSession();
-    await visit("Chốt tồn & giao ca");
+    await visit("Báo cáo bàn giao ca");
     expect(await screen.findByText(/Đã hoàn tất bàn giao lúc/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Chốt tồn & giao ca/ })).not.toBeInTheDocument();
   });
-  it("prioritizes discrepant SKUs, filters handover stock and opens counter/EPC drawer on row click", async () => {
+  it("opens only the selected counter's SKU quantities and EPC details", async () => {
     detail.audit.status = AuditStatus.Counted;
     detail.audit.selectedRunId = "r1";
     detail.lines = [
@@ -566,17 +581,117 @@ describe("Kiểm kê và giao ca", () => {
     ];
 
     mount(`${AppRoute.InventoryAuditHandover}?auditId=a1`);
-    await screen.findByText("Chi tiết tồn bàn giao theo SKU");
-
-    const rows = screen.getAllByRole("row");
-    expect(within(rows[1]!).getByText("SKU-DIFF")).toBeInTheDocument();
-    expect(within(rows[2]!).getByText("SKU-MATCH")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("SKU-DIFF"));
+    fireEvent.click(await screen.findByRole("button", { name: "Quầy Rượu Ngoại" }));
+    const popup = await screen.findByRole("dialog", { name: "Quầy Rượu Ngoại" });
+    const counterTable = within(popup);
+    expect(counterTable.getByText("SKU-DIFF")).toBeInTheDocument();
+    expect(counterTable.queryByText("SKU-MATCH")).not.toBeInTheDocument();
+    fireEvent.click(counterTable.getByText("SKU-DIFF"));
     const drawer = await screen.findByRole("dialog", { name: "Bánh quy thiếu tem" });
     expect(within(drawer).getByText("Phân bổ theo Quầy / Khu vực")).toBeInTheDocument();
     expect(within(drawer).getByText("Quầy Rượu Ngoại")).toBeInTheDocument();
-    expect(within(drawer).getByText("EPC-DIFF-01")).toBeInTheDocument();
+    expect(within(drawer).queryByText("EPC-DIFF-01")).not.toBeInTheDocument();
     expect(within(drawer).getByText("EPC-DIFF-02")).toBeInTheDocument();
+  });
+
+  it("shows a read-only handover report and previews a draft with both signature fields", async () => {
+    detail.audit.status = AuditStatus.Counted;
+    detail.audit.selectedRunId = "r1";
+    detail.lines[0]!.actualQuantity = 1;
+    detail.lines[0]!.differenceQuantity = -1;
+    mount(`${AppRoute.InventoryAuditHandover}?auditId=a1`);
+    await screen.findByText("Báo cáo tồn & bàn giao ca");
+    expect(screen.queryByRole("button", { name: "Xác nhận kiểm đếm" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Chốt tồn & giao ca" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "In biên bản" }));
+    const preview = await screen.findByRole("dialog", { name: "Xem trước biên bản bàn giao" });
+    expect(within(preview).getByText("BẢN TẠM TÍNH — CHƯA HOÀN TẤT BÀN GIAO")).toBeInTheDocument();
+    expect(within(preview).getByText("NGƯỜI GIAO CA")).toBeInTheDocument();
+    expect(within(preview).getByText("NGƯỜI NHẬN CA")).toBeInTheDocument();
+    expect(within(preview).getByText("Nước hoa POC")).toBeInTheDocument();
+  });
+});
+
+describe("handover report totals", () => {
+  it("scopes a shared SKU to each counter's quantities and EPCs", () => {
+    const data = initial();
+    data.audit.selectedRunId = "r1";
+    data.lines[0]!.actualQuantity = 1;
+    data.lines[0]!.handoverQuantity = 2;
+    data.tags.forEach((tag) => { tag.lastSeenLocation = tag.epc === "AAA" ? "Quầy A" : "Quầy B"; });
+    data.reads = [{ id: "rd1", runId: "r1", epc: "AAA", skuId: "sku1", classification: AuditRead.Valid, readCount: 10, firstReadAt: "2026-11-13T09:00Z", lastReadAt: "2026-11-13T09:00Z" }];
+    const counterA = scopeHandoverDetail(data, "Quầy A");
+    const counterB = scopeHandoverDetail(data, "Quầy B");
+    expect(counterA.lines[0]).toMatchObject({ expectedQuantity: 1, actualQuantity: 1, differenceQuantity: 0, handoverQuantity: 1 });
+    expect(counterB.lines[0]).toMatchObject({ expectedQuantity: 1, actualQuantity: 0, differenceQuantity: -1, handoverQuantity: 1 });
+    expect(counterA.tags.every((t) => t.epc === "AAA")).toBe(true);
+    expect(counterB.tags.every((t) => t.epc === "BBB")).toBe(true);
+    expect(counterB.reads).toEqual([]);
+    expect(buildHandoverProductIssues(data)).toMatchObject([{ skuId: "sku1", areaName: "Quầy B", missing: 1, extra: 0 }]);
+  });
+
+  it("includes unknown RFID exceptions from the selected run without inventing a SKU or quantities", () => {
+    const data = initial();
+    data.audit.selectedRunId = "r1";
+    const read = { id: "unknown", runId: "r1", epc: "UNKNOWN", skuId: null, classification: AuditRead.Unknown, readCount: 5, firstReadAt: "2026-11-13T09:00Z", lastReadAt: "2026-11-13T09:00Z", areaName: "Quầy A" };
+    data.reads = [read, { ...read, id: "old", runId: "old-run", epc: "OLD" }];
+    const rows = buildHandoverProductIssues(data);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ skuId: null, areaName: "Quầy A", expected: null, actual: null, missing: null });
+    expect(rows[0]!.issues.map((issue) => issue.epc)).toEqual(["UNKNOWN"]);
+  });
+
+  it("retains resolved EPC discrepancies even when aggregate SKU quantities match", () => {
+    const data = initial();
+    data.audit.selectedRunId = "r1";
+    data.audit.areaName = "Quầy A";
+    data.lines[0]!.actualQuantity = 2;
+    data.differences = [{ id: "d1", runId: "r1", epc: "AAA", skuId: "sku1", kind: AuditDifferenceKind.Missing, status: AuditDifferenceStatus.Resolved, reasonCode: AuditReason.MissedRead, reasonNote: "Đã đối soát", lastSeenAt: null, lastSeenLocation: "Quầy A", lastSeenDevice: null }];
+    const rows = buildHandoverProductIssues(data);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.issues[0]).toMatchObject({ epc: "AAA", status: AuditDifferenceStatus.Resolved, reasonNote: "Đã đối soát" });
+    expect(rows[0]!.missing).toBe(0);
+  });
+  it("does not classify uncounted stock as missing", () => {
+    const report = buildHandoverReport(initial());
+    expect(report.expected).toBe(2);
+    expect(report.actual).toBeNull();
+    expect(report.missing).toBeNull();
+    expect(report.areas[0]!.actual).toBeNull();
+  });
+
+  it("uses frozen expected locations for matched EPCs despite changed reader location labels", () => {
+    const data = initial();
+    data.audit.selectedRunId = "r1";
+    data.lines[0]!.actualQuantity = 1;
+    data.tags.forEach((tag) => { tag.lastSeenLocation = "Quầy A"; });
+    data.reads = [{ id: "read1", runId: "r1", epc: "AAA", skuId: "sku1", classification: AuditRead.Valid, readCount: 9, firstReadAt: "2026-11-13T09:00Z", lastReadAt: "2026-11-13T09:00Z", areaName: "Quầy A đổi tên" }];
+    const report = buildHandoverReport(data);
+    expect(report.areas).toEqual([{ areaName: "Quầy A", expected: 2, actual: 1, missing: 1, extra: 0, missingSkus: 1 }]);
+    expect(report.missing).toBe(1);
+    expect(report.extra).toBe(0);
+  });
+
+  it("keeps missing and extra separate across SKUs at the same counter", () => {
+    const data = initial();
+    data.audit.areaName = "Quầy A";
+    data.lines[0]!.actualQuantity = 1;
+    data.lines.push({ ...data.lines[0]!, id: "l2", skuId: "sku2", expectedQuantity: 2, actualQuantity: 3 });
+    const report = buildHandoverReport(data);
+    expect(report.expected).toBe(4);
+    expect(report.actual).toBe(4);
+    expect(report.missing).toBe(1);
+    expect(report.extra).toBe(1);
+    expect(report.missingAreas).toBe(1);
+  });
+
+  it("retains totals under unassigned when historical EPCs are incomplete", () => {
+    const data = initial();
+    data.tags = [];
+    data.lines[0]!.actualQuantity = 1;
+    const report = buildHandoverReport(data);
+    expect(report.areas[0]).toMatchObject({ areaName: UNASSIGNED_HANDOVER_AREA, expected: 2, actual: 1, missing: 1 });
+    expect(report.unassigned).toBe(true);
+    expect(report.knownAreas).toBe(0);
   });
 });

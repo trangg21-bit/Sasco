@@ -86,7 +86,7 @@ export const TOUR_STEPS: TourStep[] = [
     icon: ClipboardCheck,
     title: "Kiểm kê & chốt ca",
     description:
-      "Theo dõi từng phiên giao ca: tồn đầu ca, hàng bán, tồn dự kiến, quét tồn thực tế, xử lý sai lệch rồi chốt tồn và giao ca.",
+      "Theo dõi từng phiên giao ca, lập phiếu nhập, theo dõi tồn kho và đối chiếu chốt tồn giao ca.",
   },
   {
     id: "products-rfid",
@@ -94,7 +94,7 @@ export const TOUR_STEPS: TourStep[] = [
     placement: TourPlacement.Right,
     icon: ScanBarcode,
     title: "Sản phẩm & RFID",
-    description: "Quản lý sản phẩm, thẻ RFID, cấu hình tem, lập phiếu nhập và theo dõi tồn kho.",
+    description: "Quản lý sản phẩm, thẻ RFID và cấu hình mẫu tem.",
   },
   {
     id: "admin",

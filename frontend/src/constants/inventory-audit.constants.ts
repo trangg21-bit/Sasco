@@ -42,12 +42,19 @@ export const validateAuditSearch = (search: Record<string, unknown>): AuditSearc
   const tab = search[AuditSearchKey.Tab];
   return {
     auditId: typeof session === "string" && session.trim() ? session.trim() : undefined,
-    tab: typeof tab === "string" && WORKSPACE_TAB_SET.has(tab) ? (tab as AuditWorkspaceTab) : undefined,
+    tab:
+      typeof tab === "string" && WORKSPACE_TAB_SET.has(tab)
+        ? (tab as AuditWorkspaceTab)
+        : undefined,
   };
 };
 export const AUDIT_SCREENS = [
-  { screen: AuditTab.Workspace, to: AppRoute.InventoryAuditWorkspace, label: "Kiểm kê & đối chiếu" },
-  { screen: AuditTab.Handover, to: AppRoute.InventoryAuditHandover, label: "Chốt tồn & giao ca" },
+  {
+    screen: AuditTab.Workspace,
+    to: AppRoute.InventoryAuditWorkspace,
+    label: "Kiểm kê & đối chiếu",
+  },
+  { screen: AuditTab.Handover, to: AppRoute.InventoryAuditHandover, label: "Báo cáo bàn giao ca" },
 ] as const;
 export const AuditSnapshot = {
   Opening: "opening",
@@ -163,10 +170,14 @@ export const AuditHandoverFilterKey = {
 export const AuditHandoverMatch = {
   DiffOnly: "diff_only",
   Matched: "matched",
+  Missing: "missing",
+  Extra: "extra",
 } as const;
 export const AUDIT_HANDOVER_MATCH_LABEL = {
   [AuditHandoverMatch.DiffOnly]: "Có chênh lệch (lệch ≠ 0)",
   [AuditHandoverMatch.Matched]: "Đã khớp sổ",
+  [AuditHandoverMatch.Missing]: "Có hàng thiếu",
+  [AuditHandoverMatch.Extra]: "Có hàng thừa",
 } as const;
 export const AuditHandoverEpcState = {
   Matched: "matched",

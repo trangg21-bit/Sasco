@@ -7,7 +7,8 @@ export function HandoverPage() {
   return (
     <AuditScreenLayout
       screen={AuditTab.Handover}
-      description="Xác nhận kết quả kiểm đếm, tồn bàn giao và xác nhận của người giao/nhận."
+      hideSummary
+      description="Thống kê tồn, chênh lệch theo quầy và in biên bản bàn giao ca."
     >
       {(detail) => (detail ? <AuditHandoverPanel detail={detail} /> : <HandoverEmptyState />)}
     </AuditScreenLayout>

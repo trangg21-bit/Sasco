@@ -41,10 +41,12 @@ import { ChangePasswordDialog } from "@/features/profile/ChangePasswordDialog";
 import { ProfileDialog } from "@/features/profile/ProfileDialog";
 import { useDeviceManager } from "@/features/devices";
 import { pageTitle } from "./nav";
+import { useWorkspace } from "./workspace";
 import { WorkspaceSelector } from "./WorkspaceSelector";
 
 export function AppHeader() {
   const auth = useAuth();
+  const { currentWarehouse } = useWorkspace();
   const queryClient = useQueryClient();
   const onboarding = useOnboarding();
   const currentUser = {
@@ -110,11 +112,11 @@ export function AppHeader() {
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
         <Link
           to={AppRoute.Overview}
-          className="text-muted-foreground transition-colors hover:text-foreground"
+          className="max-w-[260px] truncate text-muted-foreground transition-colors hover:text-foreground"
         >
-          Kho hàng
+          {currentWarehouse?.name ?? "Kho hàng"}
         </Link>
-        <ChevronRight className="size-3.5 text-muted-foreground/60" />
+        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />
         <span className="truncate font-semibold text-foreground">{pageTitle(path)}</span>
       </nav>
 
@@ -286,7 +288,7 @@ export function AppHeader() {
         destructive
         confirmLabel={resetting ? "Đang reset…" : "Xác nhận Reset"}
         title="Reset toàn bộ dữ liệu phần mềm?"
-        description="Toàn bộ dữ liệu nghiệp vụ (sản phẩm, SKU, RFID, mẫu tem, phiếu nhập, tồn kho, đơn hàng, kiểm kê, thiết bị…) sẽ bị xóa vĩnh viễn và không thể hoàn tác. Hệ thống chỉ giữ lại: Người dùng, Nhóm người dùng, Ca làm việc, Kho/Cửa hàng, Loại hàng hóa, Nhóm hàng hóa và Đơn vị tính."
+        description="Toàn bộ dữ liệu nghiệp vụ (sản phẩm, SKU, RFID, mẫu tem, phiếu nhập, tồn kho, đơn hàng, kiểm kê, thiết bị…) sẽ bị xóa vĩnh viễn và không thể hoàn tác. Hệ thống chỉ giữ lại: Người dùng, Nhóm người dùng, Ca làm việc, Kho/Cửa hàng, Loại hàng hóa, Nhóm hàng hóa, Đơn vị tính và Giám sát camera an ninh."
         onConfirm={() => {
           void handleResetSoftware();
         }}

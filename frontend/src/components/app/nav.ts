@@ -2,7 +2,6 @@ import {
   LayoutDashboard,
   Package,
   ArrowDownToLine,
-  ClipboardCheck,
   UsersRound,
   ShieldCheck,
   Clock3,
@@ -14,7 +13,6 @@ import {
   Shapes,
   Ruler,
   FolderTree,
-  LockKeyhole,
   ShieldAlert,
   Video,
   ShoppingCart,
@@ -22,12 +20,7 @@ import {
 } from "lucide-react";
 import { AppRoute, Permission } from "@/lib/admin-api";
 import { NavGroupKey, NavSection } from "./nav-groups";
-import { AUDIT_SCREENS, AuditTab } from "@/constants/inventory-audit.constants";
-
-const auditIcons = {
-  [AuditTab.Workspace]: ClipboardCheck,
-  [AuditTab.Handover]: LockKeyhole,
-} as const;
+import { AUDIT_SCREENS } from "@/constants/inventory-audit.constants";
 
 export const inventoryAuditNav = [
   {
@@ -37,13 +30,6 @@ export const inventoryAuditNav = [
     section: NavSection.Stocktake,
     permissions: [Permission.AuditsRead],
   },
-  ...AUDIT_SCREENS.map(({ to, label, screen }) => ({
-    to,
-    label,
-    icon: auditIcons[screen],
-    section: NavSection.Stocktake,
-    permissions: [Permission.AuditsRead],
-  })),
 ] as const;
 
 export const navItems = [
@@ -65,6 +51,20 @@ export const navItems = [
   },
 
   ...inventoryAuditNav,
+  {
+    to: AppRoute.Receipts,
+    label: "Quản lý phiếu nhập",
+    icon: ArrowDownToLine,
+    section: NavSection.Stocktake,
+    permissions: [Permission.ReceiptsRead, Permission.ReceiptsWrite],
+  },
+  {
+    to: AppRoute.InventoryMovements,
+    label: "Theo dõi tồn kho",
+    icon: PackageCheck,
+    section: NavSection.Stocktake,
+    permissions: [Permission.InventoryRead],
+  },
 
   {
     to: AppRoute.Products,
@@ -86,35 +86,6 @@ export const navItems = [
     icon: Layers,
     section: NavSection.ProductsRfid,
     permissions: [Permission.LabelsRead, Permission.LabelsWrite],
-  },
-  {
-    to: AppRoute.Receipts,
-    label: "Quản lý phiếu nhập",
-    icon: ArrowDownToLine,
-    section: NavSection.ProductsRfid,
-    permissions: [Permission.ReceiptsRead, Permission.ReceiptsWrite],
-  },
-  {
-    to: AppRoute.InventoryMovements,
-    label: "Theo dõi tồn kho",
-    icon: PackageCheck,
-    section: NavSection.ProductsRfid,
-    permissions: [Permission.InventoryRead],
-  },
-
-  {
-    to: AppRoute.RfidGate,
-    label: "Giám sát cổng ra",
-    icon: ShieldAlert,
-    section: NavSection.Monitoring,
-    permissions: [Permission.RfidRead],
-  },
-  {
-    to: AppRoute.Cameras,
-    label: "Giám sát camera",
-    icon: Video,
-    section: NavSection.Monitoring,
-    permissions: [Permission.RfidRead],
   },
 
   {
@@ -169,6 +140,20 @@ export const navItems = [
     parent: NavGroupKey.Categories,
     permissions: [Permission.CategoriesRead, Permission.CategoriesWrite],
   },
+  {
+    to: AppRoute.RfidGate,
+    label: "Giám sát cổng ra",
+    icon: ShieldAlert,
+    section: NavSection.Admin,
+    permissions: [Permission.RfidRead],
+  },
+  {
+    to: AppRoute.Cameras,
+    label: "Giám sát camera",
+    icon: Video,
+    section: NavSection.Admin,
+    permissions: [Permission.RfidRead],
+  },
 ] as const;
 
 /** Trang tạm ẩn khỏi menu (còn dùng dữ liệu mẫu) nhưng vẫn vào được bằng đường dẫn; giữ tiêu đề cho thanh trên. */
@@ -192,5 +177,6 @@ export const pageTitle = (path: string) =>
     ? "Tổng quan kho"
     : (navItems.find((n) => n.to === path)?.label ??
       inventoryAuditNav.find((n) => n.to === path)?.label ??
+      AUDIT_SCREENS.find((screen) => screen.to === path)?.label ??
       unlistedPageTitles[path] ??
       "");

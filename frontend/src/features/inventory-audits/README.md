@@ -1,5 +1,9 @@
 # Kiểm kê & Giao ca
 
+Điểm vào trên sidebar là **Quản lý phiên giao ca**. Hai action **Kiểm kê & đối chiếu** và **Báo cáo bàn giao ca** trong menu thao tác của mỗi phiên mở các giao diện hiện có với `auditId` tương ứng. Các URL nghiệp vụ vẫn hỗ trợ truy cập trực tiếp và Back/Forward.
+
+Trong báo cáo bàn giao, bấm quầy/khu vực để mở popup bảng SKU. Số lượng và EPC được phân bổ theo riêng quầy đã chọn; dữ liệu chưa đủ vị trí được nhóm riêng. Bảng **Sản phẩm sai lệch** tổng hợp toàn phiên, gồm thiếu/thừa và ngoại lệ RFID của lượt quét được chọn; bấm dòng để xem EPC, nguyên nhân và trạng thái xử lý.
+
 Mỗi màn có thư mục và entry page riêng. Route import trực tiếp page tương ứng;
 không có page tổng dùng switch/điều kiện để quyết định hiển thị cả 6 màn.
 

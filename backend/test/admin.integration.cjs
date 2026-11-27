@@ -8,7 +8,7 @@ const { Client } = require("pg");
 const { AdminService } = require("../.test-build/admin/admin.service");
 const { AuthService, hashPassword } = require("../.test-build/admin/auth.service");
 const { Permission, WarehouseType, PostgresError } = require("../.test-build/admin/keys");
-const { permissionKeys, userSchema, shiftSchema } = require("../.test-build/admin/contracts");
+const { permissionKeys, userSchema, shiftSchema, warehouseSchema } = require("../.test-build/admin/contracts");
 
 test("administration persists relationships, validates access and revokes sessions (rollback)", async () => {
   const client = new Client({ connectionTimeoutMillis: 10000 });
@@ -39,7 +39,7 @@ test("administration persists relationships, validates access and revokes sessio
     await assert.rejects(auth.login(`${suffix}@test.invalid`, `${password}!`), error => error.getStatus() === 401);
 
     const shift = await service.saveShift(actor, { code: `TEST_${suffix}`, name: "Ca kiểm thử", startTime: "22:00", endTime: "06:00", description: "" });
-    const warehouse = await service.saveWarehouse(actor, { code: `TEST_${suffix}`, name: "Kho kiểm thử", type: WarehouseType.Warehouse, address: "", active: true, userIds: [] });
+    const warehouse = await service.saveWarehouse(actor, warehouseSchema.parse({ code: `TEST_${suffix}`, name: "Kho kiểm thử", type: WarehouseType.Warehouse, address: "", active: true, userIds: [] }));
     const viewerGroup = await service.saveGroup(actor, { name: `VIEW_${suffix}`, description: "", permissions: [Permission.UsersRead], userIds: [] });
     const viewer = await service.saveUser(actor, userSchema.parse({ name: "Người dùng kiểm thử", email: `viewer_${suffix}@test.invalid`, password, active: true, shiftId: shift.id, groupIds: [viewerGroup.id], warehouseIds: [warehouse.id] }));
     const viewerSession = await auth.login(`viewer_${suffix}@test.invalid`, password);
@@ -78,6 +78,23 @@ test("administration persists relationships, validates access and revokes sessio
     await service.deleteArea(actor, area.id);
     areaData = await service.data(actor);
     assert.equal(areaData.areas.some(a => a.id === area.id), false);
+
+    const cameraId = randomUUID();
+    await client.query(
+      `INSERT INTO sasco.cameras (id, warehouse_id, code, name, location_type, location_name)
+       VALUES ($1, $2, $3, 'Camera kiểm thử', 'gate', 'Cổng chính')`,
+      [cameraId, warehouse.id, `CAM_${suffix}`],
+    );
+    await client.query(
+      `INSERT INTO sasco.gate_cameras (warehouse_id, gate_name, camera_id, is_default)
+       VALUES ($1, 'Cổng chính', $2, true)`,
+      [warehouse.id, cameraId],
+    );
+    await service.resetSoftware(actor);
+    const remainingCamera = await client.query("SELECT id FROM sasco.cameras WHERE id = $1", [cameraId]);
+    const remainingGateCamera = await client.query("SELECT 1 FROM sasco.gate_cameras WHERE camera_id = $1", [cameraId]);
+    assert.equal(remainingCamera.rowCount, 1);
+    assert.equal(remainingGateCamera.rowCount, 1);
 
     assert.equal(shiftSchema.safeParse({ code: "CA", name: "Ca", startTime: "08:00", endTime: "08:00", description: "" }).success, false);
     assert.equal(userSchema.safeParse({ ...savedUser, password: "short" }).success, false);
