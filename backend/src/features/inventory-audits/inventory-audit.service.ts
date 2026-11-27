@@ -87,13 +87,19 @@ export class InventoryAuditService {
       for (const [key, table] of Object.entries(tables)) {
         result[key] = (await c.query(table === Table.Events
           ? `SELECT e.*,u.name AS actor_name FROM sasco.inventory_audit_events e JOIN sasco.users u ON u.id=e.created_by WHERE e.audit_id=$1 ORDER BY e.created_at,e.id`
+          : table === Table.Tags
+          ? `SELECT at.*,p.image AS product_image FROM sasco.inventory_audit_tags at
+             LEFT JOIN sasco.skus k ON k.id=at.sku_id
+             LEFT JOIN sasco.products p ON p.id=k.product_id
+             WHERE at.audit_id=$1 ORDER BY at.created_at,at.id`
           : table === Table.Reads
           ? `SELECT r.*,
                CASE WHEN t.id IS NOT NULL THEN COALESCE(w.name, aw.name) ELSE NULL END AS warehouse_name,
                CASE WHEN t.id IS NOT NULL THEN COALESCE(wa.name, aar.name) ELSE NULL END AS area_name,
                k.name AS sku_name,
                k.code AS sku_code,
-               pr.name AS product_name
+               pr.name AS product_name,
+               pr.image AS product_image
              FROM sasco.inventory_audit_scan_reads r
              JOIN sasco.inventory_audits a ON a.id = r.audit_id
              JOIN sasco.warehouses aw ON aw.id = a.warehouse_id
