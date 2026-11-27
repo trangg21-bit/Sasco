@@ -80,7 +80,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => vi.unstubAllGlobals());
-const show = (tags: RfidTag[] | null = null, receipt = false) =>
+const show = (tags: RfidTag[] | null = null, receipt = false, defaultWarehouseId?: string) =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -89,6 +89,7 @@ const show = (tags: RfidTag[] | null = null, receipt = false) =>
         open
         tags={tags}
         receipt={receipt ? { id: "r1", code: "PN-001", warehouseId: "w2" } : null}
+        {...(defaultWarehouseId !== undefined ? { defaultWarehouseId } : {})}
         warehouses={warehouses}
         areas={areas}
         onDone={done}
@@ -155,13 +156,26 @@ it("moves a received EPC from the receipt warehouse to a selected store shelf", 
   records["AABB"] = tag("AABB", { warehouseId: "w2", warehouseName: "Kho khác" });
   show(null, true);
   await screen.findByText("AABB");
-  expect(screen.getByText("Đưa hàng lên kệ · Phiếu PN-001")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Đưa hàng lên kệ" })).toBeInTheDocument();
+  expect(screen.getByText("Phiếu PN-001")).toBeInTheDocument();
   const store = screen.getByRole("combobox", { name: "Cửa hàng" });
   expect(store).toBeEnabled();
   expect(store).toHaveTextContent("Chọn cửa hàng");
   fireEvent.click(store);
   expect(screen.queryByText("K2 · Kho khác")).not.toBeInTheDocument();
   fireEvent.click(await screen.findByText("T2 · Cửa hàng T2"));
+  await chooseArea();
+  fireEvent.click(screen.getByRole("button", { name: /Xếp 1 sản phẩm/ }));
+  await waitFor(() => expect(posts[0]).toEqual({ receiptId: "r1", warehouseId: "w1", areaId: "a1", epcs: ["AABB"] }));
+});
+
+it("pre-selects the active header store for receipt putaway while keeping it editable", async () => {
+  records["AABB"] = tag("AABB", { warehouseId: "w2", warehouseName: "Kho khác" });
+  show(null, true, "w1");
+  await screen.findByText("AABB");
+  const store = screen.getByRole("combobox", { name: "Cửa hàng" });
+  expect(store).toBeEnabled();
+  expect(store).toHaveTextContent("T2 · Cửa hàng T2");
   await chooseArea();
   fireEvent.click(screen.getByRole("button", { name: /Xếp 1 sản phẩm/ }));
   await waitFor(() => expect(posts[0]).toEqual({ receiptId: "r1", warehouseId: "w1", areaId: "a1", epcs: ["AABB"] }));

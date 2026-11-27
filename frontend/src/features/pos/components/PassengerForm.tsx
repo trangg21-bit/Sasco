@@ -218,47 +218,47 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
         aria-label="Thông tin khách hàng"
         className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
       >
-        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-4 pt-5">
-          <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-            <UserRound className="size-5" />
+        <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 pb-2.5 pt-3.5">
+          <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <UserRound className="size-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-muted-foreground">Thông tin khách hàng</p>
-            <h2 className="mt-0.5 break-words text-xl font-semibold leading-tight">
+            <p className="text-[11px] font-medium text-muted-foreground">Thông tin khách hàng</p>
+            <h2 className="mt-0.5 break-words text-base font-semibold leading-snug">
               {order.passengerName || "Chưa có tên khách"}
             </h2>
           </div>
           {passengerTypeLabel && (
-            <span className="rounded-full border border-primary/15 bg-primary/5 px-2.5 py-1 text-xs font-semibold text-primary">
+            <span className="rounded-full border border-primary/15 bg-primary/5 px-2 py-0.5 text-[11px] font-semibold text-primary">
               {passengerTypeLabel}
             </span>
           )}
         </header>
 
-        <div className="space-y-4 px-5 pb-5">
-          <div className="flex items-center gap-3 rounded-lg border border-primary/15 bg-primary/5 px-3.5 py-3">
-            <Plane className="size-4 shrink-0 text-primary" />
+        <div className="space-y-3 px-4 pb-4">
+          <div className="flex items-center gap-2.5 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2">
+            <Plane className="size-3.5 shrink-0 text-primary" />
             <div className="shrink-0">
-              <p className="text-xs text-muted-foreground">Chuyến bay</p>
-              <p className="mt-0.5 font-mono text-sm font-semibold">{order.flightNumber || "—"}</p>
+              <p className="text-[11px] text-muted-foreground">Chuyến bay</p>
+              <p className="font-mono text-xs font-semibold">{order.flightNumber || "—"}</p>
             </div>
             {order.flightDestination && (
-              <div className="min-w-0 border-l border-primary/15 pl-3">
-                <p className="text-xs text-muted-foreground">Điểm đến</p>
-                <p className="mt-0.5 break-words text-sm font-medium">{order.flightDestination}</p>
+              <div className="min-w-0 border-l border-primary/15 pl-2.5">
+                <p className="text-[11px] text-muted-foreground">Điểm đến</p>
+                <p className="break-words text-xs font-medium">{order.flightDestination}</p>
               </div>
             )}
           </div>
 
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
             <div>
-              <dt className="text-xs text-muted-foreground">Số hộ chiếu</dt>
+              <dt className="text-[11px] text-muted-foreground">Số hộ chiếu</dt>
               <dd className="mt-0.5 break-words font-mono font-medium">
                 {order.passportNumber || "Chưa có"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Hạn hộ chiếu</dt>
+              <dt className="text-[11px] text-muted-foreground">Hạn hộ chiếu</dt>
               <dd
                 className={
                   isExpired ? "mt-0.5 font-semibold text-destructive" : "mt-0.5 font-medium"
@@ -269,13 +269,13 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Ngày sinh</dt>
+              <dt className="text-[11px] text-muted-foreground">Ngày sinh</dt>
               <dd className="mt-0.5 font-medium">
                 {order.dateOfBirth ? displayDate(order.dateOfBirth) : "Chưa có"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Tuổi</dt>
+              <dt className="text-[11px] text-muted-foreground">Tuổi</dt>
               <dd
                 className={isUnder18 ? "mt-0.5 font-semibold text-amber-700" : "mt-0.5 font-medium"}
               >
@@ -285,31 +285,31 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Quốc tịch</dt>
+              <dt className="text-[11px] text-muted-foreground">Quốc tịch</dt>
               <dd className="mt-0.5 break-words font-medium">{order.nationality || "Chưa có"}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Thu ngân</dt>
+              <dt className="text-[11px] text-muted-foreground">Thu ngân</dt>
               <dd className="mt-0.5 break-words font-medium">{order.cashierName}</dd>
             </div>
           </dl>
 
           {isUnder18 && (
-            <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs font-medium text-amber-950">
-              <AlertTriangle className="size-4 shrink-0" /> Khách dưới 18 tuổi. Không bán rượu hoặc
+            <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 text-[11px] font-medium text-amber-950">
+              <AlertTriangle className="size-3.5 shrink-0" /> Khách dưới 18 tuổi. Không bán rượu hoặc
               thuốc lá.
             </p>
           )}
           {isDepartureOrTransit && (
-            <div className="space-y-2 rounded-lg border border-border p-3 text-xs leading-relaxed">
-              <p className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
-                <ShieldCheck className="size-4 shrink-0" /> Đủ điều kiện mua hàng miễn thuế
+            <div className="space-y-1.5 rounded-lg border border-border p-2.5 text-[11px] leading-snug">
+              <p className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                <ShieldCheck className="size-3.5 shrink-0" /> Đủ điều kiện mua hàng miễn thuế
               </p>
-              <p className="pl-6 text-muted-foreground">
+              <p className="pl-5 text-muted-foreground">
                 Không giới hạn số lượng và trị giá hàng hóa bán tại quầy.
               </p>
-              <p className="flex items-start gap-2 border-t border-border pt-2 text-amber-800 dark:text-amber-300">
-                <Megaphone className="mt-0.5 size-4 shrink-0" />
+              <p className="flex items-start gap-1.5 border-t border-border pt-1.5 text-amber-800 dark:text-amber-300">
+                <Megaphone className="mt-0.5 size-3.5 shrink-0" />
                 <span>
                   Nhắc khách kiểm tra quy định và hạn mức hải quan tại{" "}
                   <strong>{order.flightDestination || "nước đến"}</strong>.
@@ -318,8 +318,8 @@ export function PassengerForm({ order, warehouseId, loading, onSubmit }: Passeng
             </div>
           )}
           {isArrival && (
-            <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
-              <Info className="mt-0.5 size-4 shrink-0" />
+            <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 text-[11px] leading-snug text-amber-950">
+              <Info className="mt-0.5 size-3.5 shrink-0" />
               <span>
                 <strong>Áp dụng định mức nhập cảnh.</strong> Hàng hóa áp dụng định mức hành lý miễn
                 thuế theo Nghị định 134/2016/NĐ-CP của Hải quan Việt Nam.

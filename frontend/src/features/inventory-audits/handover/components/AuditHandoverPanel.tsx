@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import {
   AlertTriangle,
   ClipboardCheck,
-  Download,
+  FileSpreadsheet,
   History,
   MapPin,
   PackageMinus,
@@ -33,7 +33,7 @@ import {
   AUDIT_EVENT_LABEL,
 } from "@/constants/inventory-audit.constants";
 import type { AuditDetail } from "@/types/inventory-audit.types";
-import { downloadAuditCsv } from "../../shared/audit-export";
+import { downloadAuditExcel } from "../../shared/audit-export";
 import {
   buildHandoverReport,
   scopeHandoverDetail,
@@ -42,6 +42,7 @@ import {
 import { HandoverStockTable } from "./HandoverStockTable";
 import { HandoverPrintDialog } from "./HandoverPrintDialog";
 import { HandoverDiscrepancyTable } from "./HandoverDiscrepancyTable";
+import { HandoverSignatureMark } from "./HandoverSignatureMark";
 
 const quantity = (value: number | null) => (value === null ? "—" : value.toLocaleString("vi-VN"));
 
@@ -60,50 +61,95 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
   const [selectedArea, setSelectedArea] = useState<string | null>(null);
   const areaDialogRef = useRef<HTMLDivElement>(null);
   const closed = a.status === AuditStatus.Closed;
-  const exportReport = () =>
-    downloadAuditCsv(
-      `${a.code}-bao-cao-ban-giao`,
-      ["Báo cáo tồn & bàn giao ca", a.code],
-      [
-        ["Cửa hàng", a.warehouseName],
-        ["Ca", a.shiftName],
-        ["Chốt số liệu", date(a.cutoffAt)],
-        ["Người giao", a.giverName, date(a.giverConfirmedAt)],
-        ["Người nhận", a.receiverName, date(a.receiverConfirmedAt)],
-        ["Kết quả", closed ? "Đã bàn giao" : "Tạm tính"],
-        [],
-        ["Quầy / khu vực", "Dự kiến", "Thực đếm hợp lệ", "Thiếu", "Thừa", "SKU thiếu"],
-        ...report.areas.map((r) => [
-          r.areaName,
-          r.expected,
-          r.actual,
-          r.missing,
-          r.extra,
-          report.completed ? r.missingSkus : null,
-        ]),
-        [],
-        [
-          "SKU",
-          "Tên hàng",
-          "ĐVT",
-          "Dự kiến",
-          "Thực đếm hợp lệ",
-          "Thiếu theo SKU",
-          "Thừa theo SKU",
-          "Bàn giao",
+  const exportReport = () => {
+    const handoverBasisLabel =
+      a.handoverBasis === AuditBasis.System
+        ? "Theo sổ hệ thống"
+        : a.handoverBasis === AuditBasis.AdjustedActual
+          ? "Theo thực tế đã điều chỉnh"
+          : "Chưa chốt";
+    downloadAuditExcel(`${a.code}-bao-cao-ban-giao`, [
+      {
+        name: "Tổng hợp bàn giao",
+        title: `SASCO · BÁO CÁO TỒN & BÀN GIAO CA (${a.code})`,
+        metadata: [
+          ["Cửa hàng / kho", a.warehouseName],
+          ["Phạm vi", a.areaName ?? "Toàn kho / cửa hàng"],
+          ["Ca làm việc", a.shiftName],
+          ["Chốt số liệu", date(a.cutoffAt)],
+          ["Hoàn tất bàn giao", date(a.closedAt)],
+          ["Cơ sở bàn giao", handoverBasisLabel],
+          ["Người giao ca", `${a.giverName} (${date(a.giverConfirmedAt)})`],
+          ["Người nhận ca", `${a.receiverName} (${date(a.receiverConfirmedAt)})`],
+          [
+            "Trạng thái",
+            closed
+              ? "Đã bàn giao"
+              : a.status === AuditStatus.Cancelled
+                ? "Phiên đã hủy"
+                : "Kết quả tạm tính",
+          ],
+          ["Ghi chú phiên", a.note || "Không có"],
         ],
-        ...detail.lines.map((l) => [
-          l.skuCode,
-          l.productName,
-          l.unitName,
-          l.expectedQuantity,
-          l.actualQuantity,
-          l.actualQuantity === null ? null : Math.max(0, l.expectedQuantity - l.actualQuantity),
-          l.actualQuantity === null ? null : Math.max(0, l.actualQuantity - l.expectedQuantity),
-          l.handoverQuantity,
-        ]),
-      ],
-    );
+        tables: [
+          {
+            title: "Tổng hợp theo quầy / khu vực",
+            headers: ["Quầy / khu vực", "Dự kiến", "Thực đếm hợp lệ", "Thiếu", "Thừa", "SKU thiếu"],
+            rows: report.areas.map((r) => [
+              r.areaName,
+              r.expected,
+              r.actual,
+              r.missing,
+              r.extra,
+              report.completed ? r.missingSkus : null,
+            ]),
+          },
+        ],
+      },
+      {
+        name: "Chi tiết theo SKU",
+        title: `CHI TIẾT ĐỐI CHIẾU & BÀN GIAO THEO SKU · ${a.code}`,
+        tables: [
+          {
+            headers: [
+              "Mã SKU",
+              "Tên hàng",
+              "Nhóm hàng",
+              "ĐVT",
+              "Đầu ca",
+              "Nhập",
+              "Trả lại",
+              "Đã bán",
+              "Xuất",
+              "Điều chỉnh",
+              "Dự kiến",
+              "Thực đếm hợp lệ",
+              "Thiếu theo SKU",
+              "Thừa theo SKU",
+              "Bàn giao",
+            ],
+            rows: detail.lines.map((l) => [
+              l.skuCode,
+              l.productName,
+              l.groupName,
+              l.unitName,
+              l.openingQuantity,
+              l.receiptQuantity,
+              l.returnQuantity,
+              l.soldQuantity,
+              l.issueQuantity,
+              l.adjustmentQuantity,
+              l.expectedQuantity,
+              l.actualQuantity,
+              l.actualQuantity === null ? null : Math.max(0, l.expectedQuantity - l.actualQuantity),
+              l.actualQuantity === null ? null : Math.max(0, l.actualQuantity - l.expectedQuantity),
+              l.handoverQuantity,
+            ]),
+          },
+        ],
+      },
+    ]);
+  };
 
   return (
     <>
@@ -136,8 +182,8 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
               Lịch sử
             </Button>
             <Button variant="outline" onClick={exportReport}>
-              <Download />
-              Xuất CSV
+              <FileSpreadsheet />
+              Xuất Excel
             </Button>
             <Button onClick={() => setPrintOpen(true)}>
               <Printer />
@@ -201,8 +247,8 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
         </div>
         <div className="grid gap-4 p-5 md:grid-cols-3">
           {[
-            { label: "Người giao ca", name: a.giverName, at: a.giverConfirmedAt },
-            { label: "Người nhận ca", name: a.receiverName, at: a.receiverConfirmedAt },
+            { label: "Người giao ca", name: a.giverName, at: a.giverConfirmedAt, signature: a.giverSignature },
+            { label: "Người nhận ca", name: a.receiverName, at: a.receiverConfirmedAt, signature: a.receiverSignature },
           ].map((person) => (
             <div key={person.label} className="rounded-xl border p-4">
               <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
@@ -215,6 +261,11 @@ export function AuditHandoverPanel({ detail }: { detail: AuditDetail }) {
                 status={person.at ? "Đã xác nhận" : "Chờ xác nhận"}
                 tone={person.at ? "success" : "neutral"}
               />
+              {person.signature?.length ? (
+                <div className="mt-3 rounded-lg border border-dashed bg-muted/15 px-3 py-1.5">
+                  <HandoverSignatureMark signature={person.signature} label={person.label.toLowerCase()} />
+                </div>
+              ) : null}
             </div>
           ))}
           <div className="rounded-xl border bg-muted/20 p-4">

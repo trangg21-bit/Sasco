@@ -78,12 +78,12 @@ export function useMyAreas(enabled = true) {
   return useQuery({ queryKey: [RFID_QUERY_KEY, "areas"], queryFn: rfidService.areas, enabled, staleTime: 5 * 60_000 });
 }
 
-/** Gán phân khu cho danh sách RFID. */
+/** Gán vị trí quầy/kệ cho danh sách RFID. */
 export function useAssignLocation(onSuccess?: () => void) {
   const done = useAfterWrite(onSuccess);
   return useApiMutation({
     mutationFn: rfidService.assignLocations,
-    success: (r) => `Đã phân khu cho ${r.assigned.toLocaleString("vi-VN")} RFID`,
+    success: (r) => `Đã xếp ${r.assigned.toLocaleString("vi-VN")} sản phẩm vào quầy/kệ`,
     onSuccess: done,
   });
 }

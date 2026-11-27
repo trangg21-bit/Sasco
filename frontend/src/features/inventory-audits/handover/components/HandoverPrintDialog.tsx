@@ -11,6 +11,7 @@ import {
 import { AuditBasis, AuditStatus } from "@/constants/inventory-audit.constants";
 import type { AuditDetail } from "@/types/inventory-audit.types";
 import { buildHandoverReport, formatHandoverDate as date } from "../handover-report";
+import { HandoverSignatureMark } from "./HandoverSignatureMark";
 
 const PrintScope = { Differences: "differences", All: "all" } as const;
 const number = (value: number | null) => (value === null ? "—" : value.toLocaleString("vi-VN"));
@@ -33,7 +34,10 @@ const printStyles = `
   th, td { border: 1px solid #cbd5e1; padding: 7px; text-align: left; }
   th { background: #f1f5f9; } thead { display: table-header-group; }
   tr { break-inside: avoid; } .signatures { break-inside: avoid; display: flex; justify-content: space-around; text-align: center; margin-top: 24px; }
-  .signatures > div { width: 45%; } .signature-space { height: 80px; }
+  .signatures > div { width: 45%; } .signature-space { height: 80px; display: flex; align-items: center; justify-content: center; margin: 4px 0; }
+  .signature-svg { width: 176px; height: 80px; display: block; }
+  .opinion-line { display: flex; align-items: baseline; gap: 6px; margin: 6px 0; }
+  .opinion-dots { flex: 1; border-bottom: 1.5px dotted #334155; }
   .notice { padding: 8px; border: 1px solid #cbd5e1; }
 `;
 
@@ -255,27 +259,42 @@ export function HandoverPrintDialog({
             )}
             <h2>3. Ý kiến và xác nhận</h2>
             <p>Ghi chú phiên: {a.note || "Không có"}</p>
-            <p>
-              Ý kiến hai bên:
-              ........................................................................................................
+            <p className="opinion-line flex items-baseline gap-1.5">
+              <span>Ý kiến hai bên:</span>
+              <span className="opinion-dots flex-1 border-b border-dotted border-slate-700">
+                {"\u00A0"}
+              </span>
             </p>
-            <p>
-              ................................................................................................................................
+            <p className="opinion-line flex items-baseline">
+              <span className="opinion-dots flex-1 border-b border-dotted border-slate-700">
+                {"\u00A0"}
+              </span>
             </p>
             <p>Hai bên xác nhận bàn giao theo số liệu và các chênh lệch liệt kê trong biên bản.</p>
             <div className="signatures mt-6 flex justify-around text-center">
-              <div>
-                <strong>NGƯỜI GIAO CA</strong>
-                <p>(Ký, ghi rõ họ tên)</p>
-                <div className="signature-space h-20" />
-                <strong>{a.giverName}</strong>
-              </div>
-              <div>
-                <strong>NGƯỜI NHẬN CA</strong>
-                <p>(Ký, ghi rõ họ tên)</p>
-                <div className="signature-space h-20" />
-                <strong>{a.receiverName}</strong>
-              </div>
+              {[
+                {
+                  title: "NGƯỜI GIAO CA",
+                  label: "người giao ca",
+                  name: a.giverName,
+                  signature: a.giverSignature,
+                },
+                {
+                  title: "NGƯỜI NHẬN CA",
+                  label: "người nhận ca",
+                  name: a.receiverName,
+                  signature: a.receiverSignature,
+                },
+              ].map((party) => (
+                <div key={party.title}>
+                  <strong>{party.title}</strong>
+                  <p>(Ký, ghi rõ họ tên)</p>
+                  <div className="signature-space flex h-20 items-center justify-center">
+                    <HandoverSignatureMark signature={party.signature} label={party.label} />
+                  </div>
+                  <strong>{party.name}</strong>
+                </div>
+              ))}
             </div>
           </div>
         </div>

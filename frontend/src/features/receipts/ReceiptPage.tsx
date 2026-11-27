@@ -96,7 +96,17 @@ export function ReceiptPage() {
         onReceive={setCompleting}
       />
       <CancelReceiptDialog receipt={cancelling} onClose={() => setCancelling(null)} onDone={refresh} />
-      <AssignLocationDialog optionsLoading={warehouseOptions.isPending || areaOptions.isPending} optionsError={warehouseOptions.error ?? areaOptions.error} open={!!shelving} receipt={shelving} warehouses={assignedLocations} areas={areaOptions.data ?? []} onClose={() => setShelving(null)} onDone={refresh} />
+      <AssignLocationDialog
+        optionsLoading={warehouseOptions.isPending || areaOptions.isPending}
+        optionsError={warehouseOptions.error ?? areaOptions.error}
+        open={!!shelving}
+        receipt={shelving}
+        warehouses={assignedLocations}
+        areas={areaOptions.data ?? []}
+        {...(isScoped ? { defaultWarehouseId: warehouse } : {})}
+        onClose={() => setShelving(null)}
+        onDone={refresh}
+      />
       <ReceiveReceiptDialog id={completing?.id ?? null} onClose={() => setCompleting(null)} onDone={refresh} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} destructive confirmLabel="Xóa phiếu"
         title={`Xóa phiếu ${deleting?.code}?`} description="Phiếu nháp sẽ bị xóa khỏi danh sách."

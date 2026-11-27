@@ -48,7 +48,7 @@ export function parseLocationEpcs(text: string) {
     ),
   ];
   if (!epcs.length) throw new Error("Cần nhập hoặc quét ít nhất một EPC.");
-  if (epcs.length > LocationLimit.Batch) throw new Error("Tối đa 500 EPC mỗi lần phân khu.");
+  if (epcs.length > LocationLimit.Batch) throw new Error("Tối đa 500 EPC mỗi lần xếp kệ.");
   if (epcs.some((epc) => !/^[0-9A-Z]{1,64}$/.test(epc)))
     throw new Error(
       "EPC chỉ gồm chữ và số, tối đa 64 ký tự. Barcode không xác định được từng món hàng.",

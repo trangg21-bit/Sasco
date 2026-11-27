@@ -266,9 +266,9 @@ export function PosPage() {
 
       {/* Trạng thái có giao dịch: layout 2 cột */}
       {pos.order && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Cột trái: Thông tin khách hàng (5 cols) */}
-          <div className="lg:col-span-5">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
+          {/* Cột trái: Thông tin khách hàng (gọn) */}
+          <div className="min-w-0">
             <PassengerForm
               order={pos.order}
               warehouseId={activeWarehouseId}
@@ -277,8 +277,8 @@ export function PosPage() {
             />
           </div>
 
-          {/* Cột phải: Danh sách sản phẩm + Thanh toán gộp chung thành 1 Card duy nhất (7 cols) */}
-          <div className="lg:col-span-7">
+          {/* Cột phải: Danh sách sản phẩm + Thanh toán gộp chung thành 1 Card duy nhất */}
+          <div className="min-w-0">
             <OrderLines
               order={pos.order}
               scanResults={pos.scanResults}

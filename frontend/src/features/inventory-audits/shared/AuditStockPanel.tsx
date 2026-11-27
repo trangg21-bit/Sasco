@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FileSpreadsheet } from "lucide-react";
 import {
   CommonTable,
   FilterBar,
@@ -9,7 +10,7 @@ import {
 import { Panel } from "@/components/app/PageHeader";
 import { AuditSnapshot, AuditTab } from "@/constants/inventory-audit.constants";
 import type { AuditDetail, AuditLine } from "@/types/inventory-audit.types";
-import { downloadAuditCsv } from "./audit-export";
+import { downloadAuditTableExcel } from "./audit-export";
 
 const baseColumns: TableColumn<AuditLine>[] = [
   { key: "skuCode", title: "Mã SKU", primary: true, allowCopy: true },
@@ -73,12 +74,15 @@ export function AuditStockPanel({ detail, tab }: { detail?: AuditDetail; tab: st
             { type: "search" },
             {
               type: "export",
-              label: "Xuất danh sách",
+              icon: <FileSpreadsheet />,
+              label: "Xuất Excel",
               disabled: () => !detail,
               onClick: () =>
                 detail &&
-                downloadAuditCsv(
+                downloadAuditTableExcel(
                   `${detail.audit.code}-${tab}`,
+                  tab === AuditTab.Opening ? "Tồn đầu ca" : "Tồn dự kiến",
+                  `${tab === AuditTab.Opening ? "TỒN ĐẦU CA" : "TỒN DỰ KIẾN"} · ${detail.audit.code}`,
                   columns.map((c) => c.title),
                   rows.map((row) => columns.map((c) => row[c.key as keyof AuditLine])),
                 ),

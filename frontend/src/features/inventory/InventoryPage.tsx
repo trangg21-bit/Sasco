@@ -1,10 +1,9 @@
 import { SubHeader } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
-import { useWorkspace } from "@/components/app/workspace";
 import { Panel } from "@/components/app/PageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { INVENTORY_TAB_LABEL, InventoryTab } from "@/constants/inventory.constants";
-import { WarehouseRoute, WorkspaceScope } from "@/constants/warehouse.constants";
+import { WarehouseRoute } from "@/constants/warehouse.constants";
 import { useAssignedWarehouses } from "@/hooks/warehouse.hooks";
 import { Permission } from "@/lib/admin-api";
 import { BalancePanel } from "./components/BalancePanel";
@@ -13,12 +12,8 @@ import { MovementPanel } from "./components/MovementPanel";
 /** Theo dõi tồn hiện tại theo kho/SKU và lịch sử biến động. */
 export function InventoryPage() {
   const auth = useAuth();
-  const { warehouse } = useWorkspace();
-  const isScoped = warehouse !== WorkspaceScope.Unselected;
   const canRead = auth.can(Permission.InventoryRead);
-  const warehouseList = useAssignedWarehouses(WarehouseRoute.Inventory, canRead).data ?? [];
-  const warehouses = warehouseList.filter((w) => !isScoped || w.id === warehouse);
-  const scopedProp = isScoped ? { warehouseId: warehouse } : {};
+  const warehouses = useAssignedWarehouses(WarehouseRoute.Inventory, canRead).data ?? [];
 
   if (!canRead)
     return (
@@ -44,10 +39,10 @@ export function InventoryPage() {
           ))}
         </TabsList>
         <TabsContent value={InventoryTab.Balances}>
-          <BalancePanel warehouses={warehouses} {...scopedProp} />
+          <BalancePanel warehouses={warehouses} />
         </TabsContent>
         <TabsContent value={InventoryTab.Movements}>
-          <MovementPanel warehouses={warehouses} {...scopedProp} />
+          <MovementPanel warehouses={warehouses} />
         </TabsContent>
       </Tabs>
     </>

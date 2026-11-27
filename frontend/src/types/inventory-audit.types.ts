@@ -9,6 +9,9 @@ import {
   AuditSnapshot,
 } from "@/constants/inventory-audit.constants";
 type Value<T> = T[keyof T];
+export type HandoverSignaturePoint = [number, number];
+export type HandoverSignature = HandoverSignaturePoint[][];
+
 export interface AuditSession {
   id: string;
   code: string;
@@ -34,6 +37,8 @@ export interface AuditSession {
   receiverName: string;
   giverConfirmedAt: string | null;
   receiverConfirmedAt: string | null;
+  giverSignature?: HandoverSignature | null;
+  receiverSignature?: HandoverSignature | null;
   handoverBasis: Value<typeof AuditBasis> | null;
   countedAt: string | null;
   closedAt: string | null;

@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { FileSpreadsheet } from "lucide-react";
 import { CommonTable, FilterBar, type FilterValues, type TableColumn } from "@/components/common";
 import { Panel } from "@/components/app/PageHeader";
 import { AuditBucket } from "@/constants/inventory-audit.constants";
 import type { AuditDetail } from "@/types/inventory-audit.types";
-import { downloadAuditCsv } from "../../shared/audit-export";
+import { formatHandoverDate } from "../../handover/handover-report";
+import { downloadAuditTableExcel } from "../../shared/audit-export";
 
 export function AuditSalesPanel({ detail }: { detail?: AuditDetail }) {
   const [filters, setFilters] = useState<FilterValues>({});
@@ -46,14 +48,23 @@ export function AuditSalesPanel({ detail }: { detail?: AuditDetail }) {
           { type: "search" },
           {
             type: "export",
-            label: "Xuất hàng bán",
+            icon: <FileSpreadsheet />,
+            label: "Xuất Excel",
             disabled: () => !detail,
             onClick: () =>
               detail &&
-              downloadAuditCsv(
+              downloadAuditTableExcel(
                 `${detail.audit.code}-hang-ban`,
+                "Hàng đã bán",
+                `DANH SÁCH HÀNG ĐÃ BÁN TRONG CA · ${detail.audit.code}`,
                 columns.map((c) => c.title),
-                rows.map((row) => columns.map((c) => row[c.key as keyof typeof row])),
+                rows.map((row) =>
+                  columns.map((c) =>
+                    c.key === "effectiveAt"
+                      ? formatHandoverDate(row.effectiveAt)
+                      : row[c.key as keyof typeof row],
+                  ),
+                ),
               ),
           },
         ]}

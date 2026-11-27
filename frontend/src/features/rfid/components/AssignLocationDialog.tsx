@@ -37,6 +37,7 @@ interface Props {
   open: boolean;
   tags?: RfidTag[] | null;
   receipt?: LocationReceipt | null;
+  defaultWarehouseId?: string;
   onClose: () => void;
   warehouses: AssignedWarehouse[];
   areas: LocationArea[];
@@ -64,6 +65,7 @@ async function lookupRows(epcs: string[]): Promise<LocationRow[]> {
 function LocationWorkspace({
   tags,
   receipt,
+  defaultWarehouseId,
   onClose,
   warehouses,
   areas,
@@ -77,11 +79,17 @@ function LocationWorkspace({
     (tags?.length && tags.every((t) => t.warehouseId === tags[0]?.warehouseId)
       ? tags[0]?.warehouseId
       : null);
-  const [warehouseId, setWarehouseId] = useState(
-    receipt
-      ? (locations.find((w) => w.id === sourceWarehouse)?.id ?? "")
-      : (sourceWarehouse ?? (locations.length === 1 ? locations[0]!.id : "")),
-  );
+  const preferredWarehouseId =
+    locations.find((w) => w.id === defaultWarehouseId)?.id ??
+    locations.find((w) => w.id === sourceWarehouse)?.id ??
+    (!receipt && locations.length === 1 ? locations[0]!.id : "");
+  const warehouseTouched = useRef(false);
+  const [warehouseId, setWarehouseId] = useState(preferredWarehouseId);
+  useEffect(() => {
+    if (!warehouseTouched.current && !warehouseId && preferredWarehouseId) {
+      setWarehouseId(preferredWarehouseId);
+    }
+  }, [preferredWarehouseId, warehouseId]);
   const [destinations, setDestinations] = useState<Map<string, string>>(() => new Map());
   const [selection, setSelection] = useState<Set<string> | null>(null);
   const [rows, setRows] = useState<LocationRow[]>([]);
@@ -118,7 +126,7 @@ function LocationWorkspace({
           : origin.tags!.map((t) => t.epc);
         if (!epcs.length)
           throw new Error(
-            "Phiếu chưa có danh sách EPC thực nhận. Hãy quét EPC trên các món hàng để phân khu.",
+            "Phiếu chưa có danh sách EPC thực nhận. Hãy quét EPC trên các món hàng để đưa lên kệ.",
           );
         const parsed = parseLocationEpcs(epcs.join("\n"));
         const data = await lookupRows(parsed);
@@ -199,7 +207,7 @@ function LocationWorkspace({
       if (receipt && epcs.some((epc) => !receiptEpcs.current.has(epc)))
         throw new Error("EPC không thuộc danh sách hàng thực nhận của phiếu nhập.");
       if (epcs.length + rowsRef.current.length > LocationLimit.Batch)
-        throw new Error("Tối đa 500 EPC mỗi lần phân khu.");
+        throw new Error("Tối đa 500 EPC mỗi lần xếp kệ.");
       setBusy(true);
       try {
         const added = await lookupRows(epcs);
@@ -273,9 +281,9 @@ function LocationWorkspace({
         onOpenChange={(value) => !value && !blocked && onClose()}
         className="max-w-5xl"
         config={{
-          title: "Phân khu RFID",
+          title: receipt ? "Đưa hàng lên kệ" : "Phân khu RFID",
           subtitle: receipt
-            ? `Đưa hàng lên kệ · Phiếu ${receipt.code}`
+            ? `Phiếu ${receipt.code}`
             : "Đưa hàng đã nhập kho vào quầy/kệ để kiểm kê theo khu vực",
           data: {},
           actions: [
@@ -305,6 +313,7 @@ function LocationWorkspace({
                   value={warehouseId}
                   disabled={blocked}
                   onChange={(v) => {
+                    warehouseTouched.current = true;
                     setWarehouseId(String(v ?? ""));
                     setDestinations(new Map());
                     setSelection(null);
@@ -327,8 +336,9 @@ function LocationWorkspace({
             )}
             {!optionsError && !optionsLoading && warehouseId && !availableAreas.length && (
               <p className="text-sm text-amber-700">
-                Kho này chưa có quầy/kệ hoạt động. Khai báo khu vực trong Quản lý kho trước khi phân
-                khu.
+                {receipt
+                  ? "Cửa hàng này chưa có quầy/kệ hoạt động. Khai báo khu vực trong Quản lý kho/cửa hàng trước khi đưa hàng lên kệ."
+                  : "Kho này chưa có quầy/kệ hoạt động. Khai báo khu vực trong Quản lý kho trước khi xếp kệ."}
               </p>
             )}
             {loading && (
@@ -456,7 +466,7 @@ function LocationWorkspace({
                           <td>
                             <p className="text-xs">{row.tag?.warehouseName ?? "—"}</p>
                             <p className="mt-1 text-xs text-muted-foreground">
-                              {row.tag?.areaName ?? "Chưa phân khu"}
+                              {row.tag?.areaName ?? "Chưa xếp kệ"}
                             </p>
                           </td>
                           <td>
@@ -497,7 +507,7 @@ function LocationWorkspace({
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">Đã xếp / chọn kệ ({assignedRows.length})</h3>
                 </div>
-                <p className="text-xs text-muted-foreground">Bỏ khỏi danh sách này để xóa món khỏi lượt phân khu hiện tại. Vị trí đã lưu trong kho không bị thay đổi.</p>
+                <p className="text-xs text-muted-foreground">Bỏ khỏi danh sách này để xóa món khỏi lượt đưa lên kệ hiện tại. Vị trí đã lưu trong kho không bị thay đổi.</p>
                 <div className="max-h-52 overflow-auto rounded-xl border border-border">
                   <DataTable minWidth={640}>
                     <thead>
@@ -529,7 +539,7 @@ function LocationWorkspace({
                             />
                           </td>
                           <td>
-                            <Button size="sm" variant="ghost" aria-label={`Bỏ EPC ${row.epc} khỏi danh sách phân khu`}
+                            <Button size="sm" variant="ghost" aria-label={`Bỏ EPC ${row.epc} khỏi danh sách xếp kệ`}
                               disabled={blocked} onClick={() => remove([row.epc])}>
                               <Trash2 />
                             </Button>
@@ -554,7 +564,7 @@ function LocationWorkspace({
               <p role="alert" className="text-xs text-destructive">
                 {receipt
                   ? "Gỡ thẻ không hợp lệ trước khi lưu. Hàng phải đang tồn ở kho nhận hoặc cửa hàng đã chọn."
-                  : "Gỡ các thẻ không hợp lệ trước khi lưu. Chỉ phân khu hàng đang tồn tại kho đã chọn."}
+                  : "Gỡ các thẻ không hợp lệ trước khi lưu. Chỉ xếp kệ hàng đang tồn tại kho đã chọn."}
               </p>
             )}
           </div>

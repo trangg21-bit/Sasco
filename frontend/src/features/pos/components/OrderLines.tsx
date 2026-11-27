@@ -192,12 +192,12 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
                 </div>
               </div>
             )}
-            <div className="overflow-x-auto max-h-[380px] overflow-y-auto border border-slate-200/80 rounded-lg">
-              <table className="w-full min-w-[900px] text-left text-xs">
+            <div className="overflow-x-auto max-h-[440px] overflow-y-auto border border-slate-200/80 rounded-lg">
+              <table className="w-full min-w-[820px] text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200/70 text-slate-600 font-medium">
                   <tr>
                     <th className="py-2.5 px-3">Mã RFID</th>
-                    <th className="py-2.5 px-3 text-center whitespace-nowrap w-14">Ảnh</th>
+                    <th className="py-2.5 px-3 text-center whitespace-nowrap w-24">Ảnh</th>
                     <th className="py-2.5 px-3">Sản phẩm</th>
                     <th className="py-2.5 px-3 text-center whitespace-nowrap">Trạng thái RFID</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Kết quả</th>
@@ -212,13 +212,13 @@ export function OrderLines({ order, scanResults, loading, onScan, onRemove, onEd
                     return (
                       <tr key={item.epc} className={isInvalid ? "bg-rose-50/80 hover:bg-rose-100/80" : "hover:bg-slate-50/50"}>
                         <td className={`py-3 px-3 font-mono text-[11px] ${isInvalid ? "border-l-4 border-l-rose-500 font-semibold text-rose-900" : ""}`}>{item.epc}</td>
-                        <td className="py-2 px-2 text-center">
+                        <td className="py-2.5 px-2.5 text-center">
                           <div className="flex items-center justify-center">
                             <ProductThumbnail
                               name={item.skuName || "Sản phẩm"}
                               sku={item.skuCode}
                               image={item.productImage}
-                              className="size-10 rounded-lg border border-slate-200/80 bg-slate-50 object-cover"
+                              className="size-16 sm:size-[72px] max-w-none rounded-xl border border-slate-200/90 bg-white p-0.5 shadow-xs ring-1 ring-slate-900/5"
                             />
                           </div>
                         </td>

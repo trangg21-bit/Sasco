@@ -610,6 +610,23 @@ describe("Kiểm kê và giao ca", () => {
     expect(within(preview).getByText("NGƯỜI NHẬN CA")).toBeInTheDocument();
     expect(within(preview).getByText("Nước hoa POC")).toBeInTheDocument();
   });
+
+  it("renders saved giver and receiver SVG signatures in handover cards and print preview", async () => {
+    detail.audit.status = AuditStatus.Closed;
+    detail.audit.selectedRunId = "r1";
+    detail.audit.giverConfirmedAt = "2026-11-13T09:10Z";
+    detail.audit.receiverConfirmedAt = "2026-11-13T09:12Z";
+    detail.audit.giverSignature = [[[100, 700], [350, 300], [700, 600]]];
+    detail.audit.receiverSignature = [[[150, 500], [500, 250], [850, 550]]];
+    mount(`${AppRoute.InventoryAuditHandover}?auditId=a1`);
+    await screen.findByText("Báo cáo tồn & bàn giao ca");
+    expect(screen.getByRole("img", { name: "Chữ ký người giao ca" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Chữ ký người nhận ca" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "In biên bản" }));
+    const preview = await screen.findByRole("dialog", { name: "Xem trước biên bản bàn giao" });
+    expect(within(preview).getByRole("img", { name: "Chữ ký người giao ca" })).toBeInTheDocument();
+    expect(within(preview).getByRole("img", { name: "Chữ ký người nhận ca" })).toBeInTheDocument();
+  });
 });
 
 describe("handover report totals", () => {

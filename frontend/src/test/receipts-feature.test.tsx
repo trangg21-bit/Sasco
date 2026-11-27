@@ -85,7 +85,11 @@ describe("Quản lý phiếu nhập", () => {
     workspace.warehouse = STORE.id;
     renderPage();await screen.findByText("PN-2611-0002");await openRowMenu(1);
     fireEvent.click(await screen.findByRole("menuitem",{name:/Đưa hàng lên kệ/}));
-    expect(await screen.findByText("Đưa hàng lên kệ · Phiếu PN-2611-0002")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Đưa hàng lên kệ" })).toBeInTheDocument();
+    expect(screen.getByText("Phiếu PN-2611-0002")).toBeInTheDocument();
+    const storeSelect = screen.getByRole("combobox", { name: "Cửa hàng" });
+    expect(storeSelect).toBeEnabled();
+    expect(storeSelect).toHaveTextContent(`${STORE.code} · ${STORE.name}`);
     expect(await screen.findByText("AABBCCDD")).toBeInTheDocument();
     expect(calls.some(c=>c.path===receiptPath("r2",ReceiptAction.Reads))).toBe(true);
   });

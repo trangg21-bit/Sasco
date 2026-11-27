@@ -50,7 +50,6 @@ export const navItems = [
     permissions: [Permission.PosSell],
   },
 
-  ...inventoryAuditNav,
   {
     to: AppRoute.Receipts,
     label: "Quản lý phiếu nhập",
@@ -58,6 +57,7 @@ export const navItems = [
     section: NavSection.Stocktake,
     permissions: [Permission.ReceiptsRead, Permission.ReceiptsWrite],
   },
+  ...inventoryAuditNav,
   {
     to: AppRoute.InventoryMovements,
     label: "Theo dõi tồn kho",
