@@ -16,7 +16,7 @@ Chỗ ghi **[Giả định]** là phần yêu cầu chưa nói rõ, đề xuất
 | --- | --- | --- |
 | 1 | Danh sách, tìm kiếm | Bảng sản phẩm; tìm theo mã / tên; lọc theo loại, nhóm, đơn vị tính, trạng thái; sắp xếp mọi cột; phân trang |
 | 2 | Nhập tay để tạo mới | Hộp thoại nhập thông tin; tùy chọn tạo luôn SKU từ đặc tính |
-| 3 | Import file để tạo mới | Tải file Excel theo mẫu, kiểm tra và báo lỗi từng dòng, xác nhận rồi mới ghi |
+| 3 | Import file để tạo mới | Chọn file Excel rồi bấm Import để ghi các dòng hợp lệ và xem lỗi theo dòng |
 | 4 | Xem chi tiết | Panel trượt: thông tin, đặc tính, danh sách SKU của sản phẩm, lịch sử tạo / sửa |
 | 5 | Cập nhật thông tin | Sửa tên, loại, nhóm, đơn vị tính, mô tả, đặc tính |
 | 6 | Chuyển trạng thái | Kích hoạt / Ngừng bán |
@@ -66,13 +66,12 @@ Tải **file mẫu** từ nút "Import" → "Tải file mẫu"; chọn file `.xl
 | Mã đơn vị tính | Có | Phải khớp mã trong danh mục Đơn vị tính |
 | Mô tả | Không | |
 | Đặc tính | Không | Dạng `Size: S\|M\|L; Màu: Đỏ\|Xanh` (đặc tính cách nhau `;`, giá trị cách nhau `\|`) |
-| Tạo SKU | Không | `Có` / `Không`; `Có` thì sinh SKU từ cột Đặc tính |
+| Giá bán (VND) | Không | Giá áp dụng cho các SKU tự sinh từ dòng sản phẩm |
 | URL ảnh | Không | Liên kết trực tiếp đến ảnh, ưu tiên HTTPS. SASCO lưu liên kết và trình duyệt tải ảnh khi hiển thị. |
 
-- **Mã sản phẩm đã tồn tại** → có hai cách xử lý, chọn trước khi kiểm tra: **Báo lỗi** (mặc định) hoặc **Bỏ qua** dòng đó. **[Giả định]** Không cập nhật đè sản phẩm có sẵn bằng import để tránh ghi nhầm.
-- Lỗi báo theo **số dòng Excel** (thiếu cột bắt buộc, mã loại / nhóm / đơn vị không tồn tại, nhóm không thuộc loại, trùng mã trong file, đặc tính sai định dạng…). Chỉ khi bấm **Thêm** thì các dòng hợp lệ mới được ghi; dòng lỗi không ghi.
-- Kiểm tra (chưa ghi) và ghi là hai bước riêng. Ghi trong **một giao dịch**: có lỗi bất ngờ thì không ghi dòng nào.
-- Dùng chung khuôn import với phiếu nhập: backend `common/excel.ts`, frontend `components/app/ExcelImportDialog`.
+- Bấm **Import** để gửi file. SASCO tự sinh SKU, bỏ qua mã sản phẩm đã tồn tại và báo lỗi theo số dòng Excel.
+- Các dòng hợp lệ được ghi trong một giao dịch. Nếu giao dịch thất bại, có thể thử lại với cùng file.
+- Backend dùng trình đọc Excel chung trong `common/excel.ts`.
 
 ## Xuất danh sách
 
@@ -124,8 +123,9 @@ Quyền `skus.read` / `skus.write` của Quản lý SKU giữ nguyên. Cấp quy
 | POST | `/api/products` | Tạo (nhập tay), có cờ `generateSkus` |
 | PUT | `/api/products/:id` | Cập nhật (không đổi `code`) |
 | PATCH | `/api/products/:id/status` | Kích hoạt / Ngừng bán |
-| POST | `/api/products/import` | Kiểm tra file Excel, trả dòng hợp lệ + lỗi theo dòng |
-| POST | `/api/products/import/commit` | Ghi các dòng hợp lệ đã kiểm tra |
+| POST | `/api/products/import/file` | Nhận file Excel, ghi dòng hợp lệ và trả số đã thêm, số bỏ qua cùng lỗi theo dòng |
+| POST | `/api/products/import` | API cũ để kiểm tra file Excel |
+| POST | `/api/products/import/commit` | API cũ để ghi các dòng đã kiểm tra |
 | GET | `/api/products/import-template` | Tải file mẫu |
 | GET | `/api/products/export` | Xuất Excel theo bộ lọc |
 

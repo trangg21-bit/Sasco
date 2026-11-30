@@ -4,7 +4,7 @@ import { SkuQueryKey } from "@/constants/sku.constants";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { productService, type ProductFilterParams } from "@/services/product.service";
 import type { CategoryKind } from "@/types/category.types";
-import type { ImportDuplicate, ImportProductInput, Product, ProductInput, ProductStatus, UpdateProductInput } from "@/types/product.types";
+import type { Product, ProductInput, ProductStatus, UpdateProductInput } from "@/types/product.types";
 
 /** Danh mục đang dùng (loại, nhóm, đơn vị tính) cho form và bộ lọc sản phẩm. */
 export function useProductCategoryOptions(kind: CategoryKind, enabled: boolean) {
@@ -32,8 +32,6 @@ function useAfterWrite(onSuccess?: () => void) {
     onSuccess?.();
   };
 }
-
-const skuNote = (created: number) => (created > 0 ? { description: `Đã tạo ${created.toLocaleString("vi-VN")} SKU` } : {});
 
 export function useCreateProduct(onSuccess?: () => void) {
   const done = useAfterWrite(onSuccess);
@@ -71,21 +69,21 @@ export function useDeleteProduct(onSuccess?: () => void) {
   return useApiMutation({ mutationFn: (id: string) => productService.remove(id), success: "Đã xóa sản phẩm", onSuccess: done });
 }
 
-/** Kiểm tra file Excel sản phẩm (chưa ghi gì). */
-export function useImportProductsCheck() {
-  return useApiMutation({
-    mutationFn: (v: { file: File; duplicates: ImportDuplicate }) => productService.importCheck(v.file, v.duplicates),
-    success: (result) => `Đã đọc ${result.totalRows.toLocaleString("vi-VN")} dòng, ${result.rows.length.toLocaleString("vi-VN")} dòng hợp lệ`,
-  });
-}
-
-/** Ghi các dòng hợp lệ đã kiểm tra. */
-export function useImportProductsCommit(onSuccess?: () => void) {
+export function useImportProducts(onSuccess?: () => void) {
   const done = useAfterWrite(onSuccess);
   return useApiMutation({
-    mutationFn: (rows: ImportProductInput[]) => productService.importCommit(rows),
-    success: (r) => ({ title: `Đã thêm ${r.created.toLocaleString("vi-VN")} sản phẩm`, ...skuNote(r.skusCreated) }),
-    onSuccess: done,
+    mutationFn: (file: File) => productService.importFile(file),
+    success: ({ created, skusCreated, skipped, errors }) => ({
+      title: created > 0 ? `Đã thêm ${created} sản phẩm` : "Không có sản phẩm mới",
+      description: [
+        `${skusCreated} SKU đã tạo`,
+        `${skipped} dòng bỏ qua`,
+        `${errors.length} dòng lỗi`,
+      ].join(" · "),
+    }),
+    onSuccess: ({ created }) => {
+      if (created > 0) done();
+    },
   });
 }
 

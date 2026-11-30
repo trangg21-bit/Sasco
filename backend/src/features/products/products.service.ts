@@ -9,7 +9,7 @@ import { StorageService, UploadedFileDto } from "../../common/storage.service";
 import { CategoriesService } from "../categories/categories.service";
 import { CategoryKind, CategoryOption } from "../categories/entities/category.entity";
 import { SkusService } from "../skus/skus.service";
-import { ImportProductInput, ImportQuery, ProductFilterQuery, ProductInput, ProductListQuery, UpdateProductInput } from "./dto/product.dto";
+import { ImportDuplicate, ImportProductInput, ImportQuery, ProductFilterQuery, ProductInput, ProductListQuery, UpdateProductInput } from "./dto/product.dto";
 import { ProductStatus, ProductSkuView, ProductSummary, ProductView } from "./entities/product.entity";
 import { findProductIdByCode, insertProduct, resolveCategories, updateProduct } from "./product.repository";
 import { buildProductExport, buildProductImportTemplate, GroupRef, parseProductRows, ProductImportResult, resolveProductRows, TypeRef, UnitRef } from "./products.excel";
@@ -158,6 +158,14 @@ export class ProductsService {
   }
 
   /* ───────────── Import / Export Excel ───────────── */
+
+  async importFile(actor: SessionUser, buffer: Buffer) {
+    const { rows, errors, skipped, totalRows } = await this.importCheck(buffer, { duplicates: ImportDuplicate.Skip });
+    const result = rows.length > 0
+      ? await this.importCommit(actor, rows)
+      : { created: 0, skusCreated: 0 };
+    return { ...result, errors, skipped, totalRows };
+  }
 
   /** Kiểm tra file Excel và trả về các dòng hợp lệ + lỗi theo dòng. Chưa ghi gì vào database. */
   async importCheck(buffer: Buffer, query: ImportQuery): Promise<ProductImportResult> {
