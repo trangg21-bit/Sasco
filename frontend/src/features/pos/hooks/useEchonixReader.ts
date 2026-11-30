@@ -9,6 +9,7 @@ import {
   type EchonixSerial,
   type EchonixSerialPort,
 } from "@/lib/echonix-reader";
+import { openSerialPortSafely } from "@/lib/serial-port";
 import {
   PosStorageKey,
   posPreferenceKey,
@@ -22,6 +23,7 @@ interface EchonixSession {
   port: EchonixSerialPort | null;
   reader: ReadableStreamDefaultReader<Uint8Array> | null;
   writer: WritableStreamDefaultWriter<Uint8Array> | null;
+  done: Promise<void>;
 }
 
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -45,7 +47,6 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
 
   const stopSession = useCallback(async () => {
     const session = sessionRef.current;
-    sessionRef.current = null;
     if (session) {
       session.stop = true;
       try {
@@ -53,6 +54,8 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
       } catch {
         // Read loop can already have released its lock
       }
+      await session.done;
+      if (sessionRef.current === session) sessionRef.current = null;
     }
     if (mountedRef.current) {
       setConnected(false);
@@ -74,10 +77,10 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
   );
 
   const connect = useCallback(async (restore = false) => {
-    // Nếu đang kết nối hoạt động thì không làm gì
-    if (connected && sessionRef.current) return;
+    // Nếu đang kết nối hoặc đang mở cổng thì không mở chồng chéo
+    if (sessionRef.current && !sessionRef.current.stop) return;
 
-    // Dọn dẹp session cũ nếu có
+    // Chờ session cũ đóng cổng hoàn toàn trước khi mở lại
     if (sessionRef.current) {
       await stopSession();
     }
@@ -97,13 +100,18 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
       return;
     }
 
-    const session: EchonixSession = { stop: false, port: null, reader: null, writer: null };
+    let resolveDone!: () => void;
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    const session: EchonixSession = { stop: false, port: null, reader: null, writer: null, done };
     sessionRef.current = session;
     setConnecting(true);
     setError(null);
 
     let port: EchonixSerialPort | null = null;
     let opened = false;
+    let handedOffToLoop = false;
 
     try {
       const saved = readPosPreference(preferenceKey);
@@ -130,7 +138,7 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
       session.port = port;
       if (session.stop) return;
 
-      await port.open(ECHONIX_SERIAL_OPTIONS);
+      await openSerialPortSafely(port, ECHONIX_SERIAL_OPTIONS);
       opened = true;
       if (session.stop) return;
 
@@ -152,14 +160,15 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
       const frames = new EchonixFrameStream();
       const seen = new Map<string, number>();
 
+      handedOffToLoop = true;
       void (async () => {
         try {
           while (!session.stop) {
             await session.writer!.write(ECHONIX_INVENTORY_COMMAND);
             let receivedInventoryReply = false;
             while (!session.stop && !receivedInventoryReply) {
-              const { value, done } = await session.reader!.read();
-              if (done) break;
+              const { value, done: readDone } = await session.reader!.read();
+              if (readDone) break;
               for (const frame of frames.push(value ?? new Uint8Array(0))) {
                 if (frame[2] !== 0x01) continue;
                 receivedInventoryReply = true;
@@ -201,6 +210,7 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
             setConnected(false);
             setConnecting(false);
           }
+          resolveDone();
         }
       })();
     } catch (cause) {
@@ -210,7 +220,7 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
       } catch {
         // Ignore cleanup errors
       }
-      sessionRef.current = null;
+      if (sessionRef.current === session) sessionRef.current = null;
       if (mountedRef.current) {
         setConnected(false);
         setConnecting(false);
@@ -229,8 +239,20 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
         }
         toast.error(fullMsg);
       }
+    } finally {
+      if (!handedOffToLoop) {
+        if (opened && session.port) {
+          try {
+            await session.port.close();
+          } catch {
+            // Ignore cleanup errors
+          }
+        }
+        if (sessionRef.current === session) sessionRef.current = null;
+        resolveDone();
+      }
     }
-  }, [isSupported, preferenceKey, connected, stopSession]);
+  }, [isSupported, preferenceKey, stopSession]);
 
   useEffect(() => {
     if (!isSupported || !preferenceKey || !readPosPreference(preferenceKey)) return;

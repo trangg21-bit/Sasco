@@ -7,6 +7,7 @@ import {
   type CarinaSerial,
   type CarinaSerialPort,
 } from "@/lib/carina-reader";
+import { openSerialPortSafely } from "@/lib/serial-port";
 import {
   GateStorageKey,
   readGatePreference,
@@ -25,6 +26,7 @@ export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
   const session = useRef<{
     stop: boolean;
     reader: ReadableStreamDefaultReader<Uint8Array> | null;
+    done: Promise<void>;
   } | null>(null);
 
   useEffect(() => {
@@ -39,12 +41,23 @@ export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
   }, []);
 
   async function connect() {
+    if (session.current && !session.current.stop) return;
+    if (session.current) {
+      try {
+        await session.current.reader?.cancel();
+      } catch {}
+      await session.current.done;
+    }
     const serial = (navigator as Navigator & { serial?: CarinaSerial }).serial;
     if (!serial || !window.isSecureContext) {
       setError("Mở SASCO bằng Chrome/Edge qua HTTPS hoặc localhost để kết nối máy đọc.");
       return;
     }
-    const current = { stop: false, reader: null as ReadableStreamDefaultReader<Uint8Array> | null };
+    let resolveDone!: () => void;
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    const current = { stop: false, reader: null as ReadableStreamDefaultReader<Uint8Array> | null, done };
     session.current = current;
     setBusy(true);
     setError("");
@@ -67,7 +80,7 @@ export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
         port = await serial.requestPort();
       }
       if (current.stop) return;
-      await port.open(CARINA_SERIAL_OPTIONS);
+      await openSerialPortSafely(port, CARINA_SERIAL_OPTIONS);
       opened = true;
       if (current.stop) return;
       saveGatePreference(GateStorageKey.Device, port.getInfo?.() ?? {});
@@ -118,6 +131,7 @@ export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
         setConnected(false);
         setBusy(false);
       }
+      resolveDone();
     }
   }
 
