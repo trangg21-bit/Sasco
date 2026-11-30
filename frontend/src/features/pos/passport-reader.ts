@@ -4,11 +4,15 @@ export interface ParsedPassport {
   passengerName: string;
   passportNumber: string;
   passportExpiry: string;
+  passportIssueDate?: string;
+  portraitImage?: string;
   dateOfBirth?: string;
+  gender?: string;
   nationality: string;
   isExpired: boolean;
 }
 const CountryLabel: Record<string, string> = { VNM: "Việt Nam" };
+const GenderLabel: Record<string, string> = { M: "Nam", F: "Nữ", "<": "Không xác định" };
 const MRZ = { PassportPrefix: "P", Filler: "<", Weights: [7, 3, 1] } as const;
 
 function checkDigit(value: string, digit: string) {
@@ -65,6 +69,7 @@ export function parsePassportMrz(raw: string, now = new Date()): ParsedPassport 
     passportNumber,
     passportExpiry,
     dateOfBirth: mrzDate(second.slice(13, 19), true, today),
+    gender: GenderLabel[second.charAt(20)],
     nationality: CountryLabel[nationalityCode] ?? nationalityCode,
     isExpired: passportExpiry < today,
   };
@@ -99,5 +104,28 @@ export async function scanPassport(signal: AbortSignal): Promise<ParsedPassport>
     );
   if (typeof body !== "object" || body === null || !("mrz" in body) || typeof body.mrz !== "string")
     throw new Error("Chương trình đầu đọc trả dữ liệu không hợp lệ.");
-  return parsePassportMrz(body.mrz);
+  const parsed = parsePassportMrz(body.mrz);
+  const passportIssueDate = "issueDate" in body ? parseChipIssueDate(body.issueDate) : undefined;
+  const portraitImage =
+    "portraitImage" in body && typeof body.portraitImage === "string" && body.portraitImage.startsWith("data:image/")
+      ? body.portraitImage
+      : undefined;
+  return {
+    ...parsed,
+    ...(passportIssueDate ? { passportIssueDate } : {}),
+    ...(portraitImage ? { portraitImage } : {}),
+  };
+}
+
+export function parseChipIssueDate(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const compact = /^(\d{4})(\d{2})(\d{2})$/.exec(trimmed);
+  if (compact) return `${compact[1]}-${compact[2]}-${compact[3]}`;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const dmy = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
+  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+  return undefined;
 }

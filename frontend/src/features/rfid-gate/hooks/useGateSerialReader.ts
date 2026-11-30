@@ -10,7 +10,7 @@ import {
   type CarinaSerial,
   type CarinaSerialPort,
 } from "@/lib/carina-reader";
-import { openSerialPortSafely } from "@/lib/serial-port";
+import { openSerialPortSafely, SerialPortBusyError } from "@/lib/serial-port";
 import { readGatePreference, saveGatePreference, forgetGatePreference } from "../gate-preferences";
 const SERIAL_UI_INTERVAL_MS = 200;
 const SERIAL_HEX_PREVIEW_BYTES = 64;
@@ -40,7 +40,6 @@ export function useGateSerialReader({
   const sessionRef = useRef<{
     stop: boolean;
     reader: ReadableStreamDefaultReader<Uint8Array> | null;
-    port: CarinaSerialPort | null;
     done: Promise<void>;
   } | null>(null);
 
@@ -71,6 +70,7 @@ export function useGateSerialReader({
     if (sessionRef.current && !sessionRef.current.stop) return;
     if (sessionRef.current) {
       await stopSession();
+      if (sessionRef.current) return;
     }
     if (!enabled) return;
     if (!isSupported) {
@@ -94,14 +94,13 @@ export function useGateSerialReader({
     const current = {
       stop: false,
       reader: null as ReadableStreamDefaultReader<Uint8Array> | null,
-      port: null as CarinaSerialPort | null,
       done,
     };
     sessionRef.current = current;
 
     let port: CarinaSerialPort | null = null;
     let connectionBaud = baudRate;
-    let opened = false;
+    let closePort: (() => Promise<void>) | undefined;
     let uiTimer: ReturnType<typeof setTimeout> | undefined;
     let pendingFrames = 0;
     let latestLine = "";
@@ -137,11 +136,9 @@ export function useGateSerialReader({
       } else {
         port = await serial.requestPort();
       }
-      current.port = port;
       if (current.stop) return;
 
-      await openSerialPortSafely(port, { ...CARINA_SERIAL_OPTIONS, baudRate: connectionBaud });
-      opened = true;
+      closePort = await openSerialPortSafely(port, { ...CARINA_SERIAL_OPTIONS, baudRate: connectionBaud });
       if (current.stop) return;
       setBaudRate(connectionBaud);
       setLastRaw("");
@@ -213,7 +210,9 @@ export function useGateSerialReader({
             err instanceof Error
               ? err.message
               : "Lỗi kết nối thiết bị qua cổng serial.";
-          const fullMsg = `${msg}. Cổng có thể đang được ứng dụng khác sử dụng hoặc thiết bị chưa cắm cáp.`;
+          const fullMsg = err instanceof SerialPortBusyError
+            ? msg
+            : `${msg.replace(/\.$/, "")}. Kiểm tra cáp và đóng ứng dụng khác đang dùng cổng COM.`;
           setError(fullMsg);
           toast.error(fullMsg);
         }
@@ -223,7 +222,7 @@ export function useGateSerialReader({
       flushUi();
       current.reader?.releaseLock();
       try {
-        if (opened) await port?.close();
+        await closePort?.();
       } catch {}
       if (sessionRef.current === current) {
         sessionRef.current = null;

@@ -122,7 +122,6 @@ class PassportReader {
           soundAccepted = this.#native.beep(ReaderTone.Success);
           soundMs = Math.round(performance.now() - soundAt);
           cleanupAt = performance.now();
-          onResult({ mrz, readyMs, mrzMs });
 
           const cleanupDeadline = performance.now() + CLEANUP_TIMEOUT_MS;
           if (!(events & ReaderEvent.ProcessingComplete)) {
@@ -133,6 +132,18 @@ class PassportReader {
               performance.now() < cleanupDeadline
             );
           }
+          const issueDate = this.#native.getIssueDate?.() || undefined;
+          const rawPortrait = this.#native.getPortraitImage?.();
+          const portraitImage = rawPortrait?.data?.length
+            ? `data:${rawPortrait.mimeType};base64,${Buffer.from(rawPortrait.data).toString("base64")}`
+            : undefined;
+          onResult({
+            mrz,
+            ...(issueDate ? { issueDate } : {}),
+            ...(portraitImage ? { portraitImage } : {}),
+            readyMs,
+            mrzMs,
+          });
           return;
         }
         if (events & ReaderEvent.BadDecode) this.#native.beep(ReaderTone.Failed);
