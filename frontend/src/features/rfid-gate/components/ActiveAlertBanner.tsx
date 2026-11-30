@@ -26,22 +26,21 @@ export function ActiveAlertBanner({ alerts, onAcknowledge, onResolve, onViewVide
         </Button>
       </div>
       <div className="space-y-3">
-        {alerts.map((alert, index) => (
+        {alerts.map((alert) => (
           <article key={alert.id} className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="space-y-3 p-4">
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-sm font-medium text-muted-foreground tabular-nums">{String(index + 1).padStart(2, "0")}</span>
+            <div className="space-y-2 p-3">
+              <div className="flex flex-wrap items-start gap-2">
                 <div className="min-w-0 flex-1 space-y-1">
-                  <h3 className="break-words text-base font-semibold leading-relaxed text-foreground">{alert.productName || alert.skuName || "Sản phẩm chưa gán tên"}</h3>
+                  <h3 className="break-words text-sm font-semibold text-foreground">{alert.productName || alert.skuName || "Sản phẩm chưa gán tên"}</h3>
                   {alert.skuCode && <p className="text-xs text-muted-foreground">SKU · {alert.skuCode}</p>}
                 </div>
                 <div className="shrink-0"><StatusBadge status={alert.resolutionStatus === RfidGateResolutionStatus.Acknowledged ? "Đã tiếp nhận" : "Chưa thanh toán"} tone={alert.resolutionStatus === RfidGateResolutionStatus.Acknowledged ? "warning" : "danger"} /></div>
               </div>
-              <div className="rounded-lg bg-muted/50 px-3 py-2.5">
+              <div className="rounded-lg bg-muted/50 px-2 py-1.5">
                 <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Mã thẻ EPC</p>
-                <p className="break-all font-mono text-sm tracking-wide text-foreground select-all">{alert.epc}</p>
+                <p className="break-all font-mono text-xs tracking-wide text-foreground select-all">{alert.epc}</p>
               </div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                 <div className="col-span-2 min-w-0 sm:col-span-1">
                   <dt className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground"><DoorClosed className="size-3.5" />Vị trí phát hiện</dt>
                   <dd className="break-words font-medium text-foreground">{alert.gateName}</dd>
@@ -56,7 +55,7 @@ export function ActiveAlertBanner({ alerts, onAcknowledge, onResolve, onViewVide
                 </div>
               </dl>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/20 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/20 p-2">
               {onOpenSnapshot && <Button type="button" size="sm" variant="outline" onClick={() => onOpenSnapshot(alert)} className="gap-1.5 rounded-lg"><Camera className="size-4 text-sky-500" />Xem ảnh</Button>}
               {onViewVideo && <Button type="button" size="sm" variant="outline" onClick={() => onViewVideo(alert)} className="gap-1.5 rounded-lg"><Video className="size-4" />Xem video</Button>}
               {alert.resolutionStatus === RfidGateResolutionStatus.Open && <Button type="button" size="sm" variant="outline" onClick={() => onAcknowledge(alert)} className="gap-1.5 rounded-lg"><BellOff className="size-4" />Tiếp nhận</Button>}

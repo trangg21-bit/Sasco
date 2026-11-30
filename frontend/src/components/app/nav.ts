@@ -17,7 +17,6 @@ import {
   Video,
   ShoppingCart,
   Receipt,
-  Monitor,
 } from "lucide-react";
 import { AppRoute, Permission } from "@/lib/admin-api";
 import { NavGroupKey, NavSection } from "./nav-groups";
@@ -42,14 +41,6 @@ export const navItems = [
     icon: ShoppingCart,
     section: NavSection.Sales,
     permissions: [Permission.PosSell],
-  },
-  {
-    to: AppRoute.PosCustomer,
-    label: "Màn hình khách hàng",
-    icon: Monitor,
-    section: NavSection.Sales,
-    permissions: [Permission.PosSell],
-    newTab: true,
   },
   {
     to: AppRoute.PosOrders,

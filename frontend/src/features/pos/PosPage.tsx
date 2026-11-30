@@ -346,20 +346,22 @@ export function PosPage() {
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={handleOpenCustomerDisplay}
-          className={cn(
-            "h-10 flex items-center gap-1.5 rounded-xl border px-3 text-xs font-medium shadow-xs transition-colors cursor-pointer hover:border-blue-400 active:scale-95",
-            customerDisplayConnected
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-              : "border-blue-200 bg-blue-50/70 text-[#1657CB] hover:bg-blue-100/70",
-          )}
-          title="Mở màn hình hiển thị đơn hàng & mã QR cho khách hàng"
-        >
-          <Monitor className={cn("size-3.5", customerDisplayConnected ? "text-emerald-600" : "text-[#1657CB]")} />
-          <span>{customerDisplayConnected ? "Màn hình khách: Đang bật" : "Màn hình khách hàng"}</span>
-        </button>
+        {pos.order && (
+          <button
+            type="button"
+            onClick={handleOpenCustomerDisplay}
+            className={cn(
+              "h-10 flex items-center gap-1.5 rounded-xl border px-3 text-xs font-medium shadow-xs transition-colors cursor-pointer hover:border-blue-400 active:scale-95",
+              customerDisplayConnected
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                : "border-blue-200 bg-blue-50/70 text-[#1657CB] hover:bg-blue-100/70",
+            )}
+            title="Mở màn hình hiển thị đơn hàng & mã QR cho khách hàng"
+          >
+            <Monitor className={cn("size-3.5", customerDisplayConnected ? "text-emerald-600" : "text-[#1657CB]")} />
+            <span>{customerDisplayConnected ? "Màn hình khách: Đang bật" : "Màn hình khách hàng"}</span>
+          </button>
+        )}
 
         <button
           type="button"

@@ -1,12 +1,7 @@
-/**
- * Trình phát âm thanh cảnh báo còi/hú tại cổng kiểm soát RFID qua Web Audio API.
- * Chạy trực tiếp trên trình duyệt, không phụ thuộc file âm thanh ngoài, độ trễ 0ms.
- */
+/** Âm báo cổng RFID qua Web Audio API. */
 class GateAlarmAudio {
   private ctx: AudioContext | null = null;
   private oscillator: OscillatorNode | null = null;
-  private gainNode: GainNode | null = null;
-  private timer: number | null = null;
   private muted = false;
 
   private init() {
@@ -44,62 +39,47 @@ class GateAlarmAudio {
     return !!this.oscillator;
   }
 
-  /**
-   * Bắt đầu phát âm thanh báo động còi hú biến điệu (siren)
-   */
   start() {
-    if (this.muted) return;
+    if (this.muted || this.oscillator) return;
     this.init();
     if (!this.ctx) return;
-    if (this.oscillator) return; // Đang kêu
 
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(800, ctx.currentTime);
-
-    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    const startAt = ctx.currentTime;
+    const beepCount = 3;
+    const intervalSeconds = 0.18;
+    const durationSeconds = 0.09;
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(700, startAt);
+    gain.gain.setValueAtTime(0, startAt);
+    for (let index = 0; index < beepCount; index++) {
+      const beepAt = startAt + index * intervalSeconds;
+      gain.gain.setValueAtTime(0, beepAt);
+      gain.gain.linearRampToValueAtTime(0.07, beepAt + 0.012);
+      gain.gain.linearRampToValueAtTime(0, beepAt + durationSeconds);
+    }
 
     osc.connect(gain);
     gain.connect(ctx.destination);
-    osc.start();
-
     this.oscillator = osc;
-    this.gainNode = gain;
-
-    // Biến điệu tần số 800Hz <-> 1200Hz tạo hiệu ứng còi hú cấp cứu
-    let high = false;
-    this.timer = window.setInterval(() => {
-      if (!this.oscillator || !this.ctx) return;
-      high = !high;
-      const freq = high ? 1200 : 750;
-      this.oscillator.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.05);
-    }, 250);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+      if (this.oscillator === osc) this.oscillator = null;
+    };
+    osc.start(startAt);
+    osc.stop(startAt + (beepCount - 1) * intervalSeconds + durationSeconds);
   }
 
   /**
    * Ngắt báo động
    */
   stop() {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-    if (this.oscillator) {
-      try {
-        this.oscillator.stop();
-        this.oscillator.disconnect();
-      } catch {}
-      this.oscillator = null;
-    }
-    if (this.gainNode) {
-      try {
-        this.gainNode.disconnect();
-      } catch {}
-      this.gainNode = null;
-    }
+    this.oscillator?.stop();
+    this.oscillator = null;
   }
 
   /**

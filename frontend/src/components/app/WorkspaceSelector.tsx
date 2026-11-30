@@ -7,21 +7,33 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { WarehouseType } from "@/lib/admin-api";
+import { cn } from "@/lib/utils";
 import { useWorkspace } from "./workspace";
 
 export function WorkspaceSelector() {
   const { warehouse, currentWarehouse, warehouses, setWarehouse, loading, saving, lockReason } = useWorkspace();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(warehouse);
+  const stores = warehouses.filter((w) => w.type === WarehouseType.Store);
+  const depots = warehouses.filter((w) => w.type === WarehouseType.Warehouse);
+  const hasBothTypes = stores.length > 0 && depots.length > 0;
+  const defaultType = currentWarehouse?.type ?? (stores.length > 0 ? WarehouseType.Store : WarehouseType.Warehouse);
+  const [locationType, setLocationType] = useState<string>(defaultType);
 
   if (!loading && warehouses.length === 0) return null;
 
   const isStore = currentWarehouse?.type === WarehouseType.Store;
-  const canSwitch = !saving && !lockReason && selected !== warehouse && warehouses.some(w => w.id === selected);
+  const visibleLocations = hasBothTypes
+    ? (locationType === WarehouseType.Store ? stores : depots)
+    : warehouses;
+  const canSwitch = !saving && !lockReason && selected !== warehouse && visibleLocations.some((w) => w.id === selected);
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => {
-      if (nextOpen) setSelected(warehouse);
+      if (nextOpen) {
+        setSelected(warehouse);
+        setLocationType(defaultType);
+      }
       setOpen(nextOpen);
     }}>
       {!loading && warehouses.length > 1 ? (
@@ -75,15 +87,43 @@ export function WorkspaceSelector() {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Đổi kho/cửa hàng làm việc</DialogTitle>
-          <DialogDescription>Hãy lưu các thay đổi đang nhập trước khi chuyển kho/cửa hàng.</DialogDescription>
+          <DialogDescription>Chọn cửa hàng hoặc kho bên dưới, sau đó chọn địa điểm muốn chuyển đến.</DialogDescription>
         </DialogHeader>
+        {hasBothTypes && (
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted/60 p-1" role="tablist" aria-label="Loại địa điểm">
+            {[
+              { type: WarehouseType.Store, label: `Cửa hàng (${stores.length})`, icon: Store },
+              { type: WarehouseType.Warehouse, label: `Kho (${depots.length})`, icon: Warehouse },
+            ].map(({ type, label, icon: Icon }) => {
+              const active = locationType === type;
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setLocationType(type)}
+                  className={cn(
+                    "flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer",
+                    active
+                      ? "bg-background text-primary shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-3.5 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         <RadioGroup
           aria-label="Kho/cửa hàng muốn chuyển đến"
           value={selected}
           onValueChange={setSelected}
           className="max-h-[50dvh] overflow-y-auto p-1"
         >
-          {warehouses.map((location) => (
+          {visibleLocations.map((location) => (
             <label key={location.id} className="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 hover:bg-muted/60">
               <RadioGroupItem value={location.id} />
               <span className="min-w-0 break-words text-sm">

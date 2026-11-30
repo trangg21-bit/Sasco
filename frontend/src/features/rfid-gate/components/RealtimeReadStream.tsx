@@ -53,23 +53,20 @@ export function RealtimeReadStream({
         ) : undefined
       }
     >
-      <div className="overflow-x-auto">
+      <div className="max-h-[460px] overflow-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200/80 bg-slate-50/80 text-[11.5px] font-bold uppercase tracking-wider text-slate-600">
+          <thead className="sticky top-0 z-10 border-b border-slate-200/80 bg-slate-50/95 text-[11px] font-bold uppercase tracking-wider text-slate-600 backdrop-blur-xs">
             <tr>
-              <th className="w-14 px-4 py-3 text-center">STT</th>
-              <th className="w-24 px-3 py-3 text-center">Ảnh camera</th>
-              <th className="w-28 px-4 py-3">Thời điểm</th>
-              <th className="px-4 py-3">Mã EPC (RFID)</th>
-              <th className="px-4 py-3">Sản phẩm / SKU</th>
-              <th className="px-4 py-3">Trạng thái phân loại</th>
-              <th className="px-4 py-3">Ghi chú đối chiếu</th>
+              <th className="w-24 px-3 py-2.5 whitespace-nowrap">Thời điểm</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Sản phẩm / EPC</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Trạng thái</th>
+              <th className="w-20 px-3 py-2.5 text-center whitespace-nowrap">Ảnh</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-14 text-center">
+                <td colSpan={4} className="py-14 text-center px-4">
                   <div className="flex flex-col items-center justify-center gap-2.5">
                     <div className="grid size-12 place-items-center rounded-2xl bg-blue-50 text-primary">
                       <Radio className="size-6 animate-pulse" />
@@ -86,7 +83,7 @@ export function RealtimeReadStream({
                 </td>
               </tr>
             ) : (
-              items.map((item, idx) => (
+              items.map((item) => (
                 <tr
                   key={item.epc}
                   className={`transition-colors ${
@@ -95,10 +92,36 @@ export function RealtimeReadStream({
                       : "hover:bg-slate-50/80"
                   }`}
                 >
-                  <td className="px-4 py-3 text-center font-mono text-xs text-slate-500">
-                    {idx + 1}
+                  <td className="px-3 py-2.5 whitespace-nowrap text-xs font-mono text-slate-600 align-top">
+                    {item.lastSeenAt.toLocaleTimeString("vi-VN")}
                   </td>
-                  <td className="px-3 py-2 text-center whitespace-nowrap">
+                  <td className="px-3 py-2.5 min-w-0 align-top">
+                    <p className="font-semibold text-slate-900 text-xs truncate">
+                      {item.productName || item.skuName || (
+                        <span className="font-normal text-slate-400">Chưa định danh SKU</span>
+                      )}
+                    </p>
+                    <div className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-600">
+                      <span>{item.epc}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(item.epc)}
+                        title="Sao chép EPC"
+                        className="opacity-40 hover:opacity-100 transition-opacity p-0.5"
+                      >
+                        <Copy className="size-3" />
+                      </button>
+                    </div>
+                  </td>
+                  <td className="px-3 py-2.5 align-top">
+                    <StatusBadge status={item.statusLabel} tone={item.tone} />
+                    {item.message && (
+                      <p className="mt-1 text-[11px] text-slate-500 line-clamp-1" title={item.message}>
+                        {item.message}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-center whitespace-nowrap align-middle">
                     <button
                       type="button"
                       onClick={() => onOpenSnapshot?.(item)}
@@ -118,46 +141,6 @@ export function RealtimeReadStream({
                         <Camera className="size-3.5 text-sky-300" />
                       </div>
                     </button>
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-xs font-mono text-slate-600">
-                    {item.lastSeenAt.toLocaleTimeString("vi-VN")}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold">
-                    <div className="inline-flex items-center gap-1.5">
-                      <span className="text-slate-900">{item.epc}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(item.epc)}
-                        title="Sao chép EPC"
-                        className="opacity-40 hover:opacity-100 transition-opacity p-0.5"
-                      >
-                        <Copy className="size-3" />
-                      </button>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {item.productName || item.skuName ? (
-                      <div>
-                        <p className="font-semibold text-slate-900 text-xs">
-                          {item.productName || item.skuName}
-                        </p>
-                        {item.skuCode && (
-                          <p className="font-mono text-[11px] text-slate-500">
-                            {item.skuCode}
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-slate-400">
-                        Chưa định danh SKU
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <StatusBadge status={item.statusLabel} tone={item.tone} />
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-600 max-w-sm truncate">
-                    {item.message}
                   </td>
                 </tr>
               ))
