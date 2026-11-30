@@ -68,7 +68,92 @@ export class InventoryAuditService {
         w.name AS warehouse_name,w.code AS warehouse_code,s.name AS shift_name,u.name AS giver_name,ar.name AS area_name
         ${from} ORDER BY ${sorting},a.id LIMIT $7 OFFSET $8`, [...args, input.pageSize, (input.page - 1) * input.pageSize]),
     ]);
-    return { items: rows.rows.map(camelRow), total: total.rows[0].total, page: input.page, pageSize: input.pageSize };
+    const items = await this.attachListRevenues(rows.rows.map(camelRow));
+    return { items, total: total.rows[0].total, page: input.page, pageSize: input.pageSize };
+  }
+
+  private async attachListRevenues(audits: Record<string, any>[]) {
+    if (!audits.length) return audits;
+    const warehouseIds = [...new Set(audits.map(a => String(a.warehouseId)))];
+    const minStart = audits.reduce((min, a) => {
+      const t = new Date(a.startedAt).getTime();
+      return t < min ? t : min;
+    }, Date.now());
+    const nowMs = Date.now();
+    const maxEnd = audits.reduce((max, a) => {
+      const t = a.cutoffAt ? new Date(a.cutoffAt).getTime() : nowMs;
+      return t > max ? t : max;
+    }, nowMs);
+
+    const saleRows = (await this.db.pool.query(
+      `SELECT m.id, m.warehouse_id AS "warehouseId", m.sku_id AS "skuId", m.quantity_change AS "quantityChange",
+              m.effective_at AS "effectiveAt", m.ref_type AS "refType", m.ref_id AS "refId",
+              e.source_id AS "sourceId", e.document_code AS "documentCode"
+       FROM sasco.inventory_movements m
+       JOIN sasco.inventory_source_events e ON e.id = m.ref_id
+       WHERE m.warehouse_id = ANY($1::uuid[])
+         AND e.bucket = $2
+         AND m.effective_at >= $3::timestamptz
+         AND m.effective_at <= $4::timestamptz`,
+      [warehouseIds, Bucket.Sale, new Date(minStart).toISOString(), new Date(maxEnd).toISOString()],
+    )).rows as {
+      id: string;
+      warehouseId: string;
+      skuId: string;
+      quantityChange: number;
+      effectiveAt: string | Date;
+      refType: string | null;
+      refId: string | null;
+      sourceId: string | null;
+      documentCode: string | null;
+    }[];
+
+    if (!saleRows.length) {
+      return audits.map(a => ({ ...a, revenue: 0 }));
+    }
+
+    const docCodes = [...new Set(saleRows.map(m => String(m.documentCode || m.sourceId || "")).filter(Boolean))];
+    const skuIds = [...new Set(saleRows.map(m => String(m.skuId || "")).filter(Boolean))];
+    const [orderLineRows, skuRows] = await Promise.all([
+      docCodes.length
+        ? this.db.pool.query(
+          `SELECT o.warehouse_id AS "warehouseId", o.code AS order_code, l.sku_id,
+                  (SUM(l.line_total)::float8 / NULLIF(SUM(l.quantity), 0)) AS unit_price
+           FROM sasco.sales_orders o
+           JOIN sasco.sales_order_lines l ON l.order_id = o.id
+           WHERE o.warehouse_id = ANY($1::uuid[]) AND o.status = 'paid' AND o.code = ANY($2::text[])
+           GROUP BY o.warehouse_id, o.code, l.sku_id`,
+          [warehouseIds, docCodes],
+        )
+        : Promise.resolve({ rows: [] as { warehouseId: string; order_code: string; sku_id: string; unit_price: number | null }[] }),
+      skuIds.length
+        ? this.db.pool.query(`SELECT id, price::float8 AS price FROM sasco.skus WHERE id = ANY($1::uuid[])`, [skuIds])
+        : Promise.resolve({ rows: [] as { id: string; price: number | null }[] }),
+    ]);
+
+    const linePrices = new Map(
+      orderLineRows.rows.map(r => [`${r.warehouseId}::${r.order_code}::${r.sku_id}`, Number(r.unit_price ?? 0)]),
+    );
+    const catalogPrices = new Map(skuRows.rows.map(r => [r.id, Number(r.price ?? 0)]));
+
+    return audits.map(audit => {
+      const startMs = new Date(audit.startedAt).getTime();
+      const endMs = audit.cutoffAt && audit.status !== Status.Draft && audit.status !== Status.Working
+        ? new Date(audit.cutoffAt).getTime()
+        : nowMs;
+      let revenue = 0;
+      for (const m of saleRows) {
+        if (m.warehouseId !== audit.warehouseId) continue;
+        if (m.refType === Reference.Audit && m.refId === audit.previousAuditId) continue;
+        const t = new Date(m.effectiveAt).getTime();
+        if (t < startMs || t > endMs) continue;
+        const qty = Math.abs(Number(m.quantityChange ?? 0));
+        const doc = String(m.documentCode || m.sourceId || "");
+        const unitPrice = linePrices.get(`${audit.warehouseId}::${doc}::${m.skuId}`) ?? catalogPrices.get(String(m.skuId)) ?? 0;
+        revenue += qty * unitPrice;
+      }
+      return { ...audit, revenue };
+    });
   }
   async detail(actor: SessionUser, id: string) {
     this.permission(actor, Permission.AuditsRead);
