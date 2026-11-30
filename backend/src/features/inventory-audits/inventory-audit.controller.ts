@@ -29,7 +29,7 @@ export class InventoryAuditController {
   @Get(Route.Id) @RequirePermission(Permission.AuditsRead)
   get(@Req() r: AuthRequest, @Param("id") id: string) { return this.service.detail(r.user, dto.auditId.parse(id)); }
   @Post(Route.StartScan) @RequirePermission(Permission.AuditsWrite)
-  scan(@Req() r: AuthRequest, @Param("id") id: string, @Body() b: unknown) { return this.service.startScan(r.user, dto.auditId.parse(id), dto.startScan.parse(b).deviceCode); }
+  scan(@Req() r: AuthRequest, @Param("id") id: string, @Body() b: unknown) { const input = dto.startScan.parse(b); return this.service.startScan(r.user, dto.auditId.parse(id), input.deviceCode, input.restart); }
   @Post(Route.Reads) @RequirePermission(Permission.AuditsWrite)
   reads(@Req() r: AuthRequest, @Param("id") id: string, @Body() b: unknown) { const v = dto.scanReads.parse(b); return this.service.read(r.user, dto.auditId.parse(id), v.runId, v.epcs); }
   @Post(Route.Complete) @RequirePermission(Permission.AuditsWrite)

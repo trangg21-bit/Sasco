@@ -67,6 +67,7 @@ Tải **file mẫu** từ nút "Import" → "Tải file mẫu"; chọn file `.xl
 | Mô tả | Không | |
 | Đặc tính | Không | Dạng `Size: S\|M\|L; Màu: Đỏ\|Xanh` (đặc tính cách nhau `;`, giá trị cách nhau `\|`) |
 | Tạo SKU | Không | `Có` / `Không`; `Có` thì sinh SKU từ cột Đặc tính |
+| URL ảnh | Không | Liên kết trực tiếp đến ảnh, ưu tiên HTTPS. SASCO lưu liên kết và trình duyệt tải ảnh khi hiển thị. |
 
 - **Mã sản phẩm đã tồn tại** → có hai cách xử lý, chọn trước khi kiểm tra: **Báo lỗi** (mặc định) hoặc **Bỏ qua** dòng đó. **[Giả định]** Không cập nhật đè sản phẩm có sẵn bằng import để tránh ghi nhầm.
 - Lỗi báo theo **số dòng Excel** (thiếu cột bắt buộc, mã loại / nhóm / đơn vị không tồn tại, nhóm không thuộc loại, trùng mã trong file, đặc tính sai định dạng…). Chỉ khi bấm **Thêm** thì các dòng hợp lệ mới được ghi; dòng lỗi không ghi.

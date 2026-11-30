@@ -18,7 +18,7 @@ export function ProductImportDialog({ open, onOpenChange, onDone }: { open: bool
   const commit = useImportProductsCommit(onDone);
   return (
     <ExcelImportDialog open={open} onOpenChange={onOpenChange} title="Import sản phẩm"
-      description={`Dùng file mẫu Excel (tối đa ${MAX_PRODUCT_IMPORT_ROWS.toLocaleString("vi-VN")} dòng). SASCO tự sinh SKU, áp dụng giá bán theo từng dòng và tải ảnh khi xác nhận. Mã sản phẩm đã tồn tại được bỏ qua.`}
+      description={`Dùng file mẫu Excel (tối đa ${MAX_PRODUCT_IMPORT_ROWS.toLocaleString("vi-VN")} dòng). SASCO tự sinh SKU, áp dụng giá bán theo từng dòng và lưu liên kết ảnh để hiển thị. Mã sản phẩm đã tồn tại được bỏ qua.`}
       defaultDuplicate={ImportDuplicate.Skip} check={check} template={template}
       validCount={(r) => r.rows.length}
       applyLabel={(r) => `Thêm ${r.rows.length.toLocaleString("vi-VN")} sản phẩm`}

@@ -50,9 +50,5 @@ export class StorageService {
     await fs.promises.writeFile(filePath, file.buffer);
     return `/api/uploads/${folder}/${filename}`;
   }
-
-  async removeProductImage(uploadUrl: string): Promise<void> {
-    await fs.promises.rm(path.join(this.uploadRootDir, PRODUCT_IMAGE_FOLDER, path.posix.basename(uploadUrl)), { force: true });
-  }
 }
 

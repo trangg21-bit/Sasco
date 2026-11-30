@@ -1,20 +1,29 @@
 import { useState } from "react";
 import { LayoutGrid, Store, Warehouse } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { ConfirmDialog } from "@/components/common";
 import { WarehouseType } from "@/lib/admin-api";
 import { useWorkspace } from "./workspace";
 
 export function WorkspaceSelector() {
-  const { currentWarehouse, warehouses, leaveWorkspace, loading, saving, lockReason } = useWorkspace();
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const { warehouse, currentWarehouse, warehouses, setWarehouse, loading, saving, lockReason } = useWorkspace();
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState(warehouse);
 
   if (!loading && warehouses.length === 0) return null;
 
   const isStore = currentWarehouse?.type === WarehouseType.Store;
+  const canSwitch = !saving && !lockReason && selected !== warehouse && warehouses.some(w => w.id === selected);
 
   return (
-    <>
+    <Dialog open={open} onOpenChange={(nextOpen) => {
+      if (nextOpen) setSelected(warehouse);
+      setOpen(nextOpen);
+    }}>
       <div className="flex items-center gap-1.5 min-w-0">
         <div
           aria-label="Kho/cửa hàng làm việc"
@@ -39,15 +48,16 @@ export function WorkspaceSelector() {
         {!loading && warehouses.length > 1 && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <button
-                type="button"
-                disabled={saving || !!lockReason}
-                onClick={() => setConfirmOpen(true)}
-                aria-label="Đổi cửa hàng / kho làm việc"
-                className="grid size-9 shrink-0 place-items-center rounded-full border border-border/70 bg-background text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-              >
-                <LayoutGrid className="size-4" />
-              </button>
+              <DialogTrigger asChild>
+                <button
+                  type="button"
+                  disabled={saving || !!lockReason}
+                  aria-label="Đổi cửa hàng / kho làm việc"
+                  className="grid size-9 shrink-0 place-items-center rounded-full border border-border/70 bg-background text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                >
+                  <LayoutGrid className="size-4" />
+                </button>
+              </DialogTrigger>
             </TooltipTrigger>
             <TooltipContent side="bottom">
               <p className="text-xs">{lockReason || "Đổi cửa hàng / kho làm việc"}</p>
@@ -56,17 +66,36 @@ export function WorkspaceSelector() {
         )}
       </div>
 
-      <ConfirmDialog
-        open={confirmOpen}
-        title="Đổi kho/cửa hàng làm việc?"
-        description="Bạn sẽ quay về màn hình chọn cửa hàng / kho để chọn điểm làm việc mới. Hãy lưu các thay đổi trước khi chuyển."
-        confirmLabel="Đổi kho/cửa hàng"
-        onOpenChange={setConfirmOpen}
-        onConfirm={() => {
-          setConfirmOpen(false);
-          leaveWorkspace();
-        }}
-      />
-    </>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Đổi kho/cửa hàng làm việc</DialogTitle>
+          <DialogDescription>Hãy lưu các thay đổi đang nhập trước khi chuyển kho/cửa hàng.</DialogDescription>
+        </DialogHeader>
+        <RadioGroup
+          aria-label="Kho/cửa hàng muốn chuyển đến"
+          value={selected}
+          onValueChange={setSelected}
+          className="max-h-[50dvh] overflow-y-auto p-1"
+        >
+          {warehouses.map((location) => (
+            <label key={location.id} className="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 hover:bg-muted/60">
+              <RadioGroupItem value={location.id} />
+              <span className="min-w-0 break-words text-sm">
+                {location.name} <span className="text-muted-foreground">· {location.code}</span>
+              </span>
+            </label>
+          ))}
+        </RadioGroup>
+        <DialogFooter>
+          <DialogClose asChild><Button variant="outline">Hủy</Button></DialogClose>
+          <Button disabled={!canSwitch} onClick={() => {
+            setWarehouse(selected);
+            setOpen(false);
+          }}>
+            Đổi kho/cửa hàng
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

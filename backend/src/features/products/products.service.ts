@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { PoolClient } from "pg";
 import { SessionUser } from "../../admin/contracts";
 import { readSheetRows } from "../../common/excel";
-import { downloadProductImage } from "../../common/download-product-image";
 import { auditColumns, notDeleted, softDelete, softDeleteColumns, updateAudit } from "../../common/entities";
 import { likeContains, offsetOf, orderBy, Page } from "../../common/pagination";
 import { DatabaseService } from "../../database.service";
@@ -181,30 +180,14 @@ export class ProductsService {
   async importCommit(actor: SessionUser, rows: ImportProductInput[]): Promise<{ created: number; skusCreated: number }> {
     const codes = rows.map(r => r.code.toLowerCase());
     if (new Set(codes).size !== codes.length) throw new BadRequestException("Có mã sản phẩm trùng nhau trong danh sách.");
-    const uploaded = new Map<string, string>();
-    try {
+    return this.db.transaction(async client => {
+      let skusCreated = 0;
       for (const row of rows) {
-        if (!row.imageUrl || uploaded.has(row.imageUrl)) continue;
-        try {
-          const file = await downloadProductImage(row.imageUrl);
-          uploaded.set(row.imageUrl, await this.storage.uploadProductImage(file));
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Không tải được ảnh.";
-          throw new BadRequestException(`Ảnh sản phẩm ${row.code}: ${message}`);
-        }
+        const image = row.imageUrl ?? row.image ?? null;
+        skusCreated += (await this.insertOne(client, actor, { ...row, image }, row.salePrice)).skusCreated;
       }
-      return await this.db.transaction(async client => {
-        let skusCreated = 0;
-        for (const row of rows) {
-          const image = row.imageUrl ? uploaded.get(row.imageUrl) ?? null : row.image ?? null;
-          skusCreated += (await this.insertOne(client, actor, { ...row, image }, row.salePrice)).skusCreated;
-        }
-        return { created: rows.length, skusCreated };
-      });
-    } catch (error) {
-      await Promise.allSettled([...uploaded.values()].map(url => this.storage.removeProductImage(url)));
-      throw error;
-    }
+      return { created: rows.length, skusCreated };
+    });
   }
 
   importTemplate() { return buildProductImportTemplate(); }
