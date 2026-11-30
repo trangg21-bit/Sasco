@@ -5,11 +5,30 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { PRODUCT_STATUS_LABEL, PRODUCT_STATUS_MAP, PRODUCT_STATUS_TONE, ProductField } from "@/constants/product.constants";
 import { ATTRIBUTE_VALUE_SEPARATOR } from "@/constants/sku.constants";
 import { useProductDetail } from "@/hooks/product.hooks";
-import type { Product } from "@/types/product.types";
+import type { Product, ProductSku } from "@/types/product.types";
+import type { ProductAttribute } from "@/types/sku.types";
 import { ProductSkuManager } from "./ProductSkuManager";
 
 const formatVND = (v: number | null | undefined) =>
   v != null ? `${new Intl.NumberFormat("vi-VN").format(v)} ₫` : "Chưa có giá";
+
+function formatAttributePrice(attribute: ProductAttribute, skus: ProductSku[] = []) {
+  if (attribute.price != null) return formatVND(attribute.price);
+
+  const name = attribute.name.trim().toLowerCase();
+  const values = new Set(attribute.values.map((value) => value.trim()));
+  const prices = skus.flatMap((sku) => {
+    const matches = Object.entries(sku.attributes).some(
+      ([key, value]) => key.trim().toLowerCase() === name && values.has(value),
+    );
+    return matches && sku.price != null ? [Number(sku.price)] : [];
+  });
+  if (prices.length === 0) return formatVND(null);
+
+  const lowest = Math.min(...prices);
+  const highest = Math.max(...prices);
+  return lowest === highest ? formatVND(lowest) : `${formatVND(lowest)} – ${formatVND(highest)}`;
+}
 
 const attributeColumns: ViewField[] = [
   { key: "name", label: "Đặc tính" },
@@ -103,7 +122,7 @@ export function ProductDetail({ product, onClose, actions }: {
     attributes: current.attributes.map((a) => ({
       name: a.name,
       valuesText: a.values.join(`${ATTRIBUTE_VALUE_SEPARATOR} `),
-      priceText: formatVND(a.price),
+      priceText: formatAttributePrice(a, current.skus),
     })),
   };
   const tabs: ViewTab[] = [

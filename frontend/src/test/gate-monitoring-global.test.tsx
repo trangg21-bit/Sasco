@@ -55,7 +55,7 @@ function NavigationHarness() {
 }
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-beforeEach(() => { vi.mocked(api).mockReset(); vi.mocked(gateAlarm.start).mockClear(); });
+beforeEach(() => { vi.mocked(api).mockReset(); vi.mocked(gateAlarm.start).mockClear(); vi.mocked(gateAlarm.stop).mockClear(); });
 
 it("coalesces UI updates without losing frames or duplicate read counts",async()=>{
   let controller!:ReadableStreamDefaultController<Uint8Array>;
@@ -134,6 +134,15 @@ it("keeps the serial stream open across pages and shows a dismissible, non-modal
   fireEvent.click(screen.getByRole("button", { name: "Cảnh báo (1)" }));
   expect(screen.getByRole("region", { name: "Cảnh báo an ninh cổng ra" })).toBeInTheDocument();
   expect(api).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Đóng nhắc nhở cảnh báo" }));
+  vi.setSystemTime(Date.now() + 31_000);
+  try {
+    await act(async () => { controller.enqueue(new TextEncoder().encode(">T3000E280689400005022BDC3494C\r\n")); });
+    expect(await screen.findByRole("region", { name: "Cảnh báo an ninh cổng ra" })).toBeInTheDocument();
+    expect(gateAlarm.start).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
   view.unmount();
   await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
 });
@@ -176,13 +185,18 @@ it("keeps pending alerts visible, updates repeated reads and appends detections 
   Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
   const epcs = ["E280689400005022BDC3494C", "E280689400005022BDC3494D", "E280689400005022BDC3494E"];
   const makeAlert = (epc: string) => ({ id: epc, epc, warehouseId: "wh-1", gateName: "Cổng chính - Cửa hàng T2", productName: `Hàng ${epc}`, readCount: 1, lastReadAt: new Date().toISOString(), resolutionStatus: RfidGateResolutionStatus.Open });
+  const resolvedEpcs = new Set<string>();
   vi.mocked(api).mockImplementation(async (route, _method, body) => {
     if (route === ApiRoute.RfidGateVerify) {
       const epc = (body as { epc: string }).epc;
-      return { status: RfidGateStatus.Unpaid, shouldAlarm: true, message: "Hàng chưa thanh toán", tag: null, alert: makeAlert(epc) };
+      const alert = makeAlert(epc);
+      if (resolvedEpcs.has(epc)) alert.id = `${epc}-new`;
+      return { status: RfidGateStatus.Unpaid, shouldAlarm: true, message: "Hàng chưa thanh toán", tag: null, alert };
     }
     const epc = route.slice(route.lastIndexOf("/") + 1);
-    return { ...makeAlert(epc), resolutionStatus: (body as { resolutionStatus: RfidGateResolutionStatus }).resolutionStatus };
+    const { resolutionStatus } = body as { resolutionStatus: RfidGateResolutionStatus };
+    if (resolutionStatus === RfidGateResolutionStatus.Resolved) resolvedEpcs.add(epc);
+    return { ...makeAlert(epc), resolutionStatus };
   });
   const send = async (epc: string) => {
     await act(async () => { controller.enqueue(new TextEncoder().encode(`>T3000${epc}\r\n`)); });
@@ -209,6 +223,7 @@ it("keeps pending alerts visible, updates repeated reads and appends detections 
   await send(epcs[2]!);
   fireEvent.click(screen.getByRole("button", { name: "Xác nhận đóng cảnh báo" }));
   await screen.findByRole("region", { name: "Cảnh báo an ninh cổng ra" });
+  expect(gateAlarm.stop).toHaveBeenCalledOnce();
   expect(screen.queryByText(`Hàng ${epcs[0]}`)).not.toBeInTheDocument();
   expect(screen.getAllByRole("article")).toHaveLength(2);
   for (const epc of [epcs[2], epcs[1]]) {
@@ -218,6 +233,10 @@ it("keeps pending alerts visible, updates repeated reads and appends detections 
     await waitFor(() => expect(screen.queryByText(`Hàng ${epc}`)).not.toBeInTheDocument());
   }
   await waitFor(() => expect(screen.queryByRole("region", { name: "Cảnh báo an ninh cổng ra" })).not.toBeInTheDocument());
+  expect(gateAlarm.stop).toHaveBeenCalledTimes(3);
+  await send(epcs[0]!);
+  expect(await screen.findByText(`Hàng ${epcs[0]}`)).toBeInTheDocument();
+  expect(gateAlarm.start).toHaveBeenCalledTimes(4);
   view.unmount();
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
 });

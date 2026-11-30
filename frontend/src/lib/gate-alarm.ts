@@ -49,17 +49,21 @@ class GateAlarmAudio {
     const gain = ctx.createGain();
 
     const startAt = ctx.currentTime;
-    const beepCount = 3;
-    const intervalSeconds = 0.18;
-    const durationSeconds = 0.09;
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(700, startAt);
-    gain.gain.setValueAtTime(0, startAt);
-    for (let index = 0; index < beepCount; index++) {
-      const beepAt = startAt + index * intervalSeconds;
-      gain.gain.setValueAtTime(0, beepAt);
-      gain.gain.linearRampToValueAtTime(0.07, beepAt + 0.012);
-      gain.gain.linearRampToValueAtTime(0, beepAt + durationSeconds);
+    const pairCount = 8;
+    const pairIntervalSeconds = 1.08;
+    const secondBeepOffsetSeconds = 0.25;
+    const beepDurationSeconds = 0.18;
+    osc.type = "square";
+    osc.frequency.setValueAtTime(1150, startAt);
+    for (let pair = 0; pair < pairCount; pair++) {
+      const pairAt = startAt + pair * pairIntervalSeconds;
+      for (const offset of [0, secondBeepOffsetSeconds]) {
+        const beepAt = pairAt + offset;
+        gain.gain.setValueAtTime(0, beepAt);
+        gain.gain.linearRampToValueAtTime(0.09, beepAt + 0.008);
+        gain.gain.setValueAtTime(0.09, beepAt + beepDurationSeconds - 0.012);
+        gain.gain.linearRampToValueAtTime(0, beepAt + beepDurationSeconds);
+      }
     }
 
     osc.connect(gain);
@@ -71,7 +75,8 @@ class GateAlarmAudio {
       if (this.oscillator === osc) this.oscillator = null;
     };
     osc.start(startAt);
-    osc.stop(startAt + (beepCount - 1) * intervalSeconds + durationSeconds);
+    const lastBeepAt = startAt + (pairCount - 1) * pairIntervalSeconds + secondBeepOffsetSeconds;
+    osc.stop(lastBeepAt + beepDurationSeconds);
   }
 
   /**

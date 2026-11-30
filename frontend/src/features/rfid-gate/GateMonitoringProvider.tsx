@@ -24,6 +24,12 @@ import { RealtimeTopic } from "@/constants/realtime.constants";
 
 const GATE_VERIFY_INTERVAL_MS = 30_000;
 const GATE_UI_INTERVAL_MS = 200;
+const DEFAULT_GATE_NAME = "Cổng chính";
+
+function gateReadKey(warehouseId: string, gateName: string, epc: string) {
+  return `${warehouseId}:${gateName}:${epc}`;
+}
+
 function useGateMonitorState() {
   const lastVerify = useRef(new Map<string, number>());
   const [capturingEpcs, setCapturingEpcs] = useState(false);
@@ -67,6 +73,7 @@ function useGateMonitorState() {
 
   // Danh sách cảnh báo đỏ chưa xử lý trong phiên
   const [activeAlerts, setActiveAlerts] = useState<RfidGateAlertView[]>([]);
+  const [popupOpen, setPopupOpen] = useState(false);
 
   // Hộp thoại xử lý cảnh báo
   const [resolvingAlert, setResolvingAlert] = useState<RfidGateAlertView | null>(null);
@@ -127,11 +134,12 @@ function useGateMonitorState() {
         return;
       }
 
-      const key = `${selectedWarehouseId}:${gateName}:${epc}`;
+      const readGateName = gateName.trim() || DEFAULT_GATE_NAME;
+      const key = gateReadKey(selectedWarehouseId, readGateName, epc);
       const previous = lastVerify.current.get(key);
       if (inFlight.current.has(key) || (previous !== undefined && now.getTime() - previous < GATE_VERIFY_INTERVAL_MS)) {
         const pending = duplicateReads.current.get(epc);
-        duplicateReads.current.set(epc, {count:(pending?.count ?? 0)+1,lastSeenAt:now,rawFrame:report.raw,warehouseId:selectedWarehouseId,gateName:gateName.trim()});
+        duplicateReads.current.set(epc, {count:(pending?.count ?? 0)+1,lastSeenAt:now,rawFrame:report.raw,warehouseId:selectedWarehouseId,gateName:readGateName});
         if (duplicateTimer.current === null) duplicateTimer.current = setTimeout(() => {
           duplicateTimer.current = null;
           const updates = duplicateReads.current;
@@ -159,7 +167,7 @@ function useGateMonitorState() {
           HttpMethod.Post,
           {
             warehouseId: selectedWarehouseId,
-            gateName: gateName.trim() || "Cổng chính",
+            gateName: readGateName,
             epc,
             rawFrame: report.raw,
           },
@@ -192,17 +200,19 @@ function useGateMonitorState() {
         setReadItems((prev) => [newItem, ...prev.filter((p) => p.epc !== epc)]);
 
         if (res.shouldAlarm) {
-          gateAlarm.start();
-          if (res.alert) {
+          const { alert } = res;
+          if (alert && alert.resolutionStatus !== RfidGateResolutionStatus.Resolved) {
             setActiveAlerts((prev) => {
-              const existing = prev.find((a) => a.id === res.alert!.id);
+              const existing = prev.find((a) => a.id === alert.id);
               const nextAlert = existing
-                ? { ...res.alert!, readCount: Math.max(res.alert!.readCount, existing.readCount + 1) }
-                : res.alert!;
+                ? { ...alert, readCount: Math.max(alert.readCount, existing.readCount + 1) }
+                : alert;
               return existing
                 ? prev.map((a) => (a.id === nextAlert.id ? nextAlert : a))
                 : [nextAlert, ...prev];
             });
+            setPopupOpen(true);
+            gateAlarm.start();
           }
 
         } else {
@@ -300,6 +310,8 @@ function useGateMonitorState() {
 
   // Khi đóng thành công cảnh báo từ hộp thoại
   function handleAlertResolved(updated: RfidGateAlertView) {
+    gateAlarm.stop();
+    lastVerify.current.delete(gateReadKey(updated.warehouseId, updated.gateName, updated.epc));
     setActiveAlerts((prev) => prev.filter((item) => item.id !== updated.id));
   }
 
@@ -309,21 +321,20 @@ function useGateMonitorState() {
     toast.info(muted ? "Đã tắt âm thanh cảnh báo." : "Đã bật âm thanh cảnh báo.");
   }
 
-  return { captureEpcs, capturingEpcs, canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, snapshotItem, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, rawHexPreview, lastReceivedAt, frameCount, baudRate, setBaudRate, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
+  return { captureEpcs, capturingEpcs, canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, popupOpen, setPopupOpen, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, snapshotItem, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, rawHexPreview, lastReceivedAt, frameCount, baudRate, setBaudRate, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
 }
 
 export type GateMonitoringValue = ReturnType<typeof useGateMonitorState>;
 
 export function GateMonitoringProvider({ children }: { children: ReactNode }) {
   const monitor = useGateMonitorState();
-  const { activeAlerts } = monitor;
-  const [popupOpen, setPopupOpen] = useState(false);
+  const { activeAlerts, popupOpen, setPopupOpen } = monitor;
   const previousAlertIds = useRef(new Set<string>());
   useEffect(() => {
     if (activeAlerts.length === 0) setPopupOpen(false);
     else if (activeAlerts.some((alert) => !previousAlertIds.current.has(alert.id))) setPopupOpen(true);
     previousAlertIds.current = new Set(activeAlerts.map((alert) => alert.id));
-  }, [activeAlerts]);
+  }, [activeAlerts, setPopupOpen]);
   return (
     <GateMonitoringContext.Provider value={monitor}>
       {children}
