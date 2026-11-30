@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hàng tự khai báo — kịch bản trình diễn RFID travel retail</title>
+<title>Hàng tự nhận diện — kịch bản trình diễn RFID travel retail</title>
 <style>
 /* TOKENS */
 :root{
@@ -145,10 +145,11 @@ a{color:inherit;text-decoration:none}
 
 /* CLOSING */
 .closing{padding-block:clamp(56px,7vw,96px)}
-.statement{max-width:22ch;font:600 var(--fs-display)/1.32 var(--font-display);text-wrap:balance}
+.statement{max-width:22ch;font:600 var(--fs-display)/1.36 var(--font-display);text-wrap:balance}
 .statement em{font-style:normal;color:var(--accent)}
 .closing-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end;margin-top:clamp(28px,4vw,48px);padding-top:20px;border-top:1px dashed var(--line)}
 .closing-note{color:var(--ink-2);font-size:var(--fs-base);max-width:44ch}
+.disclose{margin:26px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:var(--fs-xs);line-height:1.65;color:var(--ink-2);max-width:78ch}
 .foot{display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between;margin-top:36px;font-size:var(--fs-xs);color:var(--ink-2)}
 
 /* SCENE PRIMITIVES */
@@ -291,7 +292,7 @@ a{color:inherit;text-decoration:none}
   <div class="shell cover-grid">
     <div class="rise">
       <p class="kicker">Kịch bản trình diễn nội bộ</p>
-      <h1 class="display">Hàng tự khai báo.<br>Người chỉ cần bán.</h1>
+      <h1 class="display">Hàng tự nhận diện.<br>Người chỉ cần bán.</h1>
       <p class="lede-cover">Một món hàng đi qua năm chặng vận hành — từ kho, lên kệ, vào tay khách, qua quầy thu ngân, qua ca trực — và không chặng nào phải quét từng món. Đây là kịch bản vận hành của cửa hàng RFID.</p>
       <div class="chips">
         <span class="chip"><i></i>Năm chặng vận hành</span>
@@ -375,7 +376,7 @@ a{color:inherit;text-decoration:none}
     <a class="it" href="#c2"><b>02</b><span>Định danh</span><em>Hộ chiếu → phiên mua</em></a>
     <a class="it" href="#c3"><b>03</b><span>Thanh toán</span><em>Một chạm → trừ kệ</em></a>
     <a class="it" href="#c4"><b>04</b><span>Báo động</span><em>Cổng đọc → 15 giây</em></a>
-    <a class="it" href="#c5"><b>05</b><span>Giao ca</span><em>Đối soát → ca mới</em></a>
+    <a class="it" href="#c5"><b>05</b><span>Giao ca</span><em>Đối chiếu → ca mới</em></a>
     <a class="it" href="#c6"><b>06</b><span>Điểm tựa</span><em>Tổng kết</em></a>
   </div>
 </nav>
@@ -388,14 +389,14 @@ a{color:inherit;text-decoration:none}
         <div class="reveal">
           <p class="leg-no"><b>Chặng 01</b> Chuẩn bị</p>
           <h2 class="leg-title">Hàng vào kệ. Sổ kho tự khớp.</h2>
-          <p class="leg-lede">Mỗi món hàng mang một mã EPC duy nhất. Quét một lượt ở kho, hệ thống biết món nào đã được đưa lên khu kệ nào — trước khi tấm biển mở cửa được bật lên.</p>
+          <p class="leg-lede">Mỗi món hàng mang một mã EPC duy nhất. Quét một lượt ở kho, hệ thống ghi nhận từng mã đã được đưa lên khu vực nào — trước khi cửa hàng mở bán.</p>
         </div>
         <div class="leg-side reveal">
           <ol class="flow">
             <li><span class="n">1</span><div><strong>Đối chiếu danh mục</strong><p>Hàng hiện có trong kho được đối chiếu với danh mục trước khi xuất ra kệ.</p></div></li>
             <li><span class="n">2</span><div><strong>Quét mã sản phẩm</strong><p>Một lượt quét đọc cả thùng hàng; từng mã vào sổ, không nhập tay.</p></div></li>
-            <li><span class="n">3</span><div><strong>Đẩy lên quầy kệ</strong><p>Mỗi mã được gán vào một khu kệ khi đẩy hàng lên; kệ và sổ kho nói cùng một câu.</p></div></li>
-            <li><span class="n">4</span><div><strong>Mở cửa bán hàng</strong><p>Tồn kho hiển thị theo thời gian thực ngay từ món đầu tiên.</p></div></li>
+            <li><span class="n">3</span><div><strong>Đẩy lên quầy kệ</strong><p>Nhân viên gán từng mã EPC vào khu vực bán khi đẩy hàng lên; kệ và sổ kho dùng chung một số liệu.</p></div></li>
+            <li><span class="n">4</span><div><strong>Mở cửa bán hàng</strong><p>Tồn kho cập nhật theo từng lượt đọc, có số ngay từ món đầu tiên.</p></div></li>
           </ol>
         </div>
       </div>
@@ -499,8 +500,8 @@ a{color:inherit;text-decoration:none}
         <summary>Điều gì diễn ra phía sau</summary>
         <ul>
           <li>Mỗi thẻ RFID gắn trên một sản phẩm vật lý, mang mã EPC duy nhất và thuộc đúng một SKU.</li>
-          <li>Đầu đọc cầm tay đọc đồng thời nhiều thẻ trong một lượt, đối chiếu với danh mục và vị trí kệ.</li>
-          <li>Tồn đầu kỳ, tồn hiện tại và khu kệ trưng bày được ghi nhận trước khi cửa hàng mở.</li>
+          <li>Đầu đọc nhận danh sách EPC theo lượt, đối chiếu với danh mục và khu vực đã khai báo.</li>
+          <li>Tồn đầu ca, tồn hiện tại và khu vực trưng bày được ghi nhận trước khi cửa hàng mở.</li>
         </ul>
       </details>
     </div>
@@ -513,7 +514,7 @@ a{color:inherit;text-decoration:none}
         <div class="reveal">
           <p class="leg-no"><b>Chặng 02</b> Định danh</p>
           <h2 class="leg-title">Khách đến. Phiên mua mở trong một nhịp.</h2>
-          <p class="leg-lede">Quét hộ chiếu hoặc boarding pass, hệ thống đối chiếu và mở phiên mua hàng miễn thuế. Không nhập liệu, không chờ giấy tờ, không một câu hỏi thừa.</p>
+          <p class="leg-lede">Quét hộ chiếu hoặc boarding pass, hệ thống đối chiếu và mở phiên mua hàng miễn thuế. Không chờ giấy tờ, không một câu hỏi thừa.</p>
         </div>
         <div class="leg-side reveal">
           <dl class="facts">
@@ -589,7 +590,7 @@ a{color:inherit;text-decoration:none}
         </svg>
         <figcaption class="stage-cap">
           <span>Định danh một lần cho cả lượt mua.</span>
-          <span>Điều kiện và hạn mức được kiểm tra ngay khi mở phiên.</span>
+          <span>Điều kiện mua được kiểm tra ngay khi mở phiên.</span>
         </figcaption>
       </figure>
 
@@ -597,8 +598,9 @@ a{color:inherit;text-decoration:none}
         <summary>Điều gì diễn ra phía sau</summary>
         <ul>
           <li>Thông tin hộ chiếu/boarding pass được đọc, đối chiếu họ tên và hạn giấy tờ.</li>
-          <li>Hệ thống xác định khách xuất cảnh hay quá cảnh, áp điều kiện và hạn mức mua tương ứng.</li>
-          <li>Chỉ các trường thật sự cần cho giao dịch được lưu, có phân quyền và thời hạn truy cập.</li>
+          <li>Hệ thống xác định khách xuất cảnh hay quá cảnh, áp điều kiện mua và hạn mức theo cấu hình đã chốt.</li>
+          <li>Chỉ các trường thật sự cần cho giao dịch được lưu, kèm phân quyền truy cập theo vai trò.</li>
+          <li>Khi thiết bị chưa đọc được, thu ngân nhập tay để không chặn giao dịch.</li>
         </ul>
       </details>
     </div>
@@ -611,12 +613,12 @@ a{color:inherit;text-decoration:none}
         <div class="reveal">
           <p class="leg-no"><b>Chặng 03</b> Chọn hàng &amp; thanh toán</p>
           <h2 class="leg-title">Khách chọn hàng. Quầy kệ tự trừ.</h2>
-          <p class="leg-lede">Mỗi món khách cầm đã mang sẵn một mã EPC. Thanh toán một chạm là đủ để chốt đơn: mã hàng và số lượng trên kệ cập nhật ngay — không quét lại, không đối chiếu sau ca.</p>
+          <p class="leg-lede">Mỗi món khách cầm đã mang sẵn một mã EPC. Thanh toán một chạm là đủ để chốt đơn: mã hàng và số lượng trên kệ cập nhật ngay khi thanh toán thành công — không phải quét lại từng món.</p>
         </div>
         <div class="leg-side reveal">
           <dl class="facts">
-            <div><dt>Giỏ hàng</dt><dd>Chính là món khách đang cầm</dd></div>
-            <div><dt>Tồn kệ</dt><dd>Trừ theo từng mã, ngay khi tiền về</dd></div>
+            <div><dt>Giỏ hàng</dt><dd>Những món khách đang cầm trong tay</dd></div>
+            <div><dt>Tồn kho</dt><dd>Trừ theo từng mã EPC khi thanh toán thành công</dd></div>
             <div><dt>Quầy thu ngân</dt><dd>Một điểm chạm, không quét từng món</dd></div>
           </dl>
         </div>
@@ -731,7 +733,7 @@ a{color:inherit;text-decoration:none}
         </svg>
         <figcaption class="stage-cap">
           <span>Trừ tồn theo từng mã, ngay tại thời điểm thanh toán.</span>
-          <span>Không có bước đối chiếu nào bị bỏ sót về sau.</span>
+          <span>Đối chiếu cuối ca vẫn diễn ra, nhưng để xác nhận chứ không phải dò lại.</span>
         </figcaption>
       </figure>
 
@@ -752,8 +754,8 @@ a{color:inherit;text-decoration:none}
       <div class="leg-head">
         <div class="reveal">
           <p class="leg-no"><b>Chặng 04</b> Ngoại lệ</p>
-          <h2 class="leg-title">Một món đi nhầm. Mười lăm giây làm chứng.</h2>
-          <p class="leg-lede">Cổng đọc tại khu vực thanh toán nhận ra món chưa thanh toán ngay khi khách bước qua. Báo động tại chỗ, và camera tự cắt lại 15 giây quanh thời điểm đó — bằng chứng có trước khi câu hỏi được đặt ra.</p>
+          <h2 class="leg-title">Một món chưa trả tiền qua cổng. Mười lăm giây làm chứng.</h2>
+          <p class="leg-lede">Cổng đọc tại khu vực thanh toán nhận ra món chưa thanh toán ngay khi khách bước qua. Báo động tại chỗ, và camera tự cắt lại 15 giây quanh thời điểm đó — có bằng chứng ngay khi cần giải trình.</p>
         </div>
         <div class="leg-side reveal">
           <dl class="facts">
@@ -830,7 +832,7 @@ a{color:inherit;text-decoration:none}
         </svg>
         <figcaption class="stage-cap">
           <span>Báo động và bằng chứng đến cùng một lúc.</span>
-          <span>Khách hợp tác được ghi nhận; khách khác không bị chặn dòng.</span>
+          <span>Nhân viên tiếp cận tại chỗ; khách khác vẫn đi qua bình thường.</span>
         </figcaption>
       </figure>
 
@@ -839,7 +841,7 @@ a{color:inherit;text-decoration:none}
         <ul>
           <li>Cổng đọc đối chiếu tập EPC đi qua với danh sách tem đã thanh toán của phiên hiện tại.</li>
           <li>Sự kiện báo động kèm mốc thời gian được ghi lại, làm điểm neo cho việc trích xuất hình ảnh.</li>
-          <li>Đoạn 15 giây được cắt tự động và lưu cùng biên bản xử lý để tra cứu về sau.</li>
+          <li>Phương án: đoạn 15 giây được cắt tự động quanh mốc báo động và lưu cùng biên bản xử lý.</li>
         </ul>
       </details>
     </div>
@@ -851,26 +853,26 @@ a{color:inherit;text-decoration:none}
       <div class="leg-head">
         <div class="reveal">
           <p class="leg-no"><b>Chặng 05</b> Giao ca</p>
-          <h2 class="leg-title">Đổi ca trong vài phút. Không một lần đếm tay.</h2>
-          <p class="leg-lede">Kết ca, RFID đọc lại toàn bộ kệ và đối soát với sổ bán hàng. Hai người bàn giao trên cùng một bản số; chênh lệch — nếu có — hiện ra trước khi ký, và ca sau vào việc ngay.</p>
+          <h2 class="leg-title">Đổi ca trong vài phút. Không phải đếm từng món.</h2>
+          <p class="leg-lede">Kết ca, RFID đọc lại toàn bộ kệ và đối chiếu với sổ bán hàng. Hai người bàn giao trên cùng một bản số; chênh lệch — nếu có — hiện ra trước khi ký, và ca sau vào việc ngay.</p>
         </div>
         <div class="leg-side reveal">
           <dl class="facts">
-            <div><dt>Đối soát</dt><dd>Một lượt đọc toàn bộ kệ</dd></div>
-            <div><dt>Bàn giao</dt><dd>Trên một bản số, có biên bản</dd></div>
+            <div><dt>Đối chiếu</dt><dd>Một lượt đọc toàn bộ kệ</dd></div>
+            <div><dt>Chốt tồn &amp; giao ca</dt><dd>Trên một bản số, có biên bản</dd></div>
             <div><dt>Ca sau</dt><dd>Nhận đúng tồn, bán tiếp ngay</dd></div>
           </dl>
         </div>
       </div>
 
       <figure class="stage reveal">
-        <div class="stage-bar"><span>Sơ đồ chặng 05 · đối soát tự động → hai bên xác nhận → chốt ca</span><span class="live"><i></i>Mô phỏng</span></div>
+        <div class="stage-bar"><span>Sơ đồ chặng 05 · đối chiếu tự động → hai bên xác nhận → chốt ca</span><span class="live"><i></i>Mô phỏng</span></div>
         <svg class="scene" viewBox="0 0 960 430" role="img" aria-labelledby="s5t">
-          <title id="s5t">Minh họa: bảng bàn giao ca với hai ca trực, các dòng đối soát tự động khớp và con dấu hoàn tất.</title>
+          <title id="s5t">Minh họa: bảng bàn giao ca với hai ca trực, các dòng đối chiếu tự động khớp và con dấu hoàn tất.</title>
           <!-- card -->
           <rect x="252" y="36" width="456" height="360" rx="20" class="box"></rect>
           <text x="278" y="72" class="lbl">Bàn giao ca</text>
-          <text x="278" y="98" class="sub">Đối soát bằng RFID, không đếm tay</text>
+          <text x="278" y="98" class="sub">Đối chiếu bằng RFID, đếm bằng một lượt đọc</text>
           <!-- shift chips -->
           <rect x="278" y="114" width="180" height="56" rx="12" class="sunk"></rect>
           <circle cx="304" cy="142" r="16" fill="var(--accent)"></circle>
@@ -886,7 +888,7 @@ a{color:inherit;text-decoration:none}
           <!-- rows -->
           <g>
             <rect x="278" y="184" width="404" height="40" rx="10" class="soft"></rect>
-            <text x="296" y="209" font-size="16" fill="var(--ink)">Kệ A · đối soát</text>
+            <text x="296" y="209" font-size="16" fill="var(--ink)">Kệ A · đối chiếu</text>
             <text x="662" y="209" text-anchor="end" font-size="16" font-weight="600" fill="var(--ok)">khớp</text>
             <g class="tb tick1">
               <circle cx="638" cy="204" r="11" fill="var(--ok)"></circle>
@@ -895,7 +897,7 @@ a{color:inherit;text-decoration:none}
           </g>
           <g>
             <rect x="278" y="232" width="404" height="40" rx="10" class="soft"></rect>
-            <text x="296" y="257" font-size="16" fill="var(--ink)">Kệ B · đối soát</text>
+            <text x="296" y="257" font-size="16" fill="var(--ink)">Kệ B · đối chiếu</text>
             <text x="662" y="257" text-anchor="end" font-size="16" font-weight="600" fill="var(--ok)">khớp</text>
             <g class="tb tick2">
               <circle cx="638" cy="252" r="11" fill="var(--ok)"></circle>
@@ -922,12 +924,12 @@ a{color:inherit;text-decoration:none}
           <circle cx="120" cy="215" r="58" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="70 294" stroke-linecap="round"></circle>
           <path d="M120 215V181M120 215l24 14" class="accstroke" stroke-width="2.5"></path>
           <text x="120" y="300" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">vài phút</text>
-          <text x="120" y="322" text-anchor="middle" class="tiny">thay vì đếm tay</text>
+          <text x="120" y="322" text-anchor="middle" class="tiny">thay vì đếm từng món</text>
           <!-- right chips -->
           <g>
             <rect x="756" y="132" width="164" height="44" rx="22" class="box"></rect>
             <circle cx="778" cy="154" r="6" class="okdot"></circle>
-            <text x="792" y="160" font-size="16" fill="var(--ink)">Không đếm tay</text>
+            <text x="792" y="160" font-size="16" fill="var(--ink)">Đếm một lượt</text>
           </g>
           <g>
             <rect x="756" y="188" width="164" height="44" rx="22" class="box"></rect>
@@ -962,15 +964,15 @@ a{color:inherit;text-decoration:none}
     <div class="shell">
       <div class="leg-head">
         <div class="reveal">
-          <p class="leg-no"><b>Chặng 06</b> Tổng kết</p>
-          <h2 class="leg-title">Bốn điểm tựa của một cửa hàng không ma sát.</h2>
-          <p class="leg-lede">RFID không chỉ thay cái máy quét. Nó thay cách cửa hàng nhìn hàng hóa của mình — từng món, từng giây, từng ca.</p>
+          <p class="leg-no"><b>Tổng kết</b> Điểm tựa</p>
+          <h2 class="leg-title">Bốn điểm tựa của một cửa hàng vận hành liền mạch.</h2>
+          <p class="leg-lede">RFID không chỉ thay cái máy quét. Nó thay cách cửa hàng nhìn hàng hóa của mình — từng món, mỗi lượt đọc, mỗi ca.</p>
         </div>
         <div class="leg-side reveal">
           <dl class="facts">
             <div><dt>Khách</dt><dd>Không xếp hàng, không chờ quét</dd></div>
             <div><dt>Nhân viên</dt><dd>Không đếm, không nhập liệu</dd></div>
-            <div><dt>Quản lý</dt><dd>Tồn kho và ca trực trên một bản số</dd></div>
+            <div><dt>Quản lý</dt><dd>Tồn kho và ca trực trên một nguồn số liệu duy nhất</dd></div>
           </dl>
         </div>
       </div>
@@ -1005,11 +1007,11 @@ a{color:inherit;text-decoration:none}
           </thead>
           <tbody>
             <tr><td>Nhập kho &amp; lên kệ</td><td>Ghi sổ, dán nhãn, đối chiếu tay</td><td class="now">Một lượt quét, danh mục tự khớp</td></tr>
-            <tr><td>Bán hàng</td><td>Quét từng mã vạch</td><td class="now">Cổng đọc nhận cả giỏ hàng</td></tr>
+            <tr><td>Bán hàng</td><td>Quét từng mã vạch</td><td class="now">Đầu đọc nhận cả giỏ hàng trong một lượt</td></tr>
             <tr><td>Trừ tồn</td><td>Cập nhật sau ca</td><td class="now">Trừ ngay khi thanh toán</td></tr>
-            <tr><td>Kiểm kê</td><td>Đếm tay từng món</td><td class="now">Đọc lại toàn kệ bằng sóng</td></tr>
+            <tr><td>Kiểm kê</td><td>Đếm tay từng món</td><td class="now">Một lượt đọc toàn bộ kệ</td></tr>
             <tr><td>Giao ca</td><td>Đếm, đối chiếu, ký giấy</td><td class="now">Bàn giao trên một bản số</td></tr>
-            <tr><td>Truy vết</td><td>Tìm camera bằng tay</td><td class="now">Cắt sẵn 15 giây quanh sự kiện</td></tr>
+            <tr><td>Truy vết</td><td>Tra cứu hình ảnh thủ công</td><td class="now">Cắt sẵn 15 giây quanh sự kiện</td></tr>
           </tbody>
         </table>
       </div>
@@ -1019,11 +1021,12 @@ a{color:inherit;text-decoration:none}
 
 <footer class="closing band-ink">
   <div class="shell">
-    <p class="statement">Khi hàng hóa tự khai báo, con người quay về việc quan trọng nhất: <em>bán hàng và chăm khách.</em></p>
+    <p class="statement">Khi mỗi món hàng tự nhận diện, con người quay về việc quan trọng nhất: <em>bán hàng và chăm sóc khách hàng.</em></p>
     <div class="closing-row">
       <p class="closing-note">Năm chặng vận hành, một dòng chảy. Từ kho đến tay khách, từ ca này sang ca khác — không một lần quét từng món.</p>
       <p class="closing-note">SASCO Travel Retail · Kịch bản trình diễn RFID</p>
     </div>
+    <p class="disclose">Đã triển khai: quản lý hàng hóa theo EPC, kiểm kê, đối chiếu và chốt tồn – giao ca. Theo phương án khi tích hợp thiết bị: bán hàng tại quầy, cổng đọc tại khu vực thanh toán, camera cắt 15 giây và cổng thanh toán thật.</p>
     <div class="foot">
       <span>Hình minh họa dựng bằng SVG cho mục đích trình diễn; số liệu trên màn hình là ví dụ.</span>
       <span>Bản trình diễn nội bộ · tháng 11 năm 2026</span>
