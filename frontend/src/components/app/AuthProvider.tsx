@@ -418,8 +418,8 @@ function LoginScreen({
                 <p className="text-xs text-slate-500">Chưa có tài khoản hoặc quên mật khẩu?</p>
                 <p className="mt-1 text-sm font-semibold text-slate-700">
                   Liên hệ quản trị viên:{" "}
-                  <a href="tel:02838488777" className="font-bold text-[#0B448C] hover:underline">
-                    (028) 3848 8777
+                  <a href="tel:19001819" className="font-bold text-[#0B448C] hover:underline">
+                    19001819
                   </a>
                 </p>
               </div>
@@ -455,7 +455,7 @@ function LoginScreen({
                   href="tel:02838488777"
                   className="font-bold text-[#0B448C] hover:underline"
                 >
-                  (028) 3848 8777
+                  19001819
                 </a>
               </div>
               <div className="flex items-center gap-2.5">
@@ -542,8 +542,8 @@ function LoginPasswordInput({
 
 const fallbackAuthContext: AuthContextValue = {
   user: null,
-  refresh: async () => {},
-  logout: async () => {},
+  refresh: async () => { },
+  logout: async () => { },
   can: () => false,
 };
 
