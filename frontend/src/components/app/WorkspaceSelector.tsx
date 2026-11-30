@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LayoutGrid, Store, Warehouse } from "lucide-react";
+import { ChevronsUpDown, Store, Warehouse } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
@@ -24,7 +24,33 @@ export function WorkspaceSelector() {
       if (nextOpen) setSelected(warehouse);
       setOpen(nextOpen);
     }}>
-      <div className="flex items-center gap-1.5 min-w-0">
+      {!loading && warehouses.length > 1 ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DialogTrigger asChild>
+              <button
+                type="button"
+                disabled={saving || !!lockReason}
+                aria-label="Đổi cửa hàng / kho làm việc"
+                className="flex h-9 max-w-[min(32vw,300px)] min-w-0 cursor-pointer items-center gap-2 rounded-full border border-border/70 bg-background px-3.5 text-xs font-semibold text-foreground shadow-2xs transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+              >
+                {isStore ? (
+                  <Store className="size-4 shrink-0 text-primary" />
+                ) : (
+                  <Warehouse className="size-4 shrink-0 text-primary" />
+                )}
+                <span aria-label="Kho/cửa hàng làm việc" className="truncate">
+                  {currentWarehouse?.name ?? "Chưa chọn kho/cửa hàng"}
+                </span>
+                <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
+              </button>
+            </DialogTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            <p className="text-xs">{lockReason || "Đổi cửa hàng / kho làm việc"}</p>
+          </TooltipContent>
+        </Tooltip>
+      ) : (
         <div
           aria-label="Kho/cửa hàng làm việc"
           title={
@@ -44,27 +70,7 @@ export function WorkspaceSelector() {
             {loading ? "Đang tải…" : (currentWarehouse?.name ?? "Chưa chọn kho/cửa hàng")}
           </span>
         </div>
-
-        {!loading && warehouses.length > 1 && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DialogTrigger asChild>
-                <button
-                  type="button"
-                  disabled={saving || !!lockReason}
-                  aria-label="Đổi cửa hàng / kho làm việc"
-                  className="grid size-9 shrink-0 place-items-center rounded-full border border-border/70 bg-background text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-                >
-                  <LayoutGrid className="size-4" />
-                </button>
-              </DialogTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              <p className="text-xs">{lockReason || "Đổi cửa hàng / kho làm việc"}</p>
-            </TooltipContent>
-          </Tooltip>
-        )}
-      </div>
+      )}
 
       <DialogContent>
         <DialogHeader>
