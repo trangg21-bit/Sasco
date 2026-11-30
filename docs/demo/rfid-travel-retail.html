@@ -117,6 +117,12 @@ a{color:inherit;text-decoration:none}
 /* SECTIONS */
 .leg{padding-block:clamp(52px,6.4vw,88px);border-top:2px solid color-mix(in oklch,var(--brand) 18%,var(--line));scroll-margin-top:58px}
 .leg:first-of-type{border-top:0}
+/* Chặng 04: dải tối duy nhất trong bài, để nhịp sáng bị ngắt đúng lúc nguy hiểm. */
+.leg-dark{color-scheme:dark;--ground:oklch(17.5% 0.022 262);--surface:oklch(21.5% 0.024 262);--sunken:oklch(15.5% 0.02 262);--ink:oklch(96.5% 0.006 250);--ink-2:oklch(76% 0.016 250);--line:oklch(32% 0.024 262);--line-soft:oklch(28% 0.022 262);background:var(--ground);color:var(--ink);border-top-color:oklch(30% 0.03 262)}
+.alarm-figure{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 24px;margin-top:clamp(20px,3vw,32px)}
+.alarm-num{margin:0;font:600 clamp(72px,10.5vw,128px)/0.95 var(--font-display);color:var(--accent);font-variant-numeric:tabular-nums}
+.alarm-num span{font-size:0.26em;margin-left:12px;color:var(--ink)}
+.alarm-note{margin:0;max-width:32ch;font-size:var(--fs-base);line-height:1.55;color:var(--ink-2)}
 .leg-head{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3.4vw,48px);align-items:start;padding:clamp(18px,2.4vw,28px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--e-1)}
 .leg-no{display:flex;align-items:center;gap:14px;font-size:var(--fs-xs);color:var(--ink-2)}
 .leg-no b{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:var(--r);background:light-dark(oklch(0.42 0.115 258),oklch(0.46 0.12 255));color:#fff;font:600 20px/1 var(--font-display);font-variant-numeric:tabular-nums}
@@ -292,7 +298,7 @@ a{color:inherit;text-decoration:none}
 @media print{
   html{background:#fff;color:#000}
   .topbar,.itinerary,.tech{display:none}
-  .band-ink{background:#fff;color:#000;--ink:#000;--ink-2:#444;--line:#bbb;--surface:#fff;--sunken:#f4f4f4}
+  .band-ink,.leg-dark{background:#fff;color:#000;--ink:#000;--ink-2:#444;--line:#bbb;--surface:#fff;--sunken:#f4f4f4}
   .stage,.pillars{box-shadow:none}
   .reveal,.rise{animation:none;opacity:1;transform:none}
   .leg,.cover,.closing{break-inside:avoid;padding-block:24px}
@@ -809,7 +815,7 @@ a{color:inherit;text-decoration:none}
   </section>
 
   <!-- 04 -->
-  <section class="leg" id="c4">
+  <section class="leg leg-dark" id="c4">
     <div class="shell">
       <div class="leg-head">
         <div class="reveal">
@@ -824,6 +830,11 @@ a{color:inherit;text-decoration:none}
             <div><dt>Xử lý</dt><dd>Tại chỗ, không gián đoạn khách khác</dd></div>
           </dl>
         </div>
+      </div>
+
+      <div class="alarm-figure reveal">
+        <p class="alarm-num">15<span>giây</span></p>
+        <p class="alarm-note">hình ảnh quanh thời điểm báo động — nhân viên xem ngay, không phải tua băng tìm.</p>
       </div>
 
       <figure class="stage reveal">
