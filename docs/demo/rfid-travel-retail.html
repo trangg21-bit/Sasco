@@ -74,6 +74,7 @@ a{color:inherit;text-decoration:none}
 .kicker{display:inline-flex;align-items:center;gap:10px;font-size:var(--fs-xs);color:var(--ink-2)}
 .kicker::before{content:"";width:20px;height:2px;background:var(--accent);border-radius:2px}
 .display{margin-top:18px;font:600 var(--fs-display)/1.36 var(--font-display);text-wrap:balance}
+.display em{font-style:normal;color:var(--accent)}
 .lede-cover{margin-top:20px;max-width:48ch;color:var(--ink-2);font-size:var(--fs-base)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
 .chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:var(--fs-xs);color:var(--ink-2)}
@@ -87,19 +88,20 @@ a{color:inherit;text-decoration:none}
 .it{display:grid;gap:3px;padding:14px 16px;border-left:1px solid var(--line-soft);transition:background .15s var(--ease)}
 .it:first-child{border-left:0}
 .it:hover{background:var(--accent-wash)}
-.it b{font-size:var(--fs-xs);font-weight:600;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.it b{display:inline-grid;place-items:center;justify-self:start;width:28px;height:28px;border-radius:8px;background:light-dark(oklch(0.42 0.115 258),oklch(0.46 0.12 255));color:#fff;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .it span{font-size:var(--fs-base);font-weight:600;line-height:1.35}
 .it em{font-style:normal;font-size:var(--fs-xs);color:var(--ink-2)}
 .spine{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;align-items:baseline;margin:12px 0 0;font-size:var(--fs-xs);line-height:1.6;color:var(--ink-2)}
-.spine b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.spine b{font-weight:600;font-size:var(--fs-base);color:var(--accent-ink);font-variant-numeric:tabular-nums}
 .spine .lead{color:var(--brand-lit);font-weight:600}
 
 /* SECTIONS */
-.leg{padding-block:clamp(52px,6.4vw,88px);border-top:1px solid var(--line);scroll-margin-top:58px}
+.leg{padding-block:clamp(52px,6.4vw,88px);border-top:2px solid color-mix(in oklch,var(--brand) 18%,var(--line));scroll-margin-top:58px}
 .leg:first-of-type{border-top:0}
 .leg-head{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3.4vw,48px);align-items:start}
-.leg-no{display:flex;align-items:center;gap:12px;font-size:var(--fs-xs);color:var(--ink-2)}
-.leg-no b{font-weight:600;color:var(--brand-lit);font-variant-numeric:tabular-nums}
+.leg-no{display:flex;align-items:center;gap:14px;font-size:var(--fs-xs);color:var(--ink-2)}
+.leg-no b{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:var(--r);background:light-dark(oklch(0.42 0.115 258),oklch(0.46 0.12 255));color:#fff;font:600 20px/1 var(--font-display);font-variant-numeric:tabular-nums}
+.leg-no span{font-weight:600;font-size:var(--fs-xs);color:var(--brand-lit)}
 .leg-no::after{content:"";flex:1;height:1px;background:var(--line)}
 .leg-title{margin-top:14px;font:600 var(--fs-head)/1.4 var(--font-display);text-wrap:balance}
 .leg-lede{margin-top:14px;max-width:56ch;color:var(--ink-2)}
@@ -116,7 +118,7 @@ a{color:inherit;text-decoration:none}
 
 /* STAGE */
 .stage{margin-top:clamp(24px,3vw,38px);border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--e-2);overflow:hidden}
-.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;border-bottom:1px solid var(--line);background:var(--sunken);font-size:var(--fs-xs);color:var(--ink-2)}
+.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;border-bottom:1px solid transparent;background:light-dark(oklch(0.34 0.09 258),oklch(0.28 0.055 258));color:oklch(0.95 0.01 250);font-size:var(--fs-xs)}
 .live{display:inline-flex;align-items:center;gap:7px}
 .live i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in oklch,var(--ok) 22%,transparent)}
 .scene{display:block;width:100%;height:auto}
@@ -302,11 +304,11 @@ a{color:inherit;text-decoration:none}
   <div class="shell cover-grid">
     <div class="rise">
       <p class="kicker">Kịch bản trình diễn nội bộ</p>
-      <h1 class="display">Hàng tự nhận diện.<br>Người chỉ cần bán.</h1>
-      <p class="lede-cover">Một món hàng đi qua năm chặng vận hành — từ kho, lên kệ, vào tay khách, qua quầy thu ngân, qua ca trực — và không chặng nào phải quét từng món. Đây là kịch bản vận hành của cửa hàng RFID.</p>
+      <h1 class="display">Hàng tự nhận diện.<br><em>Người chỉ cần bán.</em></h1>
+      <p class="lede-cover">Từ lúc lên kệ đến lúc giao ca, không ai phải quét từng món. Khách mua nhanh hơn, nhân viên rảnh tay hơn, và con số trên hệ thống luôn là con số thật.</p>
       <div class="chips">
         <span class="chip"><i></i>Năm chặng vận hành</span>
-        <span class="chip"><i></i>Định danh một lần</span>
+        <span class="chip"><i></i>Một lần quét hộ chiếu</span>
         <span class="chip"><i></i>Bằng chứng 15 giây</span>
       </div>
     </div>
@@ -403,16 +405,17 @@ a{color:inherit;text-decoration:none}
     <div class="shell">
       <div class="leg-head">
         <div class="reveal">
-          <p class="leg-no"><b>Chặng 01</b> Chuẩn bị</p>
-          <h2 class="leg-title">Hàng vào kệ. Sổ kho tự khớp.</h2>
-          <p class="leg-lede">Mỗi món hàng mang một mã EPC duy nhất. Quét một lượt ở kho, hệ thống ghi nhận từng mã đã được đưa lên khu vực nào — trước khi cửa hàng mở bán.</p>
+          <p class="leg-no"><b>01</b><span>Chuẩn bị</span></p>
+          <h2 class="leg-title">Quét một lần. Cả thùng hàng vào sổ.</h2>
+          <p class="leg-lede">Mỗi món hàng có một danh tính riêng, đọc được từ xa. Một lượt quét ở kho là đủ để biết món nào đã lên khu kệ nào — trước khi cửa hàng mở bán.</p>
         </div>
         <div class="leg-side reveal">
           <ol class="flow">
-            <li><span class="n">1</span><div><strong>Đối chiếu danh mục</strong><p>Hàng hiện có trong kho được đối chiếu với danh mục trước khi xuất ra kệ.</p></div></li>
-            <li><span class="n">2</span><div><strong>Quét mã sản phẩm</strong><p>Một lượt quét đọc cả thùng hàng; từng mã vào sổ, không nhập tay.</p></div></li>
-            <li><span class="n">3</span><div><strong>Đẩy lên quầy kệ</strong><p>Nhân viên gán từng mã EPC vào khu vực bán khi đẩy hàng lên; kệ và sổ kho dùng chung một số liệu.</p></div></li>
-            <li><span class="n">4</span><div><strong>Mở cửa bán hàng</strong><p>Tồn kho cập nhật theo từng lượt đọc, có số ngay từ món đầu tiên.</p></div></li>
+            <li><span class="n">1</span><div><strong>Khai báo danh mục</strong><p>Hàng hiện có đối chiếu với danh mục trước khi xuất ra kệ.</p></div></li>
+            <li><span class="n">2</span><div><strong>In &amp; gán tem</strong><p>Mỗi món một tem riêng — tem dán hoặc tem treo cho hàng nhỏ; in mã và gán đúng mặt hàng.</p></div></li>
+            <li><span class="n">3</span><div><strong>Quét nhập kho</strong><p>Một lượt quét đọc cả thùng hàng; từng món vào sổ, không nhập tay.</p></div></li>
+            <li><span class="n">4</span><div><strong>Đẩy lên quầy kệ</strong><p>Hàng lên kệ, hệ thống ghi nhận khu vực trưng bày.</p></div></li>
+            <li><span class="n">5</span><div><strong>Mở cửa bán hàng</strong><p>Tồn kho có số ngay từ món đầu tiên.</p></div></li>
           </ol>
         </div>
       </div>
@@ -528,14 +531,14 @@ a{color:inherit;text-decoration:none}
     <div class="shell">
       <div class="leg-head">
         <div class="reveal">
-          <p class="leg-no"><b>Chặng 02</b> Định danh</p>
-          <h2 class="leg-title">Khách đến. Phiên mua mở trong một nhịp.</h2>
-          <p class="leg-lede">Quét hộ chiếu hoặc boarding pass, hệ thống đối chiếu và mở phiên mua hàng miễn thuế. Không chờ giấy tờ, không một câu hỏi thừa.</p>
+          <p class="leg-no"><b>02</b><span>Định danh</span></p>
+          <h2 class="leg-title">Một lần quét hộ chiếu. Không giấy tờ, không chờ.</h2>
+          <p class="leg-lede">Khách đưa hộ chiếu hoặc boarding pass, hệ thống đọc và mở lượt mua ngay. Không phải điền form, không chờ giấy tờ, không một câu hỏi thừa.</p>
         </div>
         <div class="leg-side reveal">
           <dl class="facts">
-            <div><dt>Định danh</dt><dd>Hộ chiếu hoặc boarding pass</dd></div>
-            <div><dt>Đối chiếu</dt><dd>Họ tên, hạn hộ chiếu, xuất cảnh hay quá cảnh</dd></div>
+            <div><dt>Giấy tờ</dt><dd>Hộ chiếu hoặc boarding pass</dd></div>
+            <div><dt>Kiểm tra</dt><dd>Họ tên, hạn hộ chiếu, xuất cảnh hay quá cảnh</dd></div>
             <div><dt>Điều kiện mua</dt><dd>Xuất cảnh: không giới hạn. Nhập cảnh: theo hạn mức.</dd></div>
             <div><dt>Nguyên tắc</dt><dd>Chỉ lưu dữ liệu cần cho giao dịch</dd></div>
           </dl>
@@ -628,9 +631,9 @@ a{color:inherit;text-decoration:none}
     <div class="shell">
       <div class="leg-head">
         <div class="reveal">
-          <p class="leg-no"><b>Chặng 03</b> Chọn hàng &amp; thanh toán</p>
-          <h2 class="leg-title">Khách chọn hàng. Quầy kệ tự trừ.</h2>
-          <p class="leg-lede">Mỗi món khách cầm đã mang sẵn một mã EPC. Thanh toán một chạm là đủ để chốt đơn: mã hàng và số lượng trên kệ cập nhật ngay khi thanh toán thành công — không phải quét lại từng món.</p>
+          <p class="leg-no"><b>03</b><span>Chọn hàng &amp; thanh toán</span></p>
+          <h2 class="leg-title">Khách lấy hàng. Kệ tự trừ.</h2>
+          <p class="leg-lede">Món khách cầm đã có danh tính riêng. Chạm một lần để trả tiền, kệ tự trừ đúng món, đúng số lượng — không quét lại từng món.</p>
         </div>
         <div class="leg-side reveal">
           <dl class="facts">
@@ -771,9 +774,9 @@ a{color:inherit;text-decoration:none}
     <div class="shell">
       <div class="leg-head">
         <div class="reveal">
-          <p class="leg-no"><b>Chặng 04</b> Ngoại lệ</p>
+          <p class="leg-no"><b>04</b><span>Ngoại lệ</span></p>
           <h2 class="leg-title">Một món chưa trả tiền qua cổng. Mười lăm giây làm chứng.</h2>
-          <p class="leg-lede">Cổng đọc tại khu vực thanh toán nhận ra món chưa thanh toán ngay khi khách bước qua. Báo động tại chỗ, và camera tự cắt lại 15 giây quanh thời điểm đó — có bằng chứng ngay khi cần giải trình.</p>
+          <p class="leg-lede">Món chưa trả tiền vừa qua cổng, chuông báo ngay. Camera tự lùi lại 15 giây — có hình đúng lúc cần, không phải tua băng tìm.</p>
         </div>
         <div class="leg-side reveal">
           <dl class="facts">
@@ -880,14 +883,15 @@ a{color:inherit;text-decoration:none}
     <div class="shell">
       <div class="leg-head">
         <div class="reveal">
-          <p class="leg-no"><b>Chặng 05</b> Giao ca</p>
+          <p class="leg-no"><b>05</b><span>Giao ca</span></p>
           <h2 class="leg-title">Đổi ca trong vài phút. Không phải đếm từng món.</h2>
-          <p class="leg-lede">Kết ca, RFID đọc lại toàn bộ kệ và đối chiếu với sổ bán hàng. Hai người bàn giao trên cùng một bản số; chênh lệch — nếu có — hiện ra trước khi ký, và ca sau vào việc ngay.</p>
+          <p class="leg-lede">Hết ca, một lượt đọc là biết kệ còn gì. Hai người bàn giao trên cùng một con số; lệch ở đâu hiện ra trước khi ký, ca sau vào việc ngay.</p>
         </div>
         <div class="leg-side reveal">
           <dl class="facts">
-            <div><dt>Đối chiếu</dt><dd>Một lượt đọc toàn bộ kệ</dd></div>
-            <div><dt>Chốt tồn &amp; giao ca</dt><dd>Trên một bản số, có biên bản</dd></div>
+            <div><dt>Đếm lại</dt><dd>Một lượt đọc toàn bộ kệ</dd></div>
+            <div><dt>Bàn giao ca</dt><dd>Trên một con số, có biên bản</dd></div>
+            <div><dt>Thiếu hàng</dt><dd>Chỉ đúng món và lần đọc cuối</dd></div>
             <div><dt>Ca sau</dt><dd>Nhận đúng tồn, bán tiếp ngay</dd></div>
           </dl>
         </div>
@@ -992,9 +996,9 @@ a{color:inherit;text-decoration:none}
     <div class="shell">
       <div class="leg-head">
         <div class="reveal">
-          <p class="leg-no"><b>Tổng kết</b> Điểm tựa</p>
-          <h2 class="leg-title">Bốn điểm tựa của một cửa hàng vận hành liền mạch.</h2>
-          <p class="leg-lede">RFID không chỉ thay cái máy quét. Nó thay cách cửa hàng nhìn hàng hóa của mình — từng món, mỗi lượt đọc, mỗi ca.</p>
+          <p class="leg-no"><b>06</b><span>Tổng kết</span></p>
+          <h2 class="leg-title">Bốn điểm tựa. Một cửa hàng nhẹ hơn.</h2>
+          <p class="leg-lede">Không chỉ thay cái máy quét. Nó đổi cách cửa hàng nhìn hàng của mình — từng món, mỗi lượt đọc, mỗi ca.</p>
         </div>
         <div class="leg-side reveal">
           <dl class="facts">
