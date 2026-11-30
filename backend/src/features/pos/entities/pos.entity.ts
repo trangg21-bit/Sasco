@@ -86,4 +86,17 @@ export interface PaymentAttemptView {
   referenceCode: string | null;
   failureReason: string | null;
   attemptedAt: Date;
+  provider?: string | null;
+  providerStatus?: number | null;
+  providerOrderCode?: string | null;
+  providerTransactionId?: string | null;
+  qrCode?: string | null;
+  paymentUrl?: string | null;
+  qrExpiresAt?: Date | null;
+  bankCode?: string | null;
+  bankName?: string | null;
+  paymentChannel?: string | null;
+  accountMasked?: string | null;
+  providerPaidAt?: Date | null;
+  providerMeta?: Record<string, unknown> | null;
 }

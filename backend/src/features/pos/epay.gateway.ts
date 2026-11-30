@@ -39,6 +39,26 @@ const AES_IV_BYTES = 12;
 const AES_ITERATIONS = 65_536;
 const AES_TAG_BYTES = 16;
 
+export interface EpayCheckTransaction {
+  orderCode: string;
+  transCode: string;
+  transStatus: number;
+  totalAmount: number;
+  bankCode?: string;
+  bankName?: string;
+  paymentMethod?: string;
+  payType?: string;
+  walletName?: string;
+  partnerName?: string;
+  issuerName?: string;
+  cardNo?: string;
+  accountNo?: string;
+  transTime?: string | number;
+  payTime?: string | number;
+  paymentTime?: string | number;
+  errorDesc?: string;
+  [key: string]: unknown;
+}
 type EpayEnvelope = { merchantCode: string; data: string; signature: string };
 type EpayResponse = Record<string, any>;
 
@@ -277,7 +297,7 @@ export class EpayGateway {
     const code = Number(response.errorCode);
     if (code === EpayErrorCode.UnpaidOrder || code === EpayErrorCode.UnpaidTransaction) return [];
     if (code !== EpayErrorCode.Success) throw new BadGatewayException(response.errorDesc ?? "Không tra cứu được trạng thái thanh toán EPAY.");
-    return (response.transactionInfos ?? []) as Array<{ orderCode: string; transCode: string; transStatus: number; totalAmount: number }>;
+    return (response.transactionInfos ?? []) as EpayCheckTransaction[];
   }
 
   async decodeIpn(envelope: EpayEnvelope): Promise<EpayResponse> {

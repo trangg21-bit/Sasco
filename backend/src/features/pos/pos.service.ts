@@ -15,6 +15,111 @@ import { PosPurchaseCondition, SalesOrderView, ScannedEpcResult } from "./entiti
 import { EpayEnvironment, EpayGateway, EpayLoopbackHosts, EpayPaymentStatus, EpayProvider } from "./epay.gateway";
 
 const EpayRuntimeConfigKey = { UatHttpReturnHosts: "EPAY_UAT_HTTP_RETURN_HOSTS" } as const;
+const EpayDisplayFieldAllowlist = [
+  "orderCode",
+  "transCode",
+  "transStatus",
+  "totalAmount",
+  "bankCode",
+  "bank_code",
+  "bankId",
+  "bankName",
+  "bank_name",
+  "issuerCode",
+  "issuerName",
+  "partnerName",
+  "walletName",
+  "providerName",
+  "paymentChannel",
+  "payType",
+  "paymentMethod",
+  "methodName",
+  "channelName",
+  "channelCode",
+  "accountMasked",
+  "maskedAccount",
+  "cardNo",
+  "accountNo",
+  "transTime",
+  "payTime",
+  "paymentTime",
+  "errorDesc",
+  "message",
+] as const;
+
+interface EpayProviderDetails {
+  bankCode: string | null;
+  bankName: string | null;
+  paymentChannel: string | null;
+  accountMasked: string | null;
+  paidAt: Date | null;
+  meta: Record<string, unknown> | null;
+}
+
+function pickText(source: Record<string, unknown>, keys: readonly string[]): string | null {
+  for (const key of keys) {
+    const val = source[key];
+    if (typeof val === "string" && val.trim()) return val.trim();
+  }
+  return null;
+}
+
+function parseEpayTime(raw: unknown): Date | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    const ms = raw < 1e12 ? raw * 1000 : raw;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof raw === "string") {
+    const s = raw.trim();
+    if (!s) return null;
+    const compact = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(s);
+    if (compact) {
+      const iso = `${compact[1]}-${compact[2]}-${compact[3]}T${compact[4]}:${compact[5]}:${compact[6]}+07:00`;
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+    if (/^\d{10,13}$/.test(s)) {
+      const n = Number(s);
+      const d = new Date(s.length <= 10 ? n * 1000 : n);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+    const d = new Date(s);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  return null;
+}
+
+function extractEpayProviderDetails(
+  transaction: Record<string, unknown>,
+  fallback?: Record<string, unknown>,
+): EpayProviderDetails {
+  const merged: Record<string, unknown> = { ...(fallback ?? {}), ...transaction };
+  const bankCode = pickText(merged, ["bankCode", "bank_code", "bankId", "bank_id", "issuerCode", "issuerId"]);
+  const bankName = pickText(merged, ["bankName", "bank_name", "issuerName", "partnerName", "walletName", "providerName"]);
+  const paymentChannel = pickText(merged, ["paymentChannel", "payType", "paymentMethod", "methodName", "channelName", "channelCode"]);
+  const accountMasked = pickText(merged, ["accountMasked", "maskedAccount", "cardNo", "accountNo", "buyerAccount", "payerAccount"]);
+  const paidAt = parseEpayTime(merged.payTime ?? merged.paymentTime ?? merged.transTime ?? merged.paidAt);
+
+  const meta: Record<string, unknown> = {};
+  for (const key of EpayDisplayFieldAllowlist) {
+    const val = merged[key];
+    if (typeof val === "string" || typeof val === "number" || typeof val === "boolean") {
+      if (String(val).trim() !== "") meta[key] = val;
+    }
+  }
+
+  return {
+    bankCode,
+    bankName,
+    paymentChannel,
+    accountMasked,
+    paidAt,
+    meta: Object.keys(meta).length > 0 ? meta : null,
+  };
+}
 
 @Injectable()
 export class PosService {
@@ -141,7 +246,20 @@ export class PosService {
       })),
       payments: payments.map((p: any) => ({
         id: p.id, orderId: p.order_id, method: p.method, amount: Number(p.amount), status: p.status,
-        referenceCode: p.reference_code, failureReason: p.failure_reason, attemptedAt: p.attempted_at
+        referenceCode: p.reference_code, failureReason: p.failure_reason, attemptedAt: p.attempted_at,
+        provider: p.provider ?? null,
+        providerStatus: p.provider_status !== null && p.provider_status !== undefined ? Number(p.provider_status) : null,
+        providerOrderCode: p.provider_order_code ?? null,
+        providerTransactionId: p.provider_transaction_id ?? null,
+        qrCode: p.qr_code ?? null,
+        paymentUrl: p.payment_url ?? null,
+        qrExpiresAt: p.qr_expires_at ?? null,
+        bankCode: p.provider_bank_code ?? null,
+        bankName: p.provider_bank_name ?? null,
+        paymentChannel: p.provider_payment_channel ?? null,
+        accountMasked: p.provider_account_masked ?? null,
+        providerPaidAt: p.provider_paid_at ?? null,
+        providerMeta: p.provider_response ?? null,
       }))
     };
   }
@@ -425,7 +543,15 @@ export class PosService {
     if (!attempt) throw new NotFoundException("Không tìm thấy giao dịch EPAY.");
     const transactions = await this.epay.checkOrder(attempt.provider_order_code ?? attempt.code);
     const transaction = transactions.find(item => item.orderCode === (attempt.provider_order_code ?? attempt.code));
-    if (transaction) await this.applyEpayResult(transaction.orderCode, transaction.transCode, Number(transaction.totalAmount), Number(transaction.transStatus));
+    if (transaction) {
+      await this.applyEpayResult(
+        transaction.orderCode,
+        transaction.transCode,
+        Number(transaction.totalAmount),
+        Number(transaction.transStatus),
+        extractEpayProviderDetails(transaction),
+      );
+    }
     return this.getOrder(actor, orderId);
   }
 
@@ -437,11 +563,23 @@ export class PosService {
     const transactions = await this.epay.checkOrder(String(payload.orderCode));
     const transaction = transactions.find(item => item.transCode === String(payload.transCode));
     if (!transaction) throw new BadRequestException("Không tìm thấy giao dịch EPAY tương ứng với thông báo.");
-    await this.applyEpayResult(transaction.orderCode, transaction.transCode, Number(transaction.totalAmount), Number(transaction.transStatus));
+    await this.applyEpayResult(
+      transaction.orderCode,
+      transaction.transCode,
+      Number(transaction.totalAmount),
+      Number(transaction.transStatus),
+      extractEpayProviderDetails(transaction, payload),
+    );
     return { accepted: true };
   }
 
-  private async applyEpayResult(orderCode: string, transactionCode: string, amount: number, providerStatus: number) {
+  private async applyEpayResult(
+    orderCode: string,
+    transactionCode: string,
+    amount: number,
+    providerStatus: number,
+    details?: EpayProviderDetails,
+  ) {
     await this.db.transaction(async c => {
       const order = (await c.query(
         `SELECT o.* FROM sasco.sales_orders o
@@ -463,19 +601,61 @@ export class PosService {
         const sourceEventId = existing?.id ?? (await this._recordSaleInternal(c, { id: order.cashier_id }, {
           warehouseId: order.warehouse_id, documentCode: order.code, epcs,
         })).id;
-        await c.query(`UPDATE sasco.sales_payment_attempts SET status=$2, reference_code=$3, transaction_reference=$3, provider_transaction_id=$3, provider_status=$4 WHERE id=$1`,
-          [attempt.id, PosPaymentStatus.Success, transactionCode, providerStatus]);
+        await c.query(
+          `UPDATE sasco.sales_payment_attempts
+           SET status=$2, reference_code=$3, transaction_reference=$3, provider_transaction_id=$3, provider_status=$4,
+               provider_bank_code=COALESCE($5, provider_bank_code),
+               provider_bank_name=COALESCE($6, provider_bank_name),
+               provider_payment_channel=COALESCE($7, provider_payment_channel),
+               provider_account_masked=COALESCE($8, provider_account_masked),
+               provider_paid_at=COALESCE($9, provider_paid_at, now()),
+               provider_response=COALESCE($10::jsonb, provider_response)
+           WHERE id=$1`,
+          [
+            attempt.id, PosPaymentStatus.Success, transactionCode, providerStatus,
+            details?.bankCode ?? null, details?.bankName ?? null, details?.paymentChannel ?? null,
+            details?.accountMasked ?? null, details?.paidAt ?? null,
+            details?.meta ? JSON.stringify(details.meta) : null,
+          ]
+        );
         await c.query(`UPDATE sasco.sales_orders SET status=$2, paid_at=COALESCE(paid_at,now()), source_event_id=$3 WHERE id=$1`,
           [order.id, PosOrderStatus.Paid, sourceEventId]);
         return;
       }
       if ([EpayPaymentStatus.Failed, EpayPaymentStatus.Cancelled].includes(providerStatus as any) && attempt.status === PosPaymentStatus.Pending) {
-        await c.query(`UPDATE sasco.sales_payment_attempts SET status=$2, provider_status=$3, failure_reason=$4 WHERE id=$1`,
-          [attempt.id, providerStatus === EpayPaymentStatus.Cancelled ? PosPaymentStatus.Cancelled : PosPaymentStatus.Failed,
-            providerStatus, providerStatus === EpayPaymentStatus.Cancelled ? "Khách đã hủy thanh toán" : "EPAY từ chối thanh toán"]);
+        await c.query(
+          `UPDATE sasco.sales_payment_attempts
+           SET status=$2, provider_status=$3, failure_reason=$4,
+               provider_bank_code=COALESCE($5, provider_bank_code),
+               provider_bank_name=COALESCE($6, provider_bank_name),
+               provider_payment_channel=COALESCE($7, provider_payment_channel),
+               provider_response=COALESCE($8::jsonb, provider_response)
+           WHERE id=$1`,
+          [
+            attempt.id,
+            providerStatus === EpayPaymentStatus.Cancelled ? PosPaymentStatus.Cancelled : PosPaymentStatus.Failed,
+            providerStatus,
+            providerStatus === EpayPaymentStatus.Cancelled ? "Khách đã hủy thanh toán" : "EPAY từ chối thanh toán",
+            details?.bankCode ?? null, details?.bankName ?? null, details?.paymentChannel ?? null,
+            details?.meta ? JSON.stringify(details.meta) : null,
+          ]
+        );
         await c.query(`UPDATE sasco.sales_orders SET status=$2 WHERE id=$1 AND status=$3`, [order.id, PosOrderStatus.Draft, PosOrderStatus.PendingPayment]);
       } else {
-        await c.query(`UPDATE sasco.sales_payment_attempts SET provider_status=$2 WHERE id=$1`, [attempt.id, providerStatus]);
+        await c.query(
+          `UPDATE sasco.sales_payment_attempts
+           SET provider_status=$2,
+               provider_bank_code=COALESCE($3, provider_bank_code),
+               provider_bank_name=COALESCE($4, provider_bank_name),
+               provider_payment_channel=COALESCE($5, provider_payment_channel),
+               provider_response=COALESCE($6::jsonb, provider_response)
+           WHERE id=$1`,
+          [
+            attempt.id, providerStatus,
+            details?.bankCode ?? null, details?.bankName ?? null, details?.paymentChannel ?? null,
+            details?.meta ? JSON.stringify(details.meta) : null,
+          ]
+        );
       }
     });
   }
@@ -750,7 +930,11 @@ export class PosService {
       SELECT p.id, p.order_id AS "orderId", o.code AS "orderCode", o.warehouse_id AS "warehouseId",
         w.name AS "warehouseName", p.method, p.amount::float8 AS "amount", p.status,
         p.reference_code AS "referenceCode", p.failure_reason AS "failureReason",
-        p.attempted_at AS "attemptedAt", u.name AS "cashierName"
+        p.attempted_at AS "attemptedAt", u.name AS "cashierName",
+        p.provider, p.provider_status AS "providerStatus",
+        p.provider_bank_code AS "bankCode", p.provider_bank_name AS "bankName",
+        p.provider_payment_channel AS "paymentChannel", p.provider_account_masked AS "accountMasked",
+        p.provider_paid_at AS "providerPaidAt"
       FROM sasco.sales_payment_attempts p
       JOIN sasco.sales_orders o ON o.id = p.order_id
       JOIN sasco.warehouses w ON w.id = o.warehouse_id
