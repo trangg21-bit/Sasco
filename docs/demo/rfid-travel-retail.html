@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hàng tự khai báo — kịch bản trình diễn RFID travel retail</title>
+<style>
+/* TOKENS */
+:root{
+  color-scheme: light dark;
+  --font-text:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Noto Sans",Roboto,Arial,sans-serif;
+  --font-display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Noto Sans",Roboto,Arial,sans-serif;
+  --ground:light-dark(oklch(97.7% 0.006 265),oklch(19.5% 0.018 260));
+  --surface:light-dark(oklch(100% 0 0),oklch(23.5% 0.022 260));
+  --sunken:light-dark(oklch(95.5% 0.008 260),oklch(27.5% 0.024 260));
+  --ink:light-dark(oklch(25% 0.022 258),oklch(96.5% 0.006 250));
+  --ink-2:light-dark(oklch(46% 0.02 258),oklch(74% 0.015 250));
+  --line:light-dark(oklch(89% 0.01 258),oklch(32% 0.024 260));
+  --line-soft:light-dark(oklch(92.5% 0.008 258),oklch(28.5% 0.022 260));
+  --brand:oklch(0.42 0.115 258);
+  --brand-lit:light-dark(oklch(0.42 0.115 258),oklch(0.75 0.10 250));
+  --accent:oklch(0.685 0.121 215);
+  --accent-ink:light-dark(oklch(0.44 0.095 220),oklch(0.83 0.10 208));
+  --accent-wash:color-mix(in oklch,var(--accent) 18%,transparent);
+  --ok:light-dark(oklch(52% 0.12 155),oklch(76% 0.13 155));
+  --risk:light-dark(oklch(55% 0.19 27),oklch(71% 0.16 25));
+  --e-1:0 1px 2px light-dark(oklch(0% 0 0 / 0.05),oklch(0% 0 0 / 0.35));
+  --e-2:0 2px 6px light-dark(oklch(0% 0 0 / 0.06),oklch(0% 0 0 / 0.45)),0 18px 44px light-dark(oklch(0% 0 0 / 0.08),oklch(0% 0 0 / 0.5));
+  --r:14px;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --fs-xs:13px;
+  --fs-base:16px;
+  --fs-head:clamp(23px,2.6vw,30px);
+  --fs-display:clamp(38px,5.6vw,64px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--ground);color:var(--ink);font:400 var(--fs-base)/1.55 var(--font-text);-webkit-font-smoothing:antialiased;scroll-behavior:smooth}
+body{margin:0}
+h1,h2,h3,p,figure{margin:0}
+ul,ol,dl,dd{margin:0;padding:0}
+li{list-style:none}
+a{color:inherit;text-decoration:none}
+::selection{background:var(--accent-wash)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.shell{width:min(1180px,calc(100% - 48px));margin-inline:auto}
+.band-ink{
+  color-scheme:dark;
+  --ground:oklch(20.5% 0.026 262);
+  --surface:oklch(24.5% 0.028 262);
+  --sunken:oklch(17.5% 0.022 262);
+  --ink:oklch(96.5% 0.006 250);
+  --ink-2:oklch(75% 0.016 250);
+  --line:oklch(33% 0.026 262);
+  --line-soft:oklch(29% 0.024 262);
+  background:var(--ground);color:var(--ink);
+}
+
+/* TOPBAR */
+.topbar{position:sticky;top:0;z-index:30;background:var(--ground);border-bottom:1px solid var(--line)}
+.topbar-in{display:flex;align-items:center;gap:16px;height:58px}
+.brand{display:flex;align-items:center;gap:10px;font-size:var(--fs-xs);font-weight:600}
+.brand svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.brand span{color:var(--ink-2);font-weight:400}
+.legs{display:flex;gap:2px;margin-left:auto}
+.legs a{font-size:var(--fs-xs);color:var(--ink-2);padding:6px 9px;border-radius:8px;font-variant-numeric:tabular-nums;transition:background .15s var(--ease),color .15s var(--ease)}
+.legs a:hover{background:var(--sunken);color:var(--ink)}
+.progress{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:transparent}
+.progress span{display:block;height:100%;background:var(--brand-lit);transform:scaleX(0);transform-origin:left}
+
+/* COVER */
+.cover{position:relative;padding-block:clamp(40px,6vw,84px) clamp(36px,5vw,64px);overflow:hidden}
+.cover::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 60% at 78% 42%,var(--accent-wash),transparent 70%);pointer-events:none}
+.cover-grid{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,0.95fr);gap:clamp(24px,4vw,56px);align-items:center}
+.kicker{display:inline-flex;align-items:center;gap:10px;font-size:var(--fs-xs);color:var(--ink-2)}
+.kicker::before{content:"";width:20px;height:2px;background:var(--accent);border-radius:2px}
+.display{margin-top:18px;font:600 var(--fs-display)/1.36 var(--font-display);text-wrap:balance}
+.lede-cover{margin-top:20px;max-width:48ch;color:var(--ink-2);font-size:var(--fs-base)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:var(--fs-xs);color:var(--ink-2)}
+.chip i{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.cover-foot{display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between;margin-top:40px;padding-top:16px;border-top:1px dashed var(--line);font-size:var(--fs-xs);color:var(--ink-2)}
+.hero{display:block;width:100%;height:auto}
+
+/* ITINERARY */
+.itinerary{padding-block:24px;border-bottom:1px solid var(--line);background:var(--ground)}
+.itin{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.it{display:grid;gap:3px;padding:14px 16px;border-left:1px solid var(--line-soft);transition:background .15s var(--ease)}
+.it:first-child{border-left:0}
+.it:hover{background:var(--accent-wash)}
+.it b{font-size:var(--fs-xs);font-weight:600;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.it span{font-size:var(--fs-base);font-weight:600;line-height:1.35}
+.it em{font-style:normal;font-size:var(--fs-xs);color:var(--ink-2)}
+
+/* SECTIONS */
+.leg{padding-block:clamp(52px,6.4vw,88px);border-top:1px solid var(--line);scroll-margin-top:58px}
+.leg:first-of-type{border-top:0}
+.leg-head{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3.4vw,48px);align-items:start}
+.leg-no{display:flex;align-items:center;gap:12px;font-size:var(--fs-xs);color:var(--ink-2)}
+.leg-no b{font-weight:600;color:var(--brand-lit);font-variant-numeric:tabular-nums}
+.leg-no::after{content:"";flex:1;height:1px;background:var(--line)}
+.leg-title{margin-top:14px;font:600 var(--fs-head)/1.4 var(--font-display);text-wrap:balance}
+.leg-lede{margin-top:14px;max-width:56ch;color:var(--ink-2)}
+.leg-side{padding-top:26px}
+.flow{display:grid;gap:16px}
+.flow li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px}
+.flow .n{display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--line);border-radius:50%;font-size:var(--fs-xs);font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.flow strong{display:block;font-size:var(--fs-base);font-weight:600;line-height:1.4}
+.flow p{margin-top:3px;font-size:var(--fs-xs);color:var(--ink-2);line-height:1.5}
+.facts{display:grid;border-top:1px solid var(--line)}
+.facts>div{display:grid;gap:3px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.facts dt{font-size:var(--fs-xs);color:var(--ink-2)}
+.facts dd{font-size:var(--fs-base);font-weight:600;line-height:1.4}
+
+/* STAGE */
+.stage{margin-top:clamp(24px,3vw,38px);border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--e-2);overflow:hidden}
+.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;border-bottom:1px solid var(--line);background:var(--sunken);font-size:var(--fs-xs);color:var(--ink-2)}
+.live{display:inline-flex;align-items:center;gap:7px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in oklch,var(--ok) 22%,transparent)}
+.scene{display:block;width:100%;height:auto}
+.stage-cap{display:flex;flex-wrap:wrap;gap:4px 18px;padding:11px 16px;border-top:1px solid var(--line);font-size:var(--fs-xs);color:var(--ink-2)}
+
+/* DETAILS */
+.tech{margin-top:16px;font-size:var(--fs-xs);color:var(--ink-2)}
+.tech summary{cursor:pointer;font-weight:600;color:var(--accent-ink);padding:6px 0;list-style:none;display:inline-flex;align-items:center;gap:8px}
+.tech summary::-webkit-details-marker{display:none}
+.tech summary::before{content:"";width:8px;height:8px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg);transition:transform .15s var(--ease)}
+.tech[open] summary::before{transform:rotate(45deg)}
+.tech ul{display:grid;gap:6px;margin-top:8px;padding-left:14px}
+.tech li{list-style:disc;list-style-position:outside;margin-left:4px;line-height:1.55}
+
+/* PILLARS + TABLE */
+.pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-top:32px}
+.pillar{background:var(--surface);padding:20px;display:grid;gap:6px;align-content:start}
+.pillar svg{width:24px;height:24px;stroke:var(--accent);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-bottom:4px}
+.pillar h3{font-size:var(--fs-base);font-weight:600}
+.pillar p{font-size:var(--fs-xs);color:var(--ink-2);line-height:1.55}
+.scroll{overflow-x:auto;margin-top:28px}
+.table{width:100%;min-width:34rem;border-collapse:collapse}
+.table th{padding:0 14px 10px;border-bottom:1px solid var(--line);color:var(--ink-2);font-size:var(--fs-xs);font-weight:500;text-align:start}
+.table td{height:48px;padding:0 14px;border-bottom:1px solid var(--line-soft);font-size:var(--fs-base);vertical-align:middle}
+.table tbody tr:last-child td{border-bottom:0}
+.table tbody tr:hover{background:var(--accent-wash)}
+.table .now{color:var(--accent-ink);font-weight:600}
+.table td:first-child{font-weight:600;white-space:nowrap}
+
+/* CLOSING */
+.closing{padding-block:clamp(56px,7vw,96px)}
+.statement{max-width:22ch;font:600 var(--fs-display)/1.32 var(--font-display);text-wrap:balance}
+.statement em{font-style:normal;color:var(--accent)}
+.closing-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end;margin-top:clamp(28px,4vw,48px);padding-top:20px;border-top:1px dashed var(--line)}
+.closing-note{color:var(--ink-2);font-size:var(--fs-base);max-width:44ch}
+.foot{display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between;margin-top:36px;font-size:var(--fs-xs);color:var(--ink-2)}
+
+/* SCENE PRIMITIVES */
+.scene text{font-family:var(--font-text)}
+.lbl{font-size:24px;font-weight:600;fill:var(--ink)}
+.sub{font-size:16px;fill:var(--ink-2)}
+.tiny{font-size:16px;fill:var(--ink-2)}
+.box{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.sunk{fill:var(--sunken);stroke:var(--line);stroke-width:1.5}
+.bar{fill:var(--line)}
+.soft{fill:var(--line-soft)}
+.ink{fill:var(--ink)}
+.ink2{fill:var(--ink-2)}
+.tagdot{fill:var(--accent)}
+.okdot{fill:var(--ok)}
+.riskdot{fill:var(--risk)}
+.accfill{fill:var(--accent)}
+.on-accent{fill:oklch(0.2 0.035 235)}
+.accstroke{stroke:var(--accent);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.riskstroke{stroke:var(--risk);fill:none;stroke-width:2.5;stroke-linecap:round}
+.okstroke{stroke:var(--ok);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.linestroke{stroke:var(--line);fill:none;stroke-width:1.5}
+.dash{stroke:var(--line);stroke-width:2;stroke-dasharray:7 9;fill:none}
+.prod{fill:color-mix(in oklch,var(--accent) 34%,var(--surface));stroke:color-mix(in oklch,var(--accent) 52%,var(--line));stroke-width:1.4}
+.crate{fill:color-mix(in oklch,var(--ink) 7%,var(--surface));stroke:color-mix(in oklch,var(--ink) 18%,var(--line));stroke-width:1.5}
+.archline{fill:none;stroke:color-mix(in oklch,var(--ink) 45%,transparent);stroke-width:2}
+/* Browsers that drop var() inside SVG presentation attributes still get the
+   colour from these selectors, so the scenes survive in every engine. */
+[fill="var(--surface)"]{fill:var(--surface)}
+[fill="var(--ink)"]{fill:var(--ink)}
+[fill="var(--ink-2)"]{fill:var(--ink-2)}
+[fill="var(--line)"]{fill:var(--line)}
+[fill="var(--line-soft)"]{fill:var(--line-soft)}
+[fill="var(--accent)"]{fill:var(--accent)}
+[fill="var(--accent-ink)"]{fill:var(--accent-ink)}
+[fill="var(--ok)"]{fill:var(--ok)}
+[fill="var(--risk)"]{fill:var(--risk)}
+[stroke="var(--line)"]{stroke:var(--line)}
+[stroke="var(--accent)"]{stroke:var(--accent)}
+[stroke="var(--ok)"]{stroke:var(--ok)}
+[stroke="var(--risk)"]{stroke:var(--risk)}
+[stroke="var(--surface)"]{stroke:var(--surface)}
+[stop-color="var(--accent)"]{stop-color:var(--accent)}
+.screen{fill:oklch(18% 0.02 262)}
+.tb{transform-box:fill-box;transform-origin:center}
+
+/* MOTION */
+@keyframes dashmove{to{stroke-dashoffset:-32}}
+@keyframes scanline{0%{transform:translateY(0);opacity:0}8%{opacity:.85}88%{opacity:.85}100%{transform:translateY(292px);opacity:0}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes ringpulse{0%{transform:scale(.94);opacity:0}25%{opacity:.55}100%{transform:scale(1.14);opacity:0}}
+@keyframes strobe{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes rewind{0%,8%{transform:translateX(0)}70%,92%{transform:translateX(-322px)}100%{transform:translateX(0)}}
+@keyframes flick{0%,100%{opacity:.15}22%{opacity:.45}40%{opacity:.2}60%{opacity:.5}80%{opacity:.25}}
+@keyframes stampin{0%,8%{transform:scale(1.55);opacity:0}16%,86%{transform:scale(1);opacity:1}94%,100%{transform:scale(1.02);opacity:0}}
+@keyframes drawcheck{0%,18%{stroke-dashoffset:34}34%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:34}}
+@keyframes tickin{0%,6%{transform:scale(.4);opacity:0}12%,90%{transform:scale(1);opacity:1}100%{opacity:0}}
+@keyframes deplete{0%,10%{opacity:1}18%,92%{opacity:.16}100%{opacity:1}}
+@keyframes barfill{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
+@keyframes growsx{from{transform:scaleX(0)}}
+
+@media (prefers-reduced-motion: no-preference){
+  .dash{animation:dashmove 1.6s linear infinite}
+  .bob1{animation:bob 5.4s var(--ease) infinite}
+  .bob2{animation:bob 5.4s var(--ease) infinite .7s}
+  .bob3{animation:bob 5.4s var(--ease) infinite 1.3s}
+  .ring1{animation:ringpulse 4.2s var(--ease) infinite}
+  .ring2{animation:ringpulse 4.2s var(--ease) infinite 1.4s}
+  .ring3{animation:ringpulse 4.2s var(--ease) infinite 2.8s}
+  .scan{animation:scanline 4.6s var(--ease) infinite}
+  .strobe{animation:strobe 1.1s steps(2,end) infinite}
+  .rewind{animation:rewind 3.8s var(--ease) infinite}
+  .flick{animation:flick 3.8s linear infinite}
+  .stamp{animation:stampin 8s var(--ease) infinite}
+  .draw{stroke-dasharray:34;animation:drawcheck 8s var(--ease) infinite}
+  .tick1{animation:tickin 7.5s var(--ease) infinite}
+  .tick2{animation:tickin 7.5s var(--ease) infinite .45s}
+  .tick3{animation:tickin 7.5s var(--ease) infinite .9s}
+  .sold1{animation:deplete 7.2s var(--ease) infinite 0s}
+  .sold2{animation:deplete 7.2s var(--ease) infinite .55s}
+  .sold3{animation:deplete 7.2s var(--ease) infinite 1.1s}
+  .progress span{animation:growsx linear both;animation-timeline:scroll(root block)}
+  .rise{animation:rise .6s var(--ease) both;animation-delay:calc(var(--i,0) * 70ms)}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}}
+  @supports (animation-timeline: view()){
+    .reveal{animation:reveal linear both;animation-timeline:view();animation-range:entry 4% cover 26%}
+    @keyframes reveal{from{opacity:0;transform:translateY(20px)}}
+  }
+}
+
+/* RESPONSIVE */
+@media (max-width:900px){
+  .cover-grid,.leg-head,.closing-row{grid-template-columns:minmax(0,1fr)}
+  .leg-side{padding-top:0}
+  .statement{max-width:26ch}
+}
+@media (max-width:640px){
+  .shell{width:calc(100% - 32px)}
+  .topbar-in{height:52px;gap:8px}
+  .brand span{display:none}
+  .legs a{padding:6px 6px}
+  .legs a:nth-child(n+5){display:none}
+  .display{line-height:1.4}
+  .table td{height:56px}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+}
+@media print{
+  html{background:#fff;color:#000}
+  .topbar,.itinerary,.tech{display:none}
+  .band-ink{background:#fff;color:#000;--ink:#000;--ink-2:#444;--line:#bbb;--surface:#fff;--sunken:#f4f4f4}
+  .stage,.pillars{box-shadow:none}
+  .reveal,.rise{animation:none;opacity:1;transform:none}
+  .leg,.cover,.closing{break-inside:avoid;padding-block:24px}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="shell topbar-in">
+    <a class="brand" href="#cover">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 9.5 21 12l-5.5 2.5"/><circle cx="6.5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>
+      SASCO <span>· Travel retail</span>
+    </a>
+    <nav class="legs" aria-label="Các chặng">
+      <a href="#c1">01</a>
+      <a href="#c2">02</a>
+      <a href="#c3">03</a>
+      <a href="#c4">04</a>
+      <a href="#c5">05</a>
+      <a href="#c6">06</a>
+    </nav>
+    <div class="progress" aria-hidden="true"><span></span></div>
+  </div>
+</div>
+
+<header class="cover band-ink" id="cover">
+  <div class="shell cover-grid">
+    <div class="rise">
+      <p class="kicker">Kịch bản trình diễn nội bộ</p>
+      <h1 class="display">Hàng tự khai báo.<br>Người chỉ cần bán.</h1>
+      <p class="lede-cover">Một món hàng đi qua sáu chặng — từ kho, lên kệ, vào tay khách, qua quầy thu ngân, qua ca trực — và không chặng nào phải quét tay. Đây là kịch bản vận hành của cửa hàng RFID.</p>
+      <div class="chips">
+        <span class="chip"><i></i>Sáu chặng vận hành</span>
+        <span class="chip"><i></i>Định danh một lần</span>
+        <span class="chip"><i></i>Bằng chứng 15 giây</span>
+      </div>
+    </div>
+    <div class="rise" style="--i:1">
+      <svg class="hero" viewBox="0 0 620 520" role="img" aria-labelledby="heroT">
+        <title id="heroT">Minh họa: ba món hàng đi qua cổng đọc RFID, tín hiệu lan tỏa.</title>
+        <!-- floor -->
+        <line x1="40" y1="452" x2="580" y2="452" class="linestroke"/>
+        <g class="bar">
+          <rect x="70" y="452" width="2" height="8"></rect><rect x="130" y="452" width="2" height="8"></rect>
+          <rect x="190" y="452" width="2" height="8"></rect><rect x="250" y="452" width="2" height="8"></rect>
+          <rect x="370" y="452" width="2" height="8"></rect><rect x="430" y="452" width="2" height="8"></rect>
+          <rect x="490" y="452" width="2" height="8"></rect><rect x="550" y="452" width="2" height="8"></rect>
+        </g>
+        <!-- arch -->
+        <g class="archline">
+          <path d="M120 452V166a12 12 0 0 1 12-12h356a12 12 0 0 1 12 12v286"/>
+        </g>
+        <g fill="var(--accent)" opacity=".9">
+          <rect x="131" y="180" width="3" height="262" rx="1.5"></rect>
+          <rect x="486" y="180" width="3" height="262" rx="1.5"></rect>
+        </g>
+        <!-- scan field -->
+        <g class="scan" style="transform-box:view-box;transform-origin:center">
+          <rect x="140" y="168" width="340" height="3" rx="1.5" fill="var(--accent)" opacity=".85"></rect>
+          <rect x="140" y="171" width="340" height="26" fill="url(#scanfade)"></rect>
+        </g>
+        <defs>
+          <linearGradient id="scanfade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--accent)" stop-opacity=".22"/>
+            <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <!-- rings -->
+        <g fill="none" stroke="var(--accent)" stroke-width="1.5">
+          <rect class="tb ring1" x="146" y="174" width="328" height="278" rx="34" opacity="0"></rect>
+          <rect class="tb ring2" x="146" y="174" width="328" height="278" rx="34" opacity="0"></rect>
+          <rect class="tb ring3" x="146" y="174" width="328" height="278" rx="34" opacity="0"></rect>
+        </g>
+        <!-- products -->
+        <g class="bob1">
+          <rect x="250" y="330" width="52" height="102" rx="10" class="prod"></rect>
+          <rect x="266" y="306" width="20" height="28" rx="4" class="prod"></rect>
+          <rect x="262" y="298" width="28" height="10" rx="4" class="accfill"></rect>
+          <circle cx="294" cy="342" r="4.5" class="tagdot"></circle>
+        </g>
+        <g class="bob2">
+          <rect x="316" y="352" width="64" height="80" rx="7" class="prod"></rect>
+          <line x1="316" y1="380" x2="380" y2="380" stroke="var(--line)" stroke-width="1.5"></line>
+          <circle cx="328" cy="364" r="4.5" class="tagdot"></circle>
+        </g>
+        <g class="bob3">
+          <rect x="390" y="368" width="46" height="64" rx="10" class="prod"></rect>
+          <rect x="384" y="356" width="58" height="14" rx="7" class="accfill"></rect>
+          <circle cx="428" cy="380" r="4.5" class="tagdot"></circle>
+        </g>
+        <!-- readout chip -->
+        <g>
+          <rect x="386" y="52" width="196" height="46" rx="23" fill="var(--surface)" stroke="var(--line)" stroke-width="1.5"></rect>
+          <circle cx="410" cy="75" r="5" class="okdot"></circle>
+          <text x="426" y="81" class="sub">Đã đọc · 3 món</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="shell">
+    <div class="cover-foot">
+      <span>SASCO Travel Retail · kịch bản trình diễn nội bộ</span>
+      <span>Hình minh họa dựng bằng SVG · số liệu là ví dụ</span>
+    </div>
+  </div>
+</header>
+
+<nav class="itinerary" aria-label="Lộ trình trình diễn">
+  <div class="shell itin">
+    <a class="it" href="#c1"><b>01</b><span>Nạp kệ</span><em>Kho → quầy kệ</em></a>
+    <a class="it" href="#c2"><b>02</b><span>Định danh</span><em>Passport → phiên mua</em></a>
+    <a class="it" href="#c3"><b>03</b><span>Thanh toán</span><em>Một chạm → trừ kệ</em></a>
+    <a class="it" href="#c4"><b>04</b><span>Báo động</span><em>Cổng đọc → 15 giây</em></a>
+    <a class="it" href="#c5"><b>05</b><span>Giao ca</span><em>Đối soát → ca mới</em></a>
+    <a class="it" href="#c6"><b>06</b><span>Điểm tựa</span><em>Bốn giá trị</em></a>
+  </div>
+</nav>
+
+<main>
+  <!-- 01 -->
+  <section class="leg" id="c1">
+    <div class="shell">
+      <div class="leg-head">
+        <div class="reveal">
+          <p class="leg-no"><b>Chặng 01</b> Chuẩn bị</p>
+          <h2 class="leg-title">Hàng vào kệ. Sổ kho tự khớp.</h2>
+          <p class="leg-lede">Mỗi món hàng mang một mã EPC duy nhất. Quét một lượt ở kho, hệ thống biết chính xác món nào đang nằm ở kệ nào — trước khi tấm biển mở cửa được bật lên.</p>
+        </div>
+        <div class="leg-side reveal">
+          <ol class="flow">
+            <li><span class="n">1</span><div><strong>Đối chiếu danh mục</strong><p>Hàng hiện có trong kho được đối chiếu với danh mục trước khi xuất ra kệ.</p></div></li>
+            <li><span class="n">2</span><div><strong>Quét mã sản phẩm</strong><p>Một lượt quét đọc cả thùng hàng; từng mã vào sổ, không nhập tay.</p></div></li>
+            <li><span class="n">3</span><div><strong>Đẩy lên quầy kệ</strong><p>Mỗi mã gắn với một vị trí trưng bày; kệ và sổ kho nói cùng một câu.</p></div></li>
+            <li><span class="n">4</span><div><strong>Mở cửa bán hàng</strong><p>Tồn kho hiển thị theo thời gian thực ngay từ món đầu tiên.</p></div></li>
+          </ol>
+        </div>
+      </div>
+
+      <figure class="stage reveal">
+        <div class="stage-bar"><span>Sơ đồ chặng 01 · kho → quét mã → quầy kệ</span><span class="live"><i></i>Mô phỏng</span></div>
+        <svg class="scene" viewBox="0 0 960 430" role="img" aria-labelledby="s1t">
+          <title id="s1t">Ba khối: kệ kho có các thùng hàng gắn thẻ, thiết bị cầm tay đọc mã, và quầy kệ đã sẵn sàng bán.</title>
+          <path class="dash" d="M302 196h34"/>
+          <path class="dash" d="M624 196h34"/>
+          <!-- PANEL A -->
+          <g>
+            <rect x="24" y="44" width="278" height="342" rx="18" class="box"/>
+            <text x="46" y="84" class="lbl">Kho</text>
+            <text x="46" y="110" class="sub">Danh mục hiện có</text>
+            <g class="bar">
+              <rect x="70" y="132" width="6" height="222" rx="3"></rect>
+              <rect x="252" y="132" width="6" height="222" rx="3"></rect>
+              <rect x="62" y="196" width="204" height="6" rx="3"></rect>
+              <rect x="62" y="282" width="204" height="6" rx="3"></rect>
+              <rect x="62" y="354" width="204" height="6" rx="3"></rect>
+            </g>
+            <g class="crate">
+              <rect x="80" y="146" width="56" height="48" rx="6"></rect>
+              <rect x="146" y="146" width="56" height="48" rx="6"></rect>
+              <rect x="212" y="146" width="46" height="48" rx="6"></rect>
+              <rect x="80" y="230" width="56" height="50" rx="6"></rect>
+              <rect x="146" y="230" width="56" height="50" rx="6"></rect>
+              <rect x="80" y="304" width="56" height="48" rx="6"></rect>
+              <rect x="146" y="304" width="56" height="48" rx="6"></rect>
+            </g>
+            <g class="tagdot">
+              <circle cx="90" cy="156" r="4"></circle><circle cx="156" cy="156" r="4"></circle><circle cx="222" cy="156" r="4"></circle>
+              <circle cx="90" cy="240" r="4"></circle><circle cx="156" cy="240" r="4"></circle>
+              <circle cx="90" cy="314" r="4"></circle><circle cx="156" cy="314" r="4"></circle>
+            </g>
+            <circle class="tb ring1" cx="174" cy="255" r="30" fill="none" stroke="var(--accent)" stroke-width="1.5" opacity="0"></circle>
+          </g>
+          <!-- PANEL B -->
+          <g>
+            <rect x="340" y="44" width="284" height="342" rx="18" class="box"/>
+            <text x="362" y="84" class="lbl">Quét mã</text>
+            <text x="362" y="110" class="sub">Đầu đọc cầm tay</text>
+            <rect x="392" y="132" width="112" height="152" rx="18" class="ink"></rect>
+            <rect x="404" y="144" width="88" height="112" rx="8" class="soft"></rect>
+            <g class="okdot">
+              <circle cx="418" cy="160" r="4"></circle><circle cx="418" cy="184" r="4"></circle><circle cx="418" cy="208" r="4"></circle>
+            </g>
+            <g class="bar">
+              <rect x="430" y="157" width="46" height="5" rx="2.5"></rect>
+              <rect x="430" y="181" width="38" height="5" rx="2.5"></rect>
+              <rect x="430" y="205" width="50" height="5" rx="2.5"></rect>
+            </g>
+            <circle cx="448" cy="268" r="5" class="accfill"></circle>
+            <path d="M504 176h56M504 196h40M504 216h50" class="accstroke" stroke-width="2" opacity=".55"></path>
+            <rect x="562" y="150" width="44" height="66" rx="6" class="sunk"></rect>
+            <circle cx="572" cy="160" r="4" class="tagdot"></circle>
+            <text x="362" y="330" class="tiny">Đọc đồng thời nhiều tem</text>
+            <text x="362" y="354" class="tiny">Không nhập tay</text>
+          </g>
+          <!-- PANEL C -->
+          <g>
+            <rect x="658" y="44" width="278" height="342" rx="18" class="box"/>
+            <text x="680" y="84" class="lbl">Quầy kệ</text>
+            <text x="680" y="110" class="sub">Sẵn sàng bán</text>
+            <rect x="804" y="62" width="110" height="34" rx="17" class="accfill"></rect>
+            <circle cx="824" cy="79" r="4" fill="var(--surface)"></circle>
+            <text x="838" y="85" class="on-accent" font-size="16" font-weight="600">Mở cửa</text>
+            <rect x="680" y="136" width="234" height="228" rx="12" class="sunk"></rect>
+            <g class="bar">
+              <rect x="692" y="210" width="210" height="6" rx="3"></rect>
+              <rect x="692" y="292" width="210" height="6" rx="3"></rect>
+            </g>
+            <g class="prod">
+              <rect x="700" y="160" width="30" height="50" rx="6"></rect>
+              <rect x="746" y="166" width="34" height="44" rx="5"></rect>
+              <rect x="796" y="158" width="28" height="52" rx="6"></rect>
+              <rect x="840" y="168" width="36" height="42" rx="5"></rect>
+              <rect x="700" y="238" width="34" height="54" rx="6"></rect>
+              <rect x="750" y="244" width="28" height="48" rx="6"></rect>
+              <rect x="794" y="240" width="38" height="52" rx="5"></rect>
+              <rect x="848" y="248" width="26" height="44" rx="6"></rect>
+              <rect x="706" y="318" width="42" height="38" rx="5"></rect>
+              <rect x="764" y="322" width="30" height="34" rx="6"></rect>
+              <rect x="812" y="316" width="38" height="40" rx="5"></rect>
+            </g>
+            <g class="tagdot">
+              <circle cx="712" cy="172" r="3.5"></circle><circle cx="758" cy="178" r="3.5"></circle>
+              <circle cx="808" cy="170" r="3.5"></circle><circle cx="712" cy="250" r="3.5"></circle>
+              <circle cx="806" cy="252" r="3.5"></circle><circle cx="718" cy="330" r="3.5"></circle>
+            </g>
+          </g>
+        </svg>
+        <figcaption class="stage-cap">
+          <span>Kho và kệ dùng chung một danh mục EPC.</span>
+          <span>Cửa hàng chỉ mở khi kệ đã khớp sổ.</span>
+        </figcaption>
+      </figure>
+
+      <details class="tech">
+        <summary>Điều gì diễn ra phía sau</summary>
+        <ul>
+          <li>Mỗi thẻ RFID gắn trên một sản phẩm vật lý, mang mã EPC duy nhất và thuộc đúng một SKU.</li>
+          <li>Đầu đọc cầm tay đọc đồng thời nhiều thẻ trong một lượt, đối chiếu với danh mục và vị trí kệ.</li>
+          <li>Tồn đầu kỳ, tồn hiện tại và vị trí trưng bày được ghi nhận trước khi cửa hàng mở.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section class="leg" id="c2">
+    <div class="shell">
+      <div class="leg-head">
+        <div class="reveal">
+          <p class="leg-no"><b>Chặng 02</b> Định danh</p>
+          <h2 class="leg-title">Khách đến. Phiên mua mở trong một nhịp.</h2>
+          <p class="leg-lede">Quét hộ chiếu hoặc boarding pass, hệ thống đối chiếu và mở phiên mua hàng miễn thuế. Không nhập liệu, không chờ giấy tờ, không một câu hỏi thừa.</p>
+        </div>
+        <div class="leg-side reveal">
+          <dl class="facts">
+            <div><dt>Định danh</dt><dd>Hộ chiếu hoặc boarding pass</dd></div>
+            <div><dt>Đối chiếu</dt><dd>Họ tên, hạn hộ chiếu, xuất cảnh hay quá cảnh</dd></div>
+            <div><dt>Nguyên tắc</dt><dd>Chỉ lưu dữ liệu cần cho giao dịch</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <figure class="stage reveal">
+        <div class="stage-bar"><span>Sơ đồ chặng 02 · đọc giấy tờ → xác thực → mở phiên</span><span class="live"><i></i>Mô phỏng</span></div>
+        <svg class="scene" viewBox="0 0 960 430" role="img" aria-labelledby="s2t">
+          <title id="s2t">Minh họa: hộ chiếu mở được quét, dấu xác thực đóng xuống và màn hình xác nhận hợp lệ.</title>
+          <!-- passport -->
+          <ellipse cx="330" cy="392" rx="250" ry="12" fill="var(--line-soft)"></ellipse>
+          <rect x="58" y="76" width="544" height="296" rx="14" class="ink"></rect>
+          <rect x="72" y="90" width="516" height="268" rx="8" class="box"></rect>
+          <line x1="330" y1="90" x2="330" y2="358" stroke="var(--line)" stroke-width="1.5"></line>
+          <!-- photo -->
+          <rect x="104" y="118" width="122" height="152" rx="6" class="sunk"></rect>
+          <circle cx="165" cy="172" r="26" fill="var(--line)"></circle>
+          <path d="M124 262c6-30 26-46 41-46s35 16 41 46z" fill="var(--line)"></path>
+          <g class="accstroke" stroke-width="2.5" opacity=".9">
+            <path d="M96 132v-14h16"></path><path d="M234 132v-14h-16"></path>
+            <path d="M96 256v14h16"></path><path d="M234 256v14h-16"></path>
+          </g>
+          <g class="soft">
+            <rect x="104" y="288" width="150" height="7" rx="3.5"></rect>
+            <rect x="104" y="306" width="112" height="7" rx="3.5"></rect>
+            <rect x="104" y="324" width="168" height="7" rx="3.5"></rect>
+          </g>
+          <text x="252" y="132" class="tiny" text-anchor="end">Hộ chiếu</text>
+          <!-- right page -->
+          <text x="356" y="126" class="sub">Xác thực hành khách</text>
+          <g class="soft">
+            <rect x="356" y="146" width="196" height="8" rx="4"></rect>
+            <rect x="356" y="166" width="140" height="8" rx="4"></rect>
+          </g>
+          <g class="accstroke">
+            <ellipse cx="404" cy="238" rx="52" ry="30" transform="rotate(-11 404 238)"></ellipse>
+            <ellipse cx="404" cy="238" rx="40" ry="20" transform="rotate(-11 404 238)"></ellipse>
+          </g>
+          <g class="tb stamp">
+            <ellipse cx="404" cy="238" rx="52" ry="30" transform="rotate(-11 404 238)" stroke="var(--accent)" stroke-width="2.5" fill="none" opacity=".95"></ellipse>
+            <text x="404" y="245" text-anchor="middle" font-size="16" font-weight="600" fill="var(--accent-ink)" transform="rotate(-11 404 238)">Đã xác thực</text>
+          </g>
+          <!-- MRZ -->
+          <g class="bar">
+            <rect x="356" y="318" width="10" height="6" rx="2"></rect><rect x="372" y="318" width="18" height="6" rx="2"></rect>
+            <rect x="396" y="318" width="8" height="6" rx="2"></rect><rect x="410" y="318" width="22" height="6" rx="2"></rect>
+            <rect x="438" y="318" width="12" height="6" rx="2"></rect><rect x="456" y="318" width="26" height="6" rx="2"></rect>
+            <rect x="488" y="318" width="10" height="6" rx="2"></rect><rect x="504" y="318" width="20" height="6" rx="2"></rect>
+            <rect x="530" y="318" width="14" height="6" rx="2"></rect>
+            <rect x="356" y="332" width="14" height="6" rx="2"></rect><rect x="376" y="332" width="10" height="6" rx="2"></rect>
+            <rect x="392" y="332" width="24" height="6" rx="2"></rect><rect x="422" y="332" width="12" height="6" rx="2"></rect>
+            <rect x="440" y="332" width="18" height="6" rx="2"></rect><rect x="464" y="332" width="8" height="6" rx="2"></rect>
+            <rect x="478" y="332" width="26" height="6" rx="2"></rect><rect x="510" y="332" width="12" height="6" rx="2"></rect>
+            <rect x="528" y="332" width="16" height="6" rx="2"></rect>
+          </g>
+          <!-- device -->
+          <rect x="662" y="88" width="260" height="272" rx="20" class="box"></rect>
+          <rect x="662" y="88" width="260" height="46" rx="20" class="sunk"></rect>
+          <text x="688" y="118" class="sub">Phiên mua hàng</text>
+          <circle cx="792" cy="196" r="38" fill="color-mix(in oklch,var(--ok) 16%,transparent)"></circle>
+          <circle cx="792" cy="196" r="30" fill="none" stroke="var(--ok)" stroke-width="3" opacity=".45"></circle>
+          <path class="okstroke draw" d="M778 196l10 11 19-22"></path>
+          <text x="792" y="262" text-anchor="middle" font-size="20" font-weight="600" fill="var(--ink)">Hợp lệ</text>
+          <text x="792" y="290" text-anchor="middle" class="tiny">Đã mở phiên mua hàng</text>
+          <rect x="700" y="314" width="184" height="6" rx="3" class="soft"></rect>
+          <rect x="700" y="314" width="184" height="6" rx="3" fill="var(--ok)" opacity=".75"></rect>
+          <text x="688" y="348" class="tiny">Không cần nhập tay</text>
+        </svg>
+        <figcaption class="stage-cap">
+          <span>Định danh một lần cho cả lượt mua.</span>
+          <span>Điều kiện và hạn mức được kiểm tra ngay khi mở phiên.</span>
+        </figcaption>
+      </figure>
+
+      <details class="tech">
+        <summary>Điều gì diễn ra phía sau</summary>
+        <ul>
+          <li>Thông tin hộ chiếu/boarding pass được đọc, đối chiếu họ tên và hạn giấy tờ.</li>
+          <li>Hệ thống xác định khách xuất cảnh hay quá cảnh, áp điều kiện và hạn mức mua tương ứng.</li>
+          <li>Chỉ các trường thật sự cần cho giao dịch được lưu, có phân quyền và thời hạn truy cập.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section class="leg" id="c3">
+    <div class="shell">
+      <div class="leg-head">
+        <div class="reveal">
+          <p class="leg-no"><b>Chặng 03</b> Chọn hàng &amp; thanh toán</p>
+          <h2 class="leg-title">Khách chọn hàng. Quầy kệ tự trừ.</h2>
+          <p class="leg-lede">Món hàng rời kệ là một bản ghi được tạo. Thanh toán một chạm, mã hàng và số lượng trên kệ cập nhật ngay — không quét lại, không đối chiếu sau ca.</p>
+        </div>
+        <div class="leg-side reveal">
+          <dl class="facts">
+            <div><dt>Giỏ hàng</dt><dd>Chính là món khách đang cầm</dd></div>
+            <div><dt>Tồn kệ</dt><dd>Trừ theo từng mã, ngay khi tiền về</dd></div>
+            <div><dt>Quầy thu ngân</dt><dd>Một điểm chạm, không quét từng món</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <figure class="stage reveal">
+        <div class="stage-bar"><span>Sơ đồ chặng 03 · rời kệ → thanh toán → cập nhật tồn</span><span class="live"><i></i>Mô phỏng</span></div>
+        <svg class="scene" viewBox="0 0 960 430" role="img" aria-labelledby="s3t">
+          <title id="s3t">Minh họa: các ô hàng trên kệ lần lượt được bán và mờ đi, máy thanh toán xác nhận, tồn kệ giảm theo mã.</title>
+          <rect x="40" y="48" width="548" height="336" rx="18" class="box"></rect>
+          <text x="64" y="86" class="lbl">Kệ trưng bày</text>
+          <text x="64" y="112" class="sub">Mỗi ô là một mã hàng</text>
+          <g>
+            <!-- row 1 -->
+            <g class="sold1">
+              <rect x="64" y="132" width="92" height="74" rx="10" class="sunk"></rect>
+              <rect x="88" y="150" width="30" height="38" rx="5" class="prod"></rect>
+              <circle cx="76" cy="144" r="3.5" class="tagdot"></circle>
+            </g>
+            <g class="sold2">
+              <rect x="168" y="132" width="92" height="74" rx="10" class="sunk"></rect>
+              <rect x="192" y="150" width="34" height="38" rx="5" class="prod"></rect>
+              <circle cx="180" cy="144" r="3.5" class="tagdot"></circle>
+            </g>
+            <g>
+              <rect x="272" y="132" width="92" height="74" rx="10" class="sunk"></rect>
+              <rect x="296" y="148" width="28" height="40" rx="5" class="prod"></rect>
+              <circle cx="284" cy="144" r="3.5" class="tagdot"></circle>
+            </g>
+            <g class="sold3">
+              <rect x="376" y="132" width="92" height="74" rx="10" class="sunk"></rect>
+              <rect x="400" y="150" width="32" height="38" rx="5" class="prod"></rect>
+              <circle cx="388" cy="144" r="3.5" class="tagdot"></circle>
+            </g>
+            <g>
+              <rect x="480" y="132" width="92" height="74" rx="10" class="sunk"></rect>
+              <rect x="504" y="148" width="30" height="40" rx="5" class="prod"></rect>
+              <circle cx="492" cy="144" r="3.5" class="tagdot"></circle>
+            </g>
+            <!-- row 2 -->
+            <g>
+              <rect x="64" y="218" width="92" height="74" rx="10" class="sunk"></rect>
+              <rect x="88" y="236" width="30" height="38" rx="5" class="prod"></rect>
+              <circle cx="76" cy="230" r="3.5" class="tagdot"></circle>
+            </g>
+            <g>
+              <rect x="168" y="218" width="92" height="74" rx="10" class="sunk"></rect>
+              <rect x="192" y="236" width="34" height="38" rx="5" class="prod"></rect>
+              <circle cx="180" cy="230" r="3.5" class="tagdot"></circle>
+            </g>
+            <g>
+              <rect x="272" y="218" width="92" height="74" rx="10" class="sunk"></rect>
+              <rect x="296" y="234" width="28" height="40" rx="5" class="prod"></rect>
+              <circle cx="284" cy="230" r="3.5" class="tagdot"></circle>
+            </g>
+            <g>
+              <rect x="376" y="218" width="92" height="74" rx="10" class="sunk"></rect>
+              <rect x="400" y="236" width="32" height="38" rx="5" class="prod"></rect>
+              <circle cx="388" cy="230" r="3.5" class="tagdot"></circle>
+            </g>
+            <g>
+              <rect x="480" y="218" width="92" height="74" rx="10" class="sunk"></rect>
+              <rect x="504" y="234" width="30" height="40" rx="5" class="prod"></rect>
+              <circle cx="492" cy="230" r="3.5" class="tagdot"></circle>
+            </g>
+            <!-- row 3 -->
+            <g>
+              <rect x="64" y="304" width="92" height="60" rx="10" class="sunk"></rect>
+              <rect x="88" y="318" width="30" height="30" rx="5" class="prod"></rect>
+            </g>
+            <g>
+              <rect x="168" y="304" width="92" height="60" rx="10" class="sunk"></rect>
+              <rect x="192" y="318" width="34" height="30" rx="5" class="prod"></rect>
+            </g>
+            <g>
+              <rect x="272" y="304" width="92" height="60" rx="10" class="sunk"></rect>
+              <rect x="296" y="318" width="28" height="30" rx="5" class="prod"></rect>
+            </g>
+            <g>
+              <rect x="376" y="304" width="92" height="60" rx="10" class="sunk"></rect>
+              <rect x="400" y="318" width="32" height="30" rx="5" class="prod"></rect>
+            </g>
+            <g>
+              <rect x="480" y="304" width="92" height="60" rx="10" class="sunk"></rect>
+              <rect x="504" y="318" width="30" height="30" rx="5" class="prod"></rect>
+            </g>
+          </g>
+          <!-- POS -->
+          <rect x="624" y="48" width="296" height="220" rx="20" class="box"></rect>
+          <rect x="624" y="48" width="296" height="42" rx="20" class="sunk"></rect>
+          <text x="648" y="76" class="sub">Thanh toán</text>
+          <g class="accstroke" stroke-width="2" opacity=".85">
+            <path d="M672 168a26 26 0 0 1 0-34"></path>
+            <path d="M684 176a40 40 0 0 1 0-50"></path>
+          </g>
+          <rect x="704" y="140" width="74" height="52" rx="8" class="sunk"></rect>
+          <rect x="716" y="152" width="50" height="6" rx="3" class="bar"></rect>
+          <rect x="716" y="168" width="34" height="6" rx="3" class="bar"></rect>
+          <text x="806" y="158" class="sub">Tổng</text>
+          <text x="806" y="192" font-size="24" font-weight="600" fill="var(--ink)">1.240.000</text>
+          <text x="806" y="214" class="tiny">VND</text>
+          <rect x="640" y="222" width="264" height="34" rx="8" fill="color-mix(in oklch,var(--ok) 16%,transparent)"></rect>
+          <circle cx="660" cy="239" r="6" class="okdot"></circle>
+          <text x="676" y="245" font-size="16" font-weight="600" fill="var(--ink)">Đã thanh toán</text>
+          <!-- ledger -->
+          <rect x="624" y="286" width="296" height="98" rx="16" class="box"></rect>
+          <text x="648" y="312" class="tiny">Tồn kệ cập nhật</text>
+          <g class="tiny">
+            <text x="648" y="340">A-124</text><text x="730" y="340" fill="var(--ink-2)">12</text><text x="758" y="340" fill="var(--accent-ink)" font-weight="600">→ 11</text>
+            <text x="648" y="366">B-207</text><text x="730" y="366" fill="var(--ink-2)">08</text><text x="758" y="366" fill="var(--accent-ink)" font-weight="600">→ 07</text>
+          </g>
+        </svg>
+        <figcaption class="stage-cap">
+          <span>Trừ tồn theo từng mã, ngay tại thời điểm thanh toán.</span>
+          <span>Không có bước đối chiếu nào bị bỏ sót về sau.</span>
+        </figcaption>
+      </figure>
+
+      <details class="tech">
+        <summary>Điều gì diễn ra phía sau</summary>
+        <ul>
+          <li>Mỗi tem EPC gắn với một dòng hàng, cho phép truy vết đúng sản phẩm vật lý đã bán.</li>
+          <li>Thanh toán thành công ghi nhận đơn, chuyển trạng thái tem và trừ tồn trong cùng một giao dịch nhất quán.</li>
+          <li>Giao dịch thất bại hoặc bị hủy không làm thay đổi tồn và trạng thái tem.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section class="leg" id="c4">
+    <div class="shell">
+      <div class="leg-head">
+        <div class="reveal">
+          <p class="leg-no"><b>Chặng 04</b> Ngoại lệ</p>
+          <h2 class="leg-title">Một món đi nhầm. Mười lăm giây làm chứng.</h2>
+          <p class="leg-lede">Cổng đọc nhận ra món chưa thanh toán ngay khi khách bước qua. Báo động tại chỗ, và camera tự cắt lại 15 giây quanh thời điểm đó — bằng chứng có trước khi câu hỏi được đặt ra.</p>
+        </div>
+        <div class="leg-side reveal">
+          <dl class="facts">
+            <div><dt>Phát hiện</dt><dd>Tại cổng đọc, không cần nhân viên soi</dd></div>
+            <div><dt>Bằng chứng</dt><dd>15 giây hình ảnh quanh sự kiện</dd></div>
+            <div><dt>Xử lý</dt><dd>Tại chỗ, không gián đoạn khách khác</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <figure class="stage reveal">
+        <div class="stage-bar"><span>Sơ đồ chặng 04 · cổng đọc phát hiện → báo động → trích xuất hình ảnh</span><span class="live"><i></i>Mô phỏng</span></div>
+        <svg class="scene" viewBox="0 0 960 430" role="img" aria-labelledby="s4t">
+          <title id="s4t">Minh họa: khách mang món chưa thanh toán đi qua cổng, cột đèn báo đỏ và màn hình camera tua lại 15 giây.</title>
+          <!-- gate -->
+          <rect x="96" y="96" width="56" height="286" rx="10" class="ink"></rect>
+          <rect x="328" y="96" width="56" height="286" rx="10" class="ink"></rect>
+          <rect x="96" y="66" width="288" height="58" rx="12" class="ink"></rect>
+          <rect class="strobe" x="152" y="112" width="6" height="262" rx="3" fill="var(--risk)"></rect>
+          <rect class="strobe" x="322" y="112" width="6" height="262" rx="3" fill="var(--risk)"></rect>
+          <g fill="none" stroke="var(--risk)" stroke-width="1.5" opacity=".5">
+            <rect class="tb ring1" x="170" y="126" width="140" height="244" rx="24"></rect>
+            <rect class="tb ring2" x="170" y="126" width="140" height="244" rx="24"></rect>
+          </g>
+          <!-- person -->
+          <circle cx="240" cy="196" r="19" fill="var(--ink-2)"></circle>
+          <path d="M222 222h36a12 12 0 0 1 12 12v54h-60v-54a12 12 0 0 1 12-12z" fill="var(--ink-2)"></path>
+          <rect x="214" y="288" width="18" height="60" rx="8" fill="var(--ink-2)"></rect>
+          <rect x="248" y="288" width="18" height="60" rx="8" fill="var(--ink-2)"></rect>
+          <!-- bag -->
+          <rect x="272" y="236" width="48" height="44" rx="8" class="box"></rect>
+          <rect x="284" y="246" width="24" height="24" rx="4" fill="var(--risk)" opacity=".85"></rect>
+          <path d="M272 236l8-14h32l8 14" fill="none" stroke="var(--line)" stroke-width="2"></path>
+          <g>
+            <circle cx="300" cy="316" r="22" fill="color-mix(in oklch,var(--risk) 16%,transparent)"></circle>
+            <path d="M300 304l10 18h-20z" fill="none" stroke="var(--risk)" stroke-width="2.2" stroke-linejoin="round"></path>
+            <line x1="300" y1="310" x2="300" y2="316" stroke="var(--risk)" stroke-width="2.2" stroke-linecap="round"></line>
+          </g>
+          <rect x="236" y="352" width="140" height="30" rx="15" fill="color-mix(in oklch,var(--risk) 18%,transparent)"></rect>
+          <text x="306" y="372" text-anchor="middle" font-size="16" font-weight="600" fill="var(--risk)">Chưa thanh toán</text>
+          <!-- monitor -->
+          <rect x="512" y="60" width="408" height="330" rx="20" class="box"></rect>
+          <rect x="530" y="78" width="372" height="164" rx="10" class="screen"></rect>
+          <g opacity=".55">
+            <line x1="530" y1="214" x2="902" y2="214" stroke="oklch(45% 0.02 260)" stroke-width="1.5"></line>
+            <circle cx="700" cy="150" r="11" fill="oklch(55% 0.02 260)"></circle>
+            <path d="M690 166h20a7 7 0 0 1 7 7v40h-34v-40a7 7 0 0 1 7-7z" fill="oklch(55% 0.02 260)"></path>
+            <rect x="716" y="182" width="26" height="24" rx="4" fill="oklch(60% 0.15 68)" opacity=".85"></rect>
+          </g>
+          <g class="flick">
+            <rect x="530" y="78" width="372" height="164" rx="10" fill="oklch(100% 0 0)" opacity=".06"></rect>
+          </g>
+          <circle cx="552" cy="98" r="5" fill="var(--risk)"></circle>
+          <text x="566" y="104" font-size="16" fill="oklch(85% 0 0)">Ghi hình</text>
+          <text x="884" y="104" text-anchor="end" font-size="16" fill="oklch(85% 0 0)">-12 giây</text>
+          <!-- timeline -->
+          <line x1="530" y1="286" x2="902" y2="286" stroke="var(--line)" stroke-width="2"></line>
+          <g class="bar">
+            <rect x="530" y="280" width="2" height="12"></rect>
+            <rect x="622" y="280" width="2" height="12"></rect>
+            <rect x="714" y="280" width="2" height="12"></rect>
+            <rect x="806" y="280" width="2" height="12"></rect>
+            <rect x="900" y="280" width="2" height="12"></rect>
+          </g>
+          <g class="tiny" style="fill:oklch(72% 0 0)">
+            <text x="530" y="312">-15s</text>
+            <text x="622" y="312">-10s</text>
+            <text x="714" y="312">-5s</text>
+            <text x="806" y="312">0s</text>
+          </g>
+          <rect class="rewind" x="896" y="266" width="6" height="40" rx="3" fill="var(--accent)"></rect>
+          <text x="530" y="352" class="sub">Camera tự cắt 15 giây quanh sự kiện</text>
+          <text x="530" y="374" class="tiny">Nhân viên xem ngay, không dò lại băng ghi</text>
+        </svg>
+        <figcaption class="stage-cap">
+          <span>Báo động và bằng chứng đến cùng một lúc.</span>
+          <span>Khách hợp tác được ghi nhận; khách khác không bị chặn dòng.</span>
+        </figcaption>
+      </figure>
+
+      <details class="tech">
+        <summary>Điều gì diễn ra phía sau</summary>
+        <ul>
+          <li>Cổng đọc đối chiếu tập EPC đi qua với danh sách tem đã thanh toán của phiên hiện tại.</li>
+          <li>Sự kiện báo động kèm mốc thời gian được ghi lại, làm điểm neo cho việc trích xuất hình ảnh.</li>
+          <li>Đoạn 15 giây được cắt tự động và lưu cùng biên bản xử lý để tra cứu về sau.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- 05 -->
+  <section class="leg" id="c5">
+    <div class="shell">
+      <div class="leg-head">
+        <div class="reveal">
+          <p class="leg-no"><b>Chặng 05</b> Giao ca</p>
+          <h2 class="leg-title">Đổi ca trong vài phút. Không một lần đếm tay.</h2>
+          <p class="leg-lede">Kết ca, RFID đọc lại toàn bộ kệ và đối soát với sổ bán hàng. Hai người bàn giao trên cùng một bản số; chênh lệch — nếu có — hiện ra trước khi ký, và ca sau vào việc ngay.</p>
+        </div>
+        <div class="leg-side reveal">
+          <dl class="facts">
+            <div><dt>Đối soát</dt><dd>Một lượt đọc toàn bộ kệ</dd></div>
+            <div><dt>Bàn giao</dt><dd>Trên một bản số, có biên bản</dd></div>
+            <div><dt>Ca sau</dt><dd>Nhận đúng tồn, bán tiếp ngay</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <figure class="stage reveal">
+        <div class="stage-bar"><span>Sơ đồ chặng 05 · đối soát tự động → hai bên xác nhận → chốt ca</span><span class="live"><i></i>Mô phỏng</span></div>
+        <svg class="scene" viewBox="0 0 960 430" role="img" aria-labelledby="s5t">
+          <title id="s5t">Minh họa: bảng bàn giao ca với hai ca trực, các dòng đối soát tự động khớp và con dấu hoàn tất.</title>
+          <!-- card -->
+          <rect x="252" y="36" width="456" height="360" rx="20" class="box"></rect>
+          <text x="278" y="72" class="lbl">Bàn giao ca</text>
+          <text x="278" y="98" class="sub">Đối soát bằng RFID, không đếm tay</text>
+          <!-- shift chips -->
+          <rect x="278" y="114" width="180" height="56" rx="12" class="sunk"></rect>
+          <circle cx="304" cy="142" r="16" fill="var(--accent)"></circle>
+          <text x="304" y="148" text-anchor="middle" font-size="16" font-weight="600" class="on-accent">A</text>
+          <text x="330" y="138" font-size="16" font-weight="600" fill="var(--ink)">Ca A</text>
+          <text x="330" y="158" class="tiny">Giao ca</text>
+          <rect x="502" y="114" width="180" height="56" rx="12" class="sunk"></rect>
+          <circle cx="528" cy="142" r="16" fill="var(--ok)"></circle>
+          <text x="528" y="148" text-anchor="middle" font-size="16" font-weight="600" class="on-accent">B</text>
+          <text x="554" y="138" font-size="16" font-weight="600" fill="var(--ink)">Ca B</text>
+          <text x="554" y="158" class="tiny">Nhận ca</text>
+          <path d="M466 142h24m-8-7 8 7-8 7" class="accstroke" stroke-width="2.2"></path>
+          <!-- rows -->
+          <g>
+            <rect x="278" y="184" width="404" height="40" rx="10" class="soft"></rect>
+            <text x="296" y="209" font-size="16" fill="var(--ink)">Kệ A · đối soát</text>
+            <text x="662" y="209" text-anchor="end" font-size="16" font-weight="600" fill="var(--ok)">khớp</text>
+            <g class="tb tick1">
+              <circle cx="638" cy="204" r="11" fill="var(--ok)"></circle>
+              <path d="M633 204l4 4 8-8" stroke="var(--surface)" stroke-width="2.4" fill="none" stroke-linecap="round"></path>
+            </g>
+          </g>
+          <g>
+            <rect x="278" y="232" width="404" height="40" rx="10" class="soft"></rect>
+            <text x="296" y="257" font-size="16" fill="var(--ink)">Kệ B · đối soát</text>
+            <text x="662" y="257" text-anchor="end" font-size="16" font-weight="600" fill="var(--ok)">khớp</text>
+            <g class="tb tick2">
+              <circle cx="638" cy="252" r="11" fill="var(--ok)"></circle>
+              <path d="M633 252l4 4 8-8" stroke="var(--surface)" stroke-width="2.4" fill="none" stroke-linecap="round"></path>
+            </g>
+          </g>
+          <g>
+            <rect x="278" y="280" width="404" height="40" rx="10" class="soft"></rect>
+            <text x="296" y="305" font-size="16" fill="var(--ink)">Tồn dự kiến · phát sinh trong ca</text>
+            <text x="662" y="305" text-anchor="end" font-size="16" font-weight="600" fill="var(--ok)">khớp</text>
+            <g class="tb tick3">
+              <circle cx="638" cy="300" r="11" fill="var(--ok)"></circle>
+              <path d="M633 300l4 4 8-8" stroke="var(--surface)" stroke-width="2.4" fill="none" stroke-linecap="round"></path>
+            </g>
+          </g>
+          <!-- stamp -->
+          <g class="tb stamp">
+            <rect x="356" y="330" width="248" height="58" rx="10" fill="none" stroke="var(--accent)" stroke-width="3"></rect>
+            <text x="480" y="354" text-anchor="middle" font-size="20" font-weight="600" fill="var(--accent-ink)">Đã chốt ca</text>
+            <text x="480" y="374" text-anchor="middle" font-size="16" fill="var(--accent-ink)">Biên bản khóa sửa</text>
+          </g>
+          <!-- clock -->
+          <circle cx="120" cy="215" r="58" fill="none" stroke="var(--line)" stroke-width="2"></circle>
+          <circle cx="120" cy="215" r="58" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="70 294" stroke-linecap="round"></circle>
+          <path d="M120 215V181M120 215l24 14" class="accstroke" stroke-width="2.5"></path>
+          <text x="120" y="300" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">vài phút</text>
+          <text x="120" y="322" text-anchor="middle" class="tiny">thay vì cả buổi</text>
+          <!-- right chips -->
+          <g>
+            <rect x="756" y="132" width="164" height="44" rx="22" class="box"></rect>
+            <circle cx="778" cy="154" r="6" class="okdot"></circle>
+            <text x="792" y="160" font-size="16" fill="var(--ink)">Không đếm tay</text>
+          </g>
+          <g>
+            <rect x="756" y="188" width="164" height="44" rx="22" class="box"></rect>
+            <circle cx="778" cy="210" r="6" class="okdot"></circle>
+            <text x="792" y="216" font-size="16" fill="var(--ink)">Không nhập sổ</text>
+          </g>
+          <g>
+            <rect x="756" y="244" width="164" height="44" rx="22" class="box"></rect>
+            <circle cx="778" cy="266" r="6" class="okdot"></circle>
+            <text x="792" y="272" font-size="16" fill="var(--ink)">Không chờ đợi</text>
+          </g>
+        </svg>
+        <figcaption class="stage-cap">
+          <span>Tồn đầu ca được giữ nguyên; phát sinh trong ca cập nhật đúng một lần.</span>
+          <span>Biên bản chốt ca khóa sửa, ca kế tiếp lấy đúng số bàn giao.</span>
+        </figcaption>
+      </figure>
+
+      <details class="tech">
+        <summary>Điều gì diễn ra phía sau</summary>
+        <ul>
+          <li>RFID chụp lại toàn bộ tem trên kệ, so với tồn dự kiến của phiên và các giao dịch bán đã thành công.</li>
+          <li>Chênh lệch EPC thiếu/thừa được nêu riêng để chấp nhận vào biên bản hoặc lập đề nghị điều chỉnh.</li>
+          <li>Hai vai trò giao và nhận xác nhận trên cùng một phiên; phiên đã chốt không sửa snapshot lịch sử.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- 06 -->
+  <section class="leg" id="c6">
+    <div class="shell">
+      <div class="leg-head">
+        <div class="reveal">
+          <p class="leg-no"><b>Chặng 06</b> Tổng kết</p>
+          <h2 class="leg-title">Bốn điểm tựa của một cửa hàng không ma sát.</h2>
+          <p class="leg-lede">RFID không chỉ thay cái máy quét. Nó thay cách cửa hàng nhìn hàng hóa của mình — từng món, từng giây, từng ca.</p>
+        </div>
+        <div class="leg-side reveal">
+          <dl class="facts">
+            <div><dt>Khách</dt><dd>Không xếp hàng, không chờ quét</dd></div>
+            <div><dt>Nhân viên</dt><dd>Không đếm, không nhập liệu</dd></div>
+            <div><dt>Quản lý</dt><dd>Tồn kho và ca trực trên một bản số</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="pillars reveal">
+        <div class="pillar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+          <h3>Tốc độ</h3>
+          <p>Khách không xếp hàng. Ca không chờ đếm. Mỗi lượt mua và mỗi lần giao ca đều ngắn lại.</p>
+        </div>
+        <div class="pillar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
+          <h3>Chính xác</h3>
+          <p>Mỗi món hàng là một bản ghi EPC duy nhất. Không nhầm mã, không sót dòng, không ghi trùng.</p>
+        </div>
+        <div class="pillar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+          <h3>An toàn</h3>
+          <p>Sai lệch được phát hiện tại cổng, có báo động và 15 giây hình ảnh làm bằng chứng.</p>
+        </div>
+        <div class="pillar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4 4 0 0 1 0-6l2-2a4 4 0 0 1 6 6l-1 1"/><path d="M14 11a4 4 0 0 1 0 6l-2 2a4 4 0 0 1-6-6l1-1"/></svg>
+          <h3>Liền mạch</h3>
+          <p>Kho, kệ, quầy thu ngân và ca trực nói cùng một ngôn ngữ dữ liệu, không nối tay.</p>
+        </div>
+      </div>
+
+      <div class="scroll reveal">
+        <table class="table">
+          <thead>
+            <tr><th>Nghiệp vụ</th><th>Vận hành thủ công</th><th>Với RFID</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Nhập kho &amp; lên kệ</td><td>Ghi sổ, dán nhãn, đối chiếu tay</td><td class="now">Một lượt quét, danh mục tự khớp</td></tr>
+            <tr><td>Bán hàng</td><td>Quét từng mã vạch</td><td class="now">Cổng đọc nhận cả giỏ hàng</td></tr>
+            <tr><td>Trừ tồn</td><td>Cập nhật sau ca</td><td class="now">Trừ ngay khi thanh toán</td></tr>
+            <tr><td>Kiểm kê</td><td>Đếm tay từng món</td><td class="now">Đọc lại toàn kệ bằng sóng</td></tr>
+            <tr><td>Giao ca</td><td>Đếm, đối chiếu, ký giấy</td><td class="now">Bàn giao trên một bản số</td></tr>
+            <tr><td>Truy vết</td><td>Tìm camera bằng tay</td><td class="now">Cắt sẵn 15 giây quanh sự kiện</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="closing band-ink">
+  <div class="shell">
+    <p class="statement">Khi hàng hóa tự khai báo, con người quay về việc quan trọng nhất: <em>bán hàng và chăm khách.</em></p>
+    <div class="closing-row">
+      <p class="closing-note">Sáu chặng, một dòng chảy. Từ kho đến tay khách, từ ca này sang ca khác — không một lần quét tay.</p>
+      <p class="closing-note">SASCO Travel Retail · Kịch bản trình diễn RFID</p>
+    </div>
+    <div class="foot">
+      <span>Hình minh họa dựng bằng SVG cho mục đích trình diễn; số liệu trên màn hình là ví dụ.</span>
+      <span>Bản trình diễn nội bộ · tháng 11 năm 2026</span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
