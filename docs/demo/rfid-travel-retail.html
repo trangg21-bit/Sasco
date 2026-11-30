@@ -10,7 +10,7 @@
   color-scheme: light dark;
   --font-text:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Noto Sans",Roboto,Arial,sans-serif;
   --font-display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Noto Sans",Roboto,Arial,sans-serif;
-  --ground:light-dark(oklch(97.7% 0.006 265),oklch(19.5% 0.018 260));
+  --ground:light-dark(oklch(95.9% 0.009 262),oklch(19.5% 0.018 260));
   --surface:light-dark(oklch(100% 0 0),oklch(23.5% 0.022 260));
   --sunken:light-dark(oklch(95.5% 0.008 260),oklch(27.5% 0.024 260));
   --ink:light-dark(oklch(25% 0.022 258),oklch(96.5% 0.006 250));
@@ -55,6 +55,22 @@ a{color:inherit;text-decoration:none}
   background:var(--ground);color:var(--ink);
 }
 
+/* APP SHELL */
+.app{display:grid;grid-template-columns:228px minmax(0,1fr)}
+.rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px;padding:18px 12px;background:var(--surface);border-right:1px solid var(--line);z-index:32}
+.rail p{margin:0}
+.rail-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;border-bottom:1px solid var(--line-soft);margin-bottom:12px}
+.rail-brand svg{width:22px;height:22px;flex:none;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail-brand .rb{display:grid;gap:1px;min-width:0}
+.rail-brand strong{font-size:var(--fs-xs);font-weight:600}
+.rail-brand em{font-style:normal;font-size:var(--fs-xs);color:var(--ink-2)}
+.rail a{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:10px;padding:7px 8px;border-radius:10px;font-size:var(--fs-xs);color:var(--ink-2);transition:background .15s var(--ease),color .15s var(--ease)}
+.rail a b{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--sunken);color:var(--ink-2);font-size:var(--fs-xs);font-weight:600;font-variant-numeric:tabular-nums;transition:background .15s var(--ease),color .15s var(--ease)}
+.rail a:hover{background:var(--sunken);color:var(--ink)}
+.rail a:hover b{background:var(--brand);color:#fff}
+.rail-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line-soft);font-size:var(--fs-xs);color:var(--ink-2);line-height:1.5}
+@media (max-width:1099px){.app{grid-template-columns:minmax(0,1fr)}.rail{display:none}}
+
 /* TOPBAR */
 .topbar{position:sticky;top:0;z-index:30;background:var(--ground);border-bottom:1px solid var(--line)}
 .topbar-in{display:flex;align-items:center;gap:16px;height:58px}
@@ -98,7 +114,7 @@ a{color:inherit;text-decoration:none}
 /* SECTIONS */
 .leg{padding-block:clamp(52px,6.4vw,88px);border-top:2px solid color-mix(in oklch,var(--brand) 18%,var(--line));scroll-margin-top:58px}
 .leg:first-of-type{border-top:0}
-.leg-head{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3.4vw,48px);align-items:start}
+.leg-head{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3.4vw,48px);align-items:start;padding:clamp(18px,2.4vw,28px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--e-1)}
 .leg-no{display:flex;align-items:center;gap:14px;font-size:var(--fs-xs);color:var(--ink-2)}
 .leg-no b{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:var(--r);background:light-dark(oklch(0.42 0.115 258),oklch(0.46 0.12 255));color:#fff;font:600 20px/1 var(--font-display);font-variant-numeric:tabular-nums}
 .leg-no span{font-weight:600;font-size:var(--fs-xs);color:var(--brand-lit)}
@@ -281,6 +297,24 @@ a{color:inherit;text-decoration:none}
 </style>
 </head>
 <body>
+
+<div class="app">
+
+<aside class="rail" aria-label="Mục lục trình diễn">
+  <p class="rail-brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 9.5 21 12l-5.5 2.5"/><circle cx="6.5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>
+    <span class="rb"><strong>SASCO</strong><em>RFID travel retail</em></span>
+  </p>
+  <a href="#c1"><b>01</b><span>Nạp kệ</span></a>
+  <a href="#c2"><b>02</b><span>Định danh</span></a>
+  <a href="#c3"><b>03</b><span>Thanh toán</span></a>
+  <a href="#c4"><b>04</b><span>Báo động</span></a>
+  <a href="#c5"><b>05</b><span>Giao ca</span></a>
+  <a href="#c6"><b>06</b><span>Tổng kết</span></a>
+  <p class="rail-foot">Cuộn để đi hết sáu phần</p>
+</aside>
+
+<div class="content">
 
 <div class="topbar">
   <div class="shell topbar-in">
@@ -1065,6 +1099,9 @@ a{color:inherit;text-decoration:none}
     </div>
   </div>
 </footer>
+
+</div>
+</div>
 
 </body>
 </html>
