@@ -18,6 +18,7 @@ const STATUS_LABEL: Record<RfidStatusValue, string> = {
 };
 
 const SELECT = `SELECT t.id, t.epc, t.sku_id AS "skuId", k.code AS "skuCode", k.name AS "skuName", pr.name AS "productName", pr.unit, t.status, t.warehouse_id AS "warehouseId", w.name AS "warehouseName",
+  pr.product_group_id AS "productGroupId", pg.name AS "productGroupName",
   itl.area_id AS "areaId", wa.name AS "areaName", wa.code AS "areaCode",
   t.receipt_line_id AS "receiptLineId", t.label_template_id AS "labelTemplateId", lt.name AS "labelTemplateName",
   t.stocked_at AS "stockedAt", t.void_reason AS "voidReason", ${auditColumns("t")}
@@ -27,6 +28,7 @@ const SELECT = `SELECT t.id, t.epc, t.sku_id AS "skuId", k.code AS "skuCode", k.
   LEFT JOIN sasco.warehouse_areas wa ON wa.id = itl.area_id
   LEFT JOIN sasco.skus k ON k.id = t.sku_id
   LEFT JOIN sasco.products pr ON pr.id = k.product_id
+  LEFT JOIN sasco.product_groups pg ON pg.id = pr.product_group_id
   LEFT JOIN sasco.label_templates lt ON lt.id = t.label_template_id`;
 
 /** Cột client được phép sắp xếp → biểu thức SQL. */

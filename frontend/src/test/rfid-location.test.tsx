@@ -104,6 +104,78 @@ const chooseArea = async (name = "BK · Quầy bánh kẹo") => {
   fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
 };
 
+it("filters product groups, selects all visible items or a subset, and keeps staged shelves across filters", async () => {
+  records = {
+    AABB: tag("AABB", { productGroupId: "beauty", productGroupName: "Mỹ phẩm" }),
+    EEFF: tag("EEFF", { skuId: "s2", productGroupId: "beauty", productGroupName: "Mỹ phẩm" }),
+    FFAA: tag("FFAA", { skuId: "s3", productGroupId: "drinks", productGroupName: "Đồ uống" }),
+  };
+  show(Object.values(records), false, "w1");
+  await screen.findByText("AABB");
+  const filter = screen.getByRole("combobox", { name: "Nhóm hàng hóa" });
+  fireEvent.click(filter);
+  fireEvent.click(await screen.findByText("Mỹ phẩm (2)"));
+  expect(screen.queryByRole("checkbox", { name: "Chọn EPC FFAA" })).not.toBeInTheDocument();
+  const all = screen.getByRole("checkbox", { name: "Chọn tất cả món hợp lệ" });
+  fireEvent.click(all);
+  expect(screen.getByRole("button", { name: "Gán vào kệ (2)" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Chọn EPC EEFF" }));
+  await chooseArea();
+  expect(screen.getByText("Quầy bánh kẹo · 1 món")).toBeInTheDocument();
+  fireEvent.click(filter);
+  fireEvent.click(await screen.findByText("Đồ uống (1)"));
+  expect(screen.queryByRole("button", { name: /Gán vào kệ/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Chọn EPC FFAA" }));
+  await chooseArea("NH · Quầy nước hoa");
+  expect(screen.getByText("Quầy bánh kẹo · 1 món")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Xếp 2 sản phẩm/ }));
+  await waitFor(() => expect(posts).toEqual([{
+    warehouseId: "w1",
+    placements: [{ areaId: "a1", epcs: ["AABB"] }, { areaId: "a2", epcs: ["FFAA"] }],
+  }]));
+});
+
+it("keeps selected items across group filters and assigns selections from multiple groups onto one shelf", async () => {
+  records = {
+    AABB: tag("AABB", { productGroupId: "beauty", productGroupName: "Mỹ phẩm" }),
+    EEFF: tag("EEFF", { skuId: "s2", productGroupId: "beauty", productGroupName: "Mỹ phẩm" }),
+    FFAA: tag("FFAA", { skuId: "s3", productGroupId: "drinks", productGroupName: "Đồ uống" }),
+  };
+  show(Object.values(records), false, "w1");
+  await screen.findByText("AABB");
+
+  const filter = screen.getByRole("combobox", { name: "Nhóm hàng hóa" });
+  fireEvent.click(filter);
+  fireEvent.click(await screen.findByText("Mỹ phẩm (2)"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Chọn EPC AABB" }));
+  expect(screen.getByText("1 đang chọn")).toBeInTheDocument();
+  expect(screen.getByText("Đang chọn 1 sản phẩm")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Gán vào kệ (1)" })).toBeInTheDocument();
+
+  // Switch to another group: AABB from Mỹ phẩm MUST remain checked
+  fireEvent.click(filter);
+  fireEvent.click(await screen.findByText("Đồ uống (1)"));
+  expect(screen.getByText("1 đang chọn")).toBeInTheDocument();
+  expect(screen.getByText("Đang chọn 1 sản phẩm (0 trong nhóm này)")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Gán vào kệ (1)" })).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Chọn tất cả món hợp lệ" })).not.toBeChecked();
+
+  // Pick FFAA in Đồ uống too -> both AABB + FFAA are staged together onto 1 shelf
+  fireEvent.click(screen.getByRole("checkbox", { name: "Chọn EPC FFAA" }));
+  expect(screen.getByText("2 đang chọn")).toBeInTheDocument();
+  expect(screen.getByText("Đang chọn 2 sản phẩm (1 trong nhóm này)")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Gán vào kệ (2)" })).toBeInTheDocument();
+  await chooseArea("BK · Quầy bánh kẹo");
+  expect(screen.getByText("Quầy bánh kẹo · 2 món")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: /Xếp 2 sản phẩm/ }));
+  await waitFor(() => expect(posts).toEqual([{
+    warehouseId: "w1",
+    areaId: "a1",
+    epcs: ["AABB", "FFAA"],
+  }]));
+});
+
 it("deduplicates item EPCs, blocks sold tags and submits valid shelf placement", async () => {
   show([records["AABB"]!, records["AABB"]!, records["CCDD"]!]);
   await screen.findByText("AABB");

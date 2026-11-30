@@ -9,6 +9,26 @@ export const LocationCheck = {
   AlreadyPlaced: "already-placed",
 } as const;
 export const LocationLimit = { Batch: 500, Lookup: 100 } as const;
+export const LocationGroupFilter = { All: "", Ungrouped: "ungrouped" } as const;
+
+export function filterLocationRows(rows: LocationRow[], groupId: string): LocationRow[] {
+  if (groupId === LocationGroupFilter.All) return rows;
+  return rows.filter((row) => row.tag &&
+    (row.tag.productGroupId ?? LocationGroupFilter.Ungrouped) === groupId);
+}
+
+export function locationGroupOptions(rows: LocationRow[]) {
+  const groups = new Map<string, { value: string; name: string; count: number }>();
+  for (const { tag } of rows) {
+    if (!tag) continue;
+    const value = tag.productGroupId ?? LocationGroupFilter.Ungrouped;
+    const group = groups.get(value) ?? { value, name: tag.productGroupName ?? "Chưa phân nhóm", count: 0 };
+    group.count++;
+    groups.set(value, group);
+  }
+  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, "vi"))
+    .map((group) => ({ value: group.value, label: `${group.name} (${group.count})` }));
+}
 export interface LocationRow {
   epc: string;
   tag: RfidTag | null;

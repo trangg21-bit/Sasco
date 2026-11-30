@@ -23,6 +23,8 @@ Luồng demo: **RFID → In tem RFID → Quản lý phiếu nhập → Quét nh�
 
 ## Đưa hàng lên kệ và phân khu (KB1.8)
 
+Trong màn **Đưa hàng lên kệ**, dùng bộ lọc **Nhóm hàng hóa** để hiện các món thuộc cùng nhóm sản phẩm (ví dụ Mỹ phẩm). Tích từng EPC, chọn các món cùng SKU hoặc dùng ô đầu bảng để chọn toàn bộ món hợp lệ đang hiển thị, rồi bấm **Gán vào kệ**. Đổi nhóm sẽ bỏ tích các món; các kệ đã chọn tạm vẫn được giữ để có thể xếp nhiều nhóm vào các kệ khác nhau rồi lưu một lần. Xóa bộ lọc để hiện tất cả; sản phẩm chưa có nhóm nằm trong **Chưa phân nhóm**. Nhóm được lấy từ thông tin sản phẩm, số lượng trong bộ lọc tính theo EPC trong lượt xếp kệ hiện tại.
+
 1. Mở từ phiếu đã hoàn tất, hoặc chọn hàng Trong kho tại màn RFID → Phân khu. Màn phân khu tự nhận EPC từ thiết bị đã kết nối khi mở, không cần bật quét hoặc bấm Ghi nhận. Khung nhập/quét thủ công được ẩn; vẫn có mục dán danh sách EPC nếu cần. Quét trùng chỉ giữ một món, tối đa 500 món mỗi lần.
 2. Từ phiếu nhập đã hoàn tất, chọn cửa hàng và quầy/kệ đích. Khi xác nhận, các EPC thực nhận được chọn còn ở kho nhận sẽ chuyển tồn từ kho sang cửa hàng và được đưa lên kệ. Nếu mở từ màn RFID, chọn đúng kho/cửa hàng đang chứa hàng. Đổi địa điểm sẽ xóa lựa chọn kệ cũ.
 3. Kiểm tra sản phẩm, EPC và vị trí hiện tại. Thẻ chưa nhập kho, đã bán/hủy/thất lạc, không tồn tại hoặc thuộc kho khác bị chặn; gỡ các thẻ này trước khi lưu. Hàng đã đúng vị trí được đánh dấu và không gán lại.
