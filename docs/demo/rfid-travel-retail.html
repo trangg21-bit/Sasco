@@ -90,6 +90,9 @@ a{color:inherit;text-decoration:none}
 .it b{font-size:var(--fs-xs);font-weight:600;color:var(--accent-ink);font-variant-numeric:tabular-nums}
 .it span{font-size:var(--fs-base);font-weight:600;line-height:1.35}
 .it em{font-style:normal;font-size:var(--fs-xs);color:var(--ink-2)}
+.spine{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;align-items:baseline;margin:12px 0 0;font-size:var(--fs-xs);line-height:1.6;color:var(--ink-2)}
+.spine b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.spine .lead{color:var(--brand-lit);font-weight:600}
 
 /* SECTIONS */
 .leg{padding-block:clamp(52px,6.4vw,88px);border-top:1px solid var(--line);scroll-margin-top:58px}
@@ -118,6 +121,13 @@ a{color:inherit;text-decoration:none}
 .live i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in oklch,var(--ok) 22%,transparent)}
 .scene{display:block;width:100%;height:auto}
 .stage-cap{display:flex;flex-wrap:wrap;gap:4px 18px;padding:11px 16px;border-top:1px solid var(--line);font-size:var(--fs-xs);color:var(--ink-2)}
+.limits-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:26px}
+.limits-title{margin:0;font:600 var(--fs-base)/1.4 var(--font-display)}
+.limits-head span{font-size:var(--fs-xs);color:var(--ink-2)}
+.limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-top:12px}
+.limits div{display:grid;gap:3px;align-content:start;padding:14px 16px;background:var(--surface)}
+.limits strong{font-size:var(--fs-base);font-weight:600}
+.limits span{font-size:var(--fs-xs);line-height:1.55;color:var(--ink-2)}
 
 /* DETAILS */
 .tech{margin-top:16px;font-size:var(--fs-xs);color:var(--ink-2)}
@@ -371,13 +381,19 @@ a{color:inherit;text-decoration:none}
 </header>
 
 <nav class="itinerary" aria-label="Lộ trình trình diễn">
-  <div class="shell itin">
-    <a class="it" href="#c1"><b>01</b><span>Nạp kệ</span><em>Kho → quầy kệ</em></a>
+  <div class="shell">
+    <div class="itin">
+      <a class="it" href="#c1"><b>01</b><span>Nạp kệ</span><em>Kho → quầy kệ</em></a>
     <a class="it" href="#c2"><b>02</b><span>Định danh</span><em>Hộ chiếu → phiên mua</em></a>
     <a class="it" href="#c3"><b>03</b><span>Thanh toán</span><em>Một chạm → trừ kệ</em></a>
     <a class="it" href="#c4"><b>04</b><span>Báo động</span><em>Cổng đọc → 15 giây</em></a>
     <a class="it" href="#c5"><b>05</b><span>Giao ca</span><em>Đối chiếu → ca mới</em></a>
     <a class="it" href="#c6"><b>06</b><span>Điểm tựa</span><em>Tổng kết</em></a>
+    </div>
+    <p class="spine">
+      <span><span class="lead">Bộ hàng mẫu</span> · <b>12</b> món lên kệ → <b>3</b> món khách mua → <b>9</b> món còn lại → <b>9/9</b> khớp khi chốt ca</span>
+      <span>Món mang nhầm được trả lại kệ, nên tồn không đổi.</span>
+    </p>
   </div>
 </nav>
 
@@ -725,10 +741,11 @@ a{color:inherit;text-decoration:none}
           <text x="676" y="245" font-size="16" font-weight="600" fill="var(--ink)">Đã thanh toán</text>
           <!-- ledger -->
           <rect x="624" y="286" width="296" height="98" rx="16" class="box"></rect>
-          <text x="648" y="312" class="tiny">Tồn kệ cập nhật</text>
+          <text x="648" y="306" class="tiny">Tồn cập nhật theo từng mã</text>
           <g class="tiny">
-            <text x="648" y="340">A-124</text><text x="730" y="340" fill="var(--ink-2)">12</text><text x="758" y="340" fill="var(--accent-ink)" font-weight="600">→ 11</text>
-            <text x="648" y="366">B-207</text><text x="730" y="366" fill="var(--ink-2)">08</text><text x="758" y="366" fill="var(--accent-ink)" font-weight="600">→ 07</text>
+            <text x="648" y="330">A-124</text><text x="716" y="330" fill="var(--ink-2)">5</text><text x="736" y="330" fill="var(--accent-ink)" font-weight="600">→ 4</text>
+            <text x="648" y="352">B-207</text><text x="716" y="352" fill="var(--ink-2)">4</text><text x="736" y="352" fill="var(--accent-ink)" font-weight="600">→ 3</text>
+            <text x="648" y="374">C-316</text><text x="716" y="374" fill="var(--ink-2)">3</text><text x="736" y="374" fill="var(--accent-ink)" font-weight="600">→ 2</text>
           </g>
         </svg>
         <figcaption class="stage-cap">
@@ -835,6 +852,16 @@ a{color:inherit;text-decoration:none}
           <span>Nhân viên tiếp cận tại chỗ; khách khác vẫn đi qua bình thường.</span>
         </figcaption>
       </figure>
+
+      <div class="limits-head">
+        <h3 class="limits-title">Giới hạn cần biết</h3>
+        <span>Nói trước với lãnh đạo để thiết kế quy trình bù.</span>
+      </div>
+      <div class="limits">
+        <div><strong>Tem lạ</strong><span>Tem không thuộc cửa hàng: cổng bỏ qua, không báo động.</span></div>
+        <div><strong>Ngoài vùng đọc</strong><span>Đi sát kệ mà không qua cổng: nằm ngoài vùng đọc, không phát hiện.</span></div>
+        <div><strong>Hàng bọc kim loại</strong><span>Cần kiểm tra riêng; một số kiện có thể không đọc được.</span></div>
+      </div>
 
       <details class="tech">
         <summary>Điều gì diễn ra phía sau</summary>
@@ -944,7 +971,7 @@ a{color:inherit;text-decoration:none}
         </svg>
         <figcaption class="stage-cap">
           <span>Tồn đầu ca được giữ nguyên; phát sinh trong ca cập nhật đúng một lần.</span>
-          <span>Biên bản chốt ca khóa sửa, ca kế tiếp lấy đúng số bàn giao.</span>
+          <span>Đọc lại 9/9 khớp sổ bán hàng; biên bản chốt ca khóa sửa.</span>
         </figcaption>
       </figure>
 
