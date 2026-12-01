@@ -9,7 +9,7 @@ import { DatabaseService } from "../../database.service";
 import { LabelTemplatesService } from "../label-templates/label-templates.service";
 import { SkusService } from "../skus/skus.service";
 import { SkuOption } from "../skus/entities/sku.entity";
-import { AssignmentCatalogQuery, AssignLabelInput, ChangeStatusInput, GenerateRfidInput, RfidImportRow, RfidListQuery, ScanTagInput, UpdateRfidInput } from "./dto/rfid.dto";
+import { AssignmentCatalogQuery, AssignLabelInput, ChangeStatusInput, GenerateRfidInput, RfidImportRow, RfidListQuery, ScanTagInput, ScanTagsInput, UpdateRfidInput } from "./dto/rfid.dto";
 import { parseRfidImport } from "./rfid.excel";
 import { RFID_TRANSITIONS, RfidStatus, RfidStatusValue, RfidTagView } from "./entities/rfid-tag.entity";
 
@@ -229,6 +229,55 @@ export class RfidService {
         ? `Sản phẩm "${tag.productName || tag.skuName}" đang có sẵn trong kho (${stockQuantity} ${tag.unit || 'đơn vị'}).`
         : `Sản phẩm "${tag.productName || tag.skuName}" hiện trạng thái: ${statusLabel} (Tồn kho: ${stockQuantity}).`,
     };
+  }
+
+  /** Tra cứu EPC theo lô, gom việc đọc thẻ và số tồn để tránh một cặp truy vấn cho mỗi tem. */
+  async scanBatch(actor: SessionUser, input: ScanTagsInput) {
+    if (input.warehouseId && !actor.warehouseIds.includes(input.warehouseId)) {
+      throw new ForbiddenException("Bạn không được phân quyền kho này.");
+    }
+
+    const epcs = [...new Set(input.epcs.map(epc => epc.trim().toUpperCase()))];
+    const tags = (await this.db.pool.query<RfidTagView>(
+      `${SELECT} WHERE UPPER(t.epc) = ANY($1::text[]) AND ${visible(2)} ORDER BY t.epc`,
+      [epcs, actor.warehouseIds],
+    )).rows;
+    const tagsByEpc = new Map(tags.map(tag => [tag.epc.toUpperCase(), tag]));
+    const skuIds = [...new Set(tags.map(tag => tag.skuId).filter((id): id is string => !!id))];
+    const balances = skuIds.length ? (await this.db.pool.query<{ skuId: string; warehouseId: string; quantity: number }>(
+      `SELECT sku_id AS "skuId", warehouse_id AS "warehouseId", COALESCE(quantity, 0) AS quantity
+       FROM sasco.inventory_balances WHERE sku_id = ANY($1::uuid[]) AND warehouse_id = ANY($2::uuid[])`,
+      [skuIds, actor.warehouseIds],
+    )).rows : [];
+    const balanceByKey = new Map(balances.map(balance => [`${balance.skuId}:${balance.warehouseId}`, Number(balance.quantity) || 0]));
+    const totalBySku = new Map<string, number>();
+    for (const balance of balances) totalBySku.set(balance.skuId, (totalBySku.get(balance.skuId) ?? 0) + (Number(balance.quantity) || 0));
+
+    return { items: input.epcs.map(rawEpc => {
+      const epc = rawEpc.trim().toUpperCase();
+      const tag = tagsByEpc.get(epc);
+      if (!tag) return {
+        found: false, epc: rawEpc, status: null, statusLabel: "Không tìm thấy", inStock: false,
+        stockQuantity: 0, product: null, location: null, stockedAt: null, scannedAt: new Date(),
+        message: "Mã RFID/Barcode chưa được đăng ký trong hệ thống SASCO.",
+      };
+
+      const targetWarehouseId = input.warehouseId || tag.warehouseId;
+      const stockQuantity = targetWarehouseId
+        ? (balanceByKey.get(`${tag.skuId}:${targetWarehouseId}`) ?? 0)
+        : (totalBySku.get(tag.skuId) ?? 0);
+      const inStock = (tag.status === RfidStatus.InStock || tag.status === RfidStatus.OnShelf) && stockQuantity > 0;
+      const statusLabel = STATUS_LABEL[tag.status as RfidStatusValue] || tag.status;
+      return {
+        found: true, epc: tag.epc, status: tag.status, statusLabel, inStock, stockQuantity,
+        product: { skuId: tag.skuId, skuCode: tag.skuCode, skuName: tag.skuName, productName: tag.productName, unit: tag.unit },
+        location: { warehouseId: tag.warehouseId, warehouseName: tag.warehouseName, areaId: tag.areaId, areaName: tag.areaName, areaCode: tag.areaCode },
+        stockedAt: tag.stockedAt, scannedAt: new Date(),
+        message: inStock
+          ? `Sản phẩm "${tag.productName || tag.skuName}" đang có sẵn trong kho (${stockQuantity} ${tag.unit || 'đơn vị'}).`
+          : `Sản phẩm "${tag.productName || tag.skuName}" hiện trạng thái: ${statusLabel} (Tồn kho: ${stockQuantity}).`,
+      };
+    }) };
   }
 
   async importCheck(actor: SessionUser, buffer: Buffer) {
