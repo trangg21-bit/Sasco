@@ -31,6 +31,7 @@ import {
 } from "@/constants/pos.constants";
 import { RealtimeTopic } from "@/constants/realtime.constants";
 import { WorkspaceScope } from "@/constants/warehouse.constants";
+import { useFullscreen } from "@/hooks/use-fullscreen";
 import { useWarehouseRealtime } from "@/hooks/use-warehouse-realtime";
 import { api, PosOrderStatus, type SalesOrderView } from "@/lib/admin-api";
 import { fmtVnd } from "@/lib/format";
@@ -67,7 +68,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
   const [lang, setLang] = useState<CustomerDisplayLanguage>(CustomerDisplayLanguage.Vi);
   const isEn = lang === CustomerDisplayLanguage.En;
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   const [snapshot, setSnapshot] = useState<CustomerDisplaySnapshot | null>(() => {
     const stored = readCustomerDisplaySnapshot();
@@ -92,27 +93,6 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
     const timer = window.setInterval(() => setNowClock(new Date()), 15_000);
     return () => window.clearInterval(timer);
   }, []);
-
-  // Track fullscreen changes
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
-  }, []);
-
-  const toggleFullscreen = async () => {
-    if (typeof document === "undefined") return;
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch {
-      // ignore browser fullscreen denial
-    }
-  };
 
   // Load explicit URL orderId on mount
   const fetchOrder = useCallback(async (id: string) => {
