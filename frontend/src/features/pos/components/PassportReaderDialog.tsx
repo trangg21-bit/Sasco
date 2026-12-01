@@ -77,9 +77,15 @@ export function PassportReaderDialog({ open, onClose, onApply }: PassportReaderD
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   useEffect(() => {
-    setParsed(null);
-    setError(null);
-    setIsReading(false);
+    if (!open) {
+      request.current?.abort();
+      request.current = null;
+      setParsed(null);
+      setError(null);
+      setIsReading(false);
+      return;
+    }
+    void read();
     return () => {
       request.current?.abort();
       request.current = null;
@@ -147,7 +153,20 @@ export function PassportReaderDialog({ open, onClose, onApply }: PassportReaderD
               className="absolute inset-0 opacity-[0.06] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:16px_16px]"
               aria-hidden="true"
             />
-            <PassportIllustration scanning={isReading} complete={!!parsed} />
+            {parsed?.portraitImage ? (
+              <div className="relative rounded-2xl border border-white/25 bg-white/10 p-1.5 shadow-2xl backdrop-blur-sm">
+                <img
+                  src={parsed.portraitImage}
+                  alt={`Ảnh hộ chiếu ${parsed.passengerName}`}
+                  className="h-44 w-36 rounded-xl object-cover object-top"
+                />
+                <div className="absolute -bottom-2.5 -right-2.5 grid size-9 place-items-center rounded-full border-4 border-[#122953] bg-emerald-400 text-emerald-950 shadow-lg">
+                  <Check className="size-4" strokeWidth={3} />
+                </div>
+              </div>
+            ) : (
+              <PassportIllustration scanning={isReading} complete={!!parsed} />
+            )}
             <div className="relative mt-5 space-y-2">
               <p
                 className="flex items-center justify-center gap-2 text-[15px] font-semibold"
@@ -212,33 +231,45 @@ export function PassportReaderDialog({ open, onClose, onApply }: PassportReaderD
                     Hộ chiếu đã hết hạn
                   </p>
                 )}
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
-                  <div className="col-span-2 border-b border-slate-100 pb-4">
-                    <dt className="text-[11px] text-slate-500">Họ và tên</dt>
-                    <dd className="mt-1 break-words text-base font-bold text-slate-900">
+                <dl className="grid grid-cols-2 gap-x-5 gap-y-4">
+                  <div className="col-span-2 border-b border-slate-100 pb-3.5">
+                    <dt className="text-[11px] font-medium text-slate-500">Họ và tên</dt>
+                    <dd className="mt-1 break-words text-base font-bold tracking-tight text-slate-900">
                       {parsed.passengerName}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] text-slate-500">Số hộ chiếu</dt>
+                    <dt className="text-[11px] font-medium text-slate-500">Số hộ chiếu</dt>
                     <dd className="mt-1 break-all font-mono text-sm font-semibold text-[#1657CB]">
                       {parsed.passportNumber}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] text-slate-500">Quốc tịch</dt>
+                    <dt className="text-[11px] font-medium text-slate-500">Quốc tịch</dt>
                     <dd className="mt-1 text-sm font-semibold text-slate-900">
                       {parsed.nationality}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] text-slate-500">Ngày sinh</dt>
+                    <dt className="text-[11px] font-medium text-slate-500">Ngày sinh</dt>
                     <dd className="mt-1 text-sm font-semibold text-slate-900">
                       {dateLabel(parsed.dateOfBirth)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[11px] text-slate-500">Ngày hết hạn</dt>
+                    <dt className="text-[11px] font-medium text-slate-500">Giới tính</dt>
+                    <dd className="mt-1 text-sm font-semibold text-slate-900">
+                      {parsed.gender ?? "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-medium text-slate-500">Ngày cấp</dt>
+                    <dd className="mt-1 text-sm font-semibold text-slate-900">
+                      {dateLabel(parsed.passportIssueDate)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-medium text-slate-500">Ngày hết hạn</dt>
                     <dd
                       className={`mt-1 text-sm font-semibold ${parsed.isExpired ? "text-rose-600" : "text-slate-900"}`}
                     >

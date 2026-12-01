@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Radio, ShieldAlert } from "lucide-react";
+import { Radio, ShieldAlert, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useAuth } from "@/components/app/AuthProvider";
 import { useWorkspace } from "@/components/app/workspace";
 import { WorkspaceScope } from "@/constants/warehouse.constants";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useMyWarehouses } from "@/hooks/rfid.hooks";
 import { api, ApiRoute, AppRoute, HttpMethod, Permission, RfidGateResolutionStatus, RfidGateStatus, type RfidGateAlertView, type VerifyGateEpcResult } from "@/lib/admin-api";
 import type { CarinaReport } from "@/lib/carina-reader";
@@ -25,6 +24,12 @@ import { RealtimeTopic } from "@/constants/realtime.constants";
 
 const GATE_VERIFY_INTERVAL_MS = 30_000;
 const GATE_UI_INTERVAL_MS = 200;
+const DEFAULT_GATE_NAME = "Cổng chính";
+
+function gateReadKey(warehouseId: string, gateName: string, epc: string) {
+  return `${warehouseId}:${gateName}:${epc}`;
+}
+
 function useGateMonitorState() {
   const lastVerify = useRef(new Map<string, number>());
   const [capturingEpcs, setCapturingEpcs] = useState(false);
@@ -68,6 +73,7 @@ function useGateMonitorState() {
 
   // Danh sách cảnh báo đỏ chưa xử lý trong phiên
   const [activeAlerts, setActiveAlerts] = useState<RfidGateAlertView[]>([]);
+  const [popupOpen, setPopupOpen] = useState(false);
 
   // Hộp thoại xử lý cảnh báo
   const [resolvingAlert, setResolvingAlert] = useState<RfidGateAlertView | null>(null);
@@ -128,11 +134,12 @@ function useGateMonitorState() {
         return;
       }
 
-      const key = `${selectedWarehouseId}:${gateName}:${epc}`;
+      const readGateName = gateName.trim() || DEFAULT_GATE_NAME;
+      const key = gateReadKey(selectedWarehouseId, readGateName, epc);
       const previous = lastVerify.current.get(key);
       if (inFlight.current.has(key) || (previous !== undefined && now.getTime() - previous < GATE_VERIFY_INTERVAL_MS)) {
         const pending = duplicateReads.current.get(epc);
-        duplicateReads.current.set(epc, {count:(pending?.count ?? 0)+1,lastSeenAt:now,rawFrame:report.raw,warehouseId:selectedWarehouseId,gateName:gateName.trim()});
+        duplicateReads.current.set(epc, {count:(pending?.count ?? 0)+1,lastSeenAt:now,rawFrame:report.raw,warehouseId:selectedWarehouseId,gateName:readGateName});
         if (duplicateTimer.current === null) duplicateTimer.current = setTimeout(() => {
           duplicateTimer.current = null;
           const updates = duplicateReads.current;
@@ -160,7 +167,7 @@ function useGateMonitorState() {
           HttpMethod.Post,
           {
             warehouseId: selectedWarehouseId,
-            gateName: gateName.trim() || "Cổng chính",
+            gateName: readGateName,
             epc,
             rawFrame: report.raw,
           },
@@ -193,18 +200,19 @@ function useGateMonitorState() {
         setReadItems((prev) => [newItem, ...prev.filter((p) => p.epc !== epc)]);
 
         if (res.shouldAlarm) {
-          // Kích hoạt còi hú cảnh báo
-          gateAlarm.start();
-          if (res.alert) {
+          const { alert } = res;
+          if (alert && alert.resolutionStatus !== RfidGateResolutionStatus.Resolved) {
             setActiveAlerts((prev) => {
-              const existing = prev.find((a) => a.id === res.alert!.id);
+              const existing = prev.find((a) => a.id === alert.id);
               const nextAlert = existing
-                ? { ...res.alert!, readCount: Math.max(res.alert!.readCount, existing.readCount + 1) }
-                : res.alert!;
+                ? { ...alert, readCount: Math.max(alert.readCount, existing.readCount + 1) }
+                : alert;
               return existing
                 ? prev.map((a) => (a.id === nextAlert.id ? nextAlert : a))
                 : [nextAlert, ...prev];
             });
+            setPopupOpen(true);
+            gateAlarm.start();
           }
 
         } else {
@@ -276,7 +284,7 @@ function useGateMonitorState() {
     void openSerial();
   }
 
-  // Tiếp nhận cảnh báo (ngắt chuông và cập nhật trạng thái acknowledged)
+  // Tiếp nhận cảnh báo
   async function handleAcknowledgeAlert(al: RfidGateAlertView) {
     try {
       const updated = await api<RfidGateAlertView>(
@@ -287,7 +295,6 @@ function useGateMonitorState() {
           resolutionNote: "Nhân viên an ninh đã tiếp nhận cảnh báo tại hiện trường.",
         },
       );
-      gateAlarm.stop();
       setActiveAlerts((prev) =>
         prev.map((item) => (item.id === al.id ? {
           ...updated,
@@ -295,7 +302,7 @@ function useGateMonitorState() {
           lastReadAt: Date.parse(item.lastReadAt) > Date.parse(updated.lastReadAt) ? item.lastReadAt : updated.lastReadAt,
         } : item)),
       );
-      toast.info(`Đã tiếp nhận cảnh báo EPC ${al.epc}. Đã dừng còi báo động.`);
+      toast.info(`Đã tiếp nhận cảnh báo EPC ${al.epc}.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Không thể tiếp nhận cảnh báo.");
     }
@@ -303,10 +310,9 @@ function useGateMonitorState() {
 
   // Khi đóng thành công cảnh báo từ hộp thoại
   function handleAlertResolved(updated: RfidGateAlertView) {
+    gateAlarm.stop();
+    lastVerify.current.delete(gateReadKey(updated.warehouseId, updated.gateName, updated.epc));
     setActiveAlerts((prev) => prev.filter((item) => item.id !== updated.id));
-    if (activeAlerts.length <= 1) {
-      gateAlarm.stop();
-    }
   }
 
   function handleToggleSound() {
@@ -315,17 +321,20 @@ function useGateMonitorState() {
     toast.info(muted ? "Đã tắt âm thanh cảnh báo." : "Đã bật âm thanh cảnh báo.");
   }
 
-  return { captureEpcs, capturingEpcs, canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, snapshotItem, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, rawHexPreview, lastReceivedAt, frameCount, baudRate, setBaudRate, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
+  return { captureEpcs, capturingEpcs, canRead, warehouses, selectedWarehouseId, setSelectedWarehouseId, gateName, setGateName, selectedWarehouse, readItems, setReadItems, activeAlerts, popupOpen, setPopupOpen, resolvingAlert, setResolvingAlert, playbackAlert, setPlaybackAlert, snapshotItem, setSnapshotItem, soundMuted, backendOnline, connected, connecting, serialError, lastRaw, rawHexPreview, lastReceivedAt, frameCount, baudRate, setBaudRate, connect, disconnect, handleAcknowledgeAlert, handleAlertResolved, handleToggleSound };
 }
 
 export type GateMonitoringValue = ReturnType<typeof useGateMonitorState>;
 
 export function GateMonitoringProvider({ children }: { children: ReactNode }) {
   const monitor = useGateMonitorState();
-  const [popupOpen, setPopupOpen] = useState(false);
+  const { activeAlerts, popupOpen, setPopupOpen } = monitor;
+  const previousAlertIds = useRef(new Set<string>());
   useEffect(() => {
-    setPopupOpen(monitor.activeAlerts.length > 0);
-  }, [monitor.activeAlerts]);
+    if (activeAlerts.length === 0) setPopupOpen(false);
+    else if (activeAlerts.some((alert) => !previousAlertIds.current.has(alert.id))) setPopupOpen(true);
+    previousAlertIds.current = new Set(activeAlerts.map((alert) => alert.id));
+  }, [activeAlerts, setPopupOpen]);
   return (
     <GateMonitoringContext.Provider value={monitor}>
       {children}
@@ -339,23 +348,18 @@ export function GateMonitoringProvider({ children }: { children: ReactNode }) {
           {monitor.activeAlerts.length > 0 && <Button size="sm" variant="destructive" onClick={() => setPopupOpen(true)}>Cảnh báo ({monitor.activeAlerts.length})</Button>}
         </div>
       )}
-      <Dialog open={popupOpen && !monitor.resolvingAlert && !monitor.playbackAlert && !monitor.snapshotItem} onOpenChange={(open) => { if (open || monitor.activeAlerts.length === 0) setPopupOpen(open); }}>
-        <DialogContent showCloseButton={false} className="max-w-[620px] gap-0 overflow-hidden rounded-2xl p-0" onInteractOutside={(event) => event.preventDefault()} onEscapeKeyDown={(event) => event.preventDefault()}>
-          <DialogHeader className="border-b border-border bg-destructive/5 px-5 py-4 pr-12 text-left">
-            <div className="flex items-start gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive"><ShieldAlert className="size-6" /></span>
-              <div className="space-y-1.5">
-                <DialogTitle className="text-xl leading-tight text-foreground">Cảnh báo an ninh cổng ra</DialogTitle>
-                <DialogDescription>Hàng chưa thanh toán được phát hiện tại cổng. Vui lòng kiểm tra và xác minh.</DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-          <div className="max-h-[60vh] overflow-y-auto p-4 sm:p-5">
-            <ActiveAlertBanner alerts={monitor.activeAlerts} onAcknowledge={monitor.handleAcknowledgeAlert} onResolve={monitor.setResolvingAlert} onViewVideo={monitor.setPlaybackAlert} onOpenSnapshot={monitor.setSnapshotItem} onToggleSound={monitor.handleToggleSound} soundMuted={monitor.soundMuted} />
+      {monitor.canRead && popupOpen && activeAlerts.length > 0 && !monitor.resolvingAlert && !monitor.playbackAlert && !monitor.snapshotItem && (
+        <section aria-labelledby="rfid-gate-alert-title" className="fixed right-4 top-20 z-40 flex max-h-[min(32rem,calc(100dvh-10rem))] w-[calc(100%-2rem)] max-w-sm flex-col overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+          <header className="flex shrink-0 items-center gap-2 border-b border-border bg-destructive/5 px-3 py-2">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-destructive/10 text-destructive"><ShieldAlert className="size-4" aria-hidden="true" /></span>
+            <h2 id="rfid-gate-alert-title" className="flex-1 text-sm font-semibold text-foreground">Cảnh báo an ninh cổng ra</h2>
+            <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Đóng nhắc nhở cảnh báo" onClick={() => setPopupOpen(false)}><X className="size-4" /></Button>
+          </header>
+          <div className="min-h-0 overflow-y-auto overscroll-contain p-3">
+            <ActiveAlertBanner alerts={activeAlerts} onAcknowledge={monitor.handleAcknowledgeAlert} onResolve={monitor.setResolvingAlert} onViewVideo={monitor.setPlaybackAlert} onOpenSnapshot={monitor.setSnapshotItem} onToggleSound={monitor.handleToggleSound} soundMuted={monitor.soundMuted} />
           </div>
-          <p className="border-t px-6 py-3 text-xs text-muted-foreground">Cảnh báo hiển thị đến khi xử lý xong. Phát hiện mới được tự động bổ sung vào danh sách.</p>
-        </DialogContent>
-      </Dialog>
+        </section>
+      )}
       <ResolveAlertDialog alert={monitor.resolvingAlert} open={!!monitor.resolvingAlert} onOpenChange={(open) => { if (!open) monitor.setResolvingAlert(null); }} onResolved={monitor.handleAlertResolved} />
       <CameraPlaybackModal alert={monitor.playbackAlert} open={!!monitor.playbackAlert} onClose={() => monitor.setPlaybackAlert(null)} />
       <GateSnapshotModal item={monitor.snapshotItem} open={!!monitor.snapshotItem} onClose={() => monitor.setSnapshotItem(null)} onViewVideo={monitor.setPlaybackAlert} />

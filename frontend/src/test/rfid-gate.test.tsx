@@ -10,6 +10,7 @@ import * as adminApi from "@/lib/admin-api";
 
 const render = (ui: ReactNode) => testingRender(<GateMonitoringProvider>{ui}</GateMonitoringProvider>);
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a> }));
+vi.mock("@/components/app/workspace", () => ({ useWorkspace: () => ({ warehouse: "wh-1" }) }));
 
 const serialFrames = vi.hoisted(() => ({ receive: null as null | ((report: CarinaReport) => void) }));
 vi.mock("@/features/rfid-gate/hooks/useGateSerialReader", () => ({
@@ -54,7 +55,7 @@ describe("RFID Exit Gate Monitoring (Giám sát cổng ra)", () => {
     expect(screen.getByText(/Cửa hàng \/ Kho giám sát/)).toBeInTheDocument();
     expect(screen.getByDisplayValue("Cổng chính - Cửa hàng T2")).toBeInTheDocument();
     expect(screen.getByText("CHƯA KẾT NỐI")).toBeInTheDocument();
-    expect(screen.getByText("Kết nối thiết bị (USB/COM)")).toBeInTheDocument();
+    expect(screen.getByText("Mở Quản lý thiết bị ngoại vi để kết nối")).toBeInTheDocument();
   });
 
   it("chuyển đổi qua lại giữa Tab Nhật ký trực tiếp và Lịch sử cảnh báo cổng", () => {
@@ -75,7 +76,7 @@ describe("RFID Exit Gate Monitoring (Giám sát cổng ra)", () => {
     ).toBeInTheDocument();
   });
 
-  it("bật tắt âm thanh còi hú qua GateAlarmAudio", () => {
+  it("bật tắt âm báo qua GateAlarmAudio", () => {
     gateAlarm.setMuted(false);
     expect(gateAlarm.isMuted()).toBe(false);
 
@@ -87,7 +88,7 @@ describe("RFID Exit Gate Monitoring (Giám sát cổng ra)", () => {
     expect(gateAlarm.isMuted()).toBe(false);
   });
 
-  it("xử lý hàng chưa thanh toán: tạo cảnh báo đỏ, hiển thị banner và kích hoạt còi", async () => {
+  it("hiển thị nhắc nhở khi phát hiện hàng chưa thanh toán", async () => {
     const apiSpy = vi.spyOn(adminApi, "api").mockImplementation(async (route, method, body: any) => {
       if (route === adminApi.ApiRoute.RfidGateVerify) {
         return {
@@ -148,9 +149,8 @@ describe("RFID Exit Gate Monitoring (Giám sát cổng ra)", () => {
       );
     });
 
-    // Banner cảnh báo đỏ xuất hiện
     expect(
-      await screen.findByText(/Cảnh báo an ninh cổng ra/i),
+      await screen.findByRole("region", { name: "Cảnh báo an ninh cổng ra" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Socola Ferrero Rocher 16 viên")[0]).toBeInTheDocument();
 

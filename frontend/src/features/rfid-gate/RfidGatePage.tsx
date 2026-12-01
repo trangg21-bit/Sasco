@@ -220,24 +220,30 @@ export function RfidGatePage() {
         </button>
       </div>
 
-      {/* Nội dung Tab */}
-      {activeTab === "realtime" ? (
-        <RealtimeReadStream
-          items={readItems}
-          onClear={() => setReadItems([])}
-          readerConnected={connected}
-          onOpenSnapshot={setSnapshotItem}
-        />
-      ) : (
-        <GateAlertHistoryTable
-          warehouseId={selectedWarehouseId}
-          onResolve={(al) => setResolvingAlert(al)}
-          onViewVideo={(al) => setPlaybackAlert(al)}
-          onOpenSnapshot={(al) => setSnapshotItem(al)}
-        />
-      )}
+      {/* Nội dung Tab + Camera giám sát chia đều 6/6 */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-6">
+          {activeTab === "realtime" ? (
+            <RealtimeReadStream
+              items={readItems}
+              onClear={() => setReadItems([])}
+              readerConnected={connected}
+              onOpenSnapshot={setSnapshotItem}
+            />
+          ) : (
+            <GateAlertHistoryTable
+              warehouseId={selectedWarehouseId}
+              onResolve={(al) => setResolvingAlert(al)}
+              onViewVideo={(al) => setPlaybackAlert(al)}
+              onOpenSnapshot={(al) => setSnapshotItem(al)}
+            />
+          )}
+        </div>
 
-      <GateCameraPanel warehouseId={selectedWarehouseId} />
+        <div className="min-w-0 lg:col-span-6">
+          <GateCameraPanel warehouseId={selectedWarehouseId} />
+        </div>
+      </div>
 
     </div>
   );
