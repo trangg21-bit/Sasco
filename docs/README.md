@@ -24,6 +24,8 @@ Hạ tầng dùng chung: API frontend ở [admin-api.ts](../frontend/src/lib/adm
 
 ## Kiểm tra theo phạm vi
 
+App **SASCO S90 Test** (`com.sasco.s90bridge`) đã tách sang project riêng tại `D:\sasco-s90-test`. Source Android, công cụ build và module/API POC `/api/pos/s90-test` không còn nằm trong project SASCO. Khi làm việc với app Test, dùng hướng dẫn trong project riêng. Phần POS nhận/lưu metadata thẻ của **SASCO Payment** vẫn thuộc `backend/src/features/pos/`.
+
 Tên test FE trong bảng thuộc `frontend/src/test/`, BE thuộc `backend/test/`, E2E thuộc `e2e/tests/`. Đây là điểm bắt đầu, không khẳng định bao phủ toàn bộ module.
 
 - FE, từ gốc repo: `npm --prefix frontend test -- src/test/inventory-audits.test.tsx` (thay tên file; thêm `-t "tên test"` để lọc).
