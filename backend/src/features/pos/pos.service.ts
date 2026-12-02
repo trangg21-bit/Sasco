@@ -5,7 +5,7 @@ import { SessionUser } from "../../admin/contracts";
 import { insertAudit, newEntityId, updateAudit } from "../../common/entities";
 import { likeContains, offsetOf, orderBy, Page } from "../../common/pagination";
 import { DatabaseService } from "../../database.service";
-import { PosOrderStatus, PosPassengerType, PosPaymentMethod, PosPaymentStatus, PosPurchaseConditionRule, PosScanStatus, PosSourceSystem } from "../../admin/keys";
+import { PosCardMetadataKey, PosOrderStatus, PosPassengerType, PosPaymentMethod, PosPaymentStatus, PosPurchaseConditionRule, PosScanStatus, PosSourceSystem } from "../../admin/keys";
 import { Permission } from "../../admin/keys";
 import { InventoryAuditMovementBucket as Bucket, InventoryLedgerType as Ledger } from "../inventory-audits/inventory-audit.keys";
 import { AuditTable as Table, insertRecord } from "../inventory-audits/inventory-audit.store";
@@ -13,6 +13,7 @@ import { RfidStatus, type RfidStatusValue } from "../rfid/entities/rfid-tag.enti
 import { CreateOrderInput, PosOrderListQuery, PosPaymentListQuery, ScanEpcsInput, SimulatePaymentInput, StartPaymentInput } from "./dto/pos.dto";
 import { PosPurchaseCondition, SalesOrderView, ScannedEpcResult } from "./entities/pos.entity";
 import { EpayEnvironment, EpayGateway, EpayLoopbackHosts, EpayPaymentStatus, EpayProvider } from "./epay.gateway";
+import { readCardMetadata } from "./card-read";
 
 const EpayRuntimeConfigKey = { UatHttpReturnHosts: "EPAY_UAT_HTTP_RETURN_HOSTS" } as const;
 const EpayDisplayFieldAllowlist = [
@@ -260,6 +261,7 @@ export class PosService {
         accountMasked: p.provider_account_masked ?? null,
         providerPaidAt: p.provider_paid_at ?? null,
         providerMeta: p.provider_response ?? null,
+        cardRead: readCardMetadata(p.provider_response),
       }))
     };
   }
@@ -674,6 +676,17 @@ export class PosService {
       if (attempt.method === PosPaymentMethod.Qr) throw new ConflictException("Thanh toán QR được xác nhận từ EPAY, không thể xác nhận thủ công.");
       if (attempt.status !== PosPaymentStatus.Pending) throw new ConflictException("Lần thử này đã xử lý.");
 
+      if (input.cardRead) {
+        await c.query(
+          `UPDATE sasco.sales_payment_attempts
+           SET provider_account_masked=$2, provider_payment_channel=$3,
+               provider_response=COALESCE(provider_response, '{}'::jsonb) || $4::jsonb
+           WHERE id=$1`,
+          [attemptId, input.cardRead.maskedPan ?? null, input.cardRead.entryMode,
+            JSON.stringify({ [PosCardMetadataKey.CardRead]: input.cardRead, [PosCardMetadataKey.Simulated]: true })],
+        );
+      }
+
       if (!input.success) {
         await c.query(
           `UPDATE sasco.sales_payment_attempts SET status='failed', failure_reason=$2, ${updateAudit(3)} WHERE id=$1`,
@@ -934,7 +947,7 @@ export class PosService {
         p.provider, p.provider_status AS "providerStatus",
         p.provider_bank_code AS "bankCode", p.provider_bank_name AS "bankName",
         p.provider_payment_channel AS "paymentChannel", p.provider_account_masked AS "accountMasked",
-        p.provider_paid_at AS "providerPaidAt"
+        p.provider_paid_at AS "providerPaidAt", p.provider_response AS "providerMeta"
       FROM sasco.sales_payment_attempts p
       JOIN sasco.sales_orders o ON o.id = p.order_id
       JOIN sasco.warehouses w ON w.id = o.warehouse_id
@@ -944,6 +957,9 @@ export class PosService {
       LIMIT $${values.length + 1} OFFSET $${values.length + 2}
     `;
     const rows = (await this.db.pool.query(sql, [...values, query.pageSize, offsetOf(query.page, query.pageSize)])).rows;
-    return { items: rows, total, page: query.page, pageSize: query.pageSize };
+    const items = rows.map(({ providerMeta, ...payment }) => ({
+      ...payment, cardRead: readCardMetadata(providerMeta),
+    }));
+    return { items, total, page: query.page, pageSize: query.pageSize };
   }
 }
