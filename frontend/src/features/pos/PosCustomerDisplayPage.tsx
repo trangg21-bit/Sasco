@@ -234,16 +234,6 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
     }
   }, [activeOrder, dismissedPaidOrderId]);
 
-  // Auto-return to main standby screen 5s after payment completes
-  useEffect(() => {
-    if (effectiveStage !== CustomerDisplayStage.Paid || !displayOrder?.id) return;
-    const paidOrderId = displayOrder.id;
-    const timer = window.setTimeout(() => {
-      setDismissedPaidOrderId(paidOrderId);
-    }, 5000);
-    return () => window.clearTimeout(timer);
-  }, [effectiveStage, displayOrder?.id]);
-
   const checkoutMode: CustomerDisplayCheckoutMode =
     snapshot && activeOrder && snapshot.orderId === activeOrder.id
       ? snapshot.checkoutMode
@@ -455,6 +445,16 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
   const displayOrder =
     activeOrder && effectiveStage !== CustomerDisplayStage.Welcome ? activeOrder : null;
   const isStandby = effectiveStage === CustomerDisplayStage.Welcome;
+
+  // Auto-return to main standby screen 5s after payment completes
+  useEffect(() => {
+    if (effectiveStage !== CustomerDisplayStage.Paid || !displayOrder?.id) return;
+    const paidOrderId = displayOrder.id;
+    const timer = window.setTimeout(() => {
+      setDismissedPaidOrderId(paidOrderId);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [effectiveStage, displayOrder?.id]);
 
   return (
     <div
