@@ -31,7 +31,6 @@ import {
 } from "@/constants/pos.constants";
 import { RealtimeTopic } from "@/constants/realtime.constants";
 import { WorkspaceScope } from "@/constants/warehouse.constants";
-import { useFullscreen } from "@/hooks/use-fullscreen";
 import { useWarehouseRealtime } from "@/hooks/use-warehouse-realtime";
 import { api, PosOrderStatus, type SalesOrderView } from "@/lib/admin-api";
 import { fmtVnd } from "@/lib/format";
@@ -68,7 +67,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
   const [lang, setLang] = useState<CustomerDisplayLanguage>(CustomerDisplayLanguage.Vi);
   const isEn = lang === CustomerDisplayLanguage.En;
-  const { isFullscreen, toggleFullscreen } = useFullscreen();
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [snapshot, setSnapshot] = useState<CustomerDisplaySnapshot | null>(() => {
     const stored = readCustomerDisplaySnapshot();
@@ -93,6 +92,27 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
     const timer = window.setInterval(() => setNowClock(new Date()), 15_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Track fullscreen changes
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    if (typeof document === "undefined") return;
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // ignore browser fullscreen denial
+    }
+  };
 
   // Load explicit URL orderId on mount
   const fetchOrder = useCallback(async (id: string) => {
@@ -429,7 +449,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
   return (
     <div
       className={cn(
-        "relative flex h-dvh overflow-hidden flex-col select-none",
+        "relative flex min-h-screen lg:h-screen lg:overflow-hidden flex-col select-none",
         isStandby ? "bg-[#091d42] text-white" : "bg-[#eef4fb] text-slate-900",
       )}
     >
@@ -451,26 +471,23 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
       {/* ── Top Customer Header ── */}
       <header
         className={cn(
-          "sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-6 backdrop-blur-md transition-colors",
+          "sticky top-0 z-20 flex h-14 sm:h-16 shrink-0 items-center justify-between gap-2 sm:gap-4 border-b px-3 sm:px-6 lg:px-8 backdrop-blur-md transition-colors",
           isStandby
             ? "border-white/15 bg-[#081a3b]/45 text-white"
             : "border-slate-200/80 bg-white/95 text-slate-900 shadow-2xs",
         )}
       >
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3.5">
           <img
             src={sascoLogo}
             alt="SASCO"
-            className={cn(
-              "h-6 sm:h-7 w-auto shrink-0 object-contain",
-              isStandby && "brightness-0 invert",
-            )}
+            className={cn("h-6 sm:h-7 w-auto shrink-0 object-contain", isStandby && "brightness-0 invert")}
           />
           <div className={cn("h-5 w-px shrink-0", isStandby ? "bg-white/25" : "bg-slate-200")} />
-          <div className="min-w-0 flex items-center gap-2.5">
+          <div className="min-w-0 flex items-center gap-2">
             <h1
               className={cn(
-                "truncate text-base sm:text-lg font-extrabold tracking-tight",
+                "shrink-0 text-sm sm:text-base lg:text-lg font-extrabold tracking-tight",
                 isStandby ? "text-white" : "text-[#102855]",
               )}
             >
@@ -478,7 +495,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
             </h1>
             <span
               className={cn(
-                "hidden md:inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                "hidden lg:inline-flex max-w-[220px] truncate items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
                 isStandby
                   ? "border-white/20 bg-white/10 text-sky-100"
                   : "border-slate-200 bg-slate-50 text-slate-600",
@@ -574,32 +591,32 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
       </header>
 
       {/* ── Main Content Body ── */}
-      <main className="relative z-10 mx-auto flex w-full max-w-[1400px] flex-1 min-h-0 flex-col overflow-y-auto md:overflow-hidden p-3 sm:p-4 lg:p-5">
+      <main className="relative z-10 mx-auto flex w-full max-w-[1400px] flex-1 min-h-0 flex-col p-3 sm:p-4 lg:p-6">
         {/* STATE 0: STANDBY WALLPAPER */}
         {effectiveStage === CustomerDisplayStage.Welcome && (
-          <div className="my-auto flex flex-col justify-between gap-4 sm:gap-6 px-2 sm:px-6 py-2 sm:py-4 max-w-2xl">
-            <div className="space-y-3 sm:space-y-4">
-              <span className="inline-flex items-center gap-2 rounded-full border border-sky-200/30 bg-white/10 px-3.5 py-1 text-xs font-semibold text-sky-100 backdrop-blur-md">
+          <div className="my-auto flex flex-col justify-between gap-8 px-2 sm:px-6 py-6 max-w-2xl">
+            <div className="space-y-5">
+              <span className="inline-flex items-center gap-2 rounded-full border border-sky-200/30 bg-white/10 px-4 py-1.5 text-xs font-semibold text-sky-100 backdrop-blur-md">
                 <ShieldCheck className="size-4 text-emerald-300" />
                 <span>{storeName}</span>
                 <span className="text-white/40">·</span>
                 <span className="text-amber-200">Duty Free 0% VAT</span>
               </span>
-              <h2 className="text-[clamp(1.65rem,4.4dvh,3rem)] font-black leading-[1.12] tracking-tight text-white drop-shadow-sm">
+              <h2 className="text-4xl sm:text-5xl font-black leading-[1.12] tracking-tight text-white drop-shadow-sm">
                 {isEn
                   ? "Welcome to SASCO Duty Free"
                   : "Kính chào Quý khách đến với SASCO Duty Free"}
               </h2>
-              <p className="max-w-xl text-[clamp(0.875rem,1.9dvh,1.125rem)] text-sky-100/90 leading-relaxed">
+              <p className="max-w-xl text-base sm:text-lg text-sky-100/90 leading-relaxed">
                 {isEn
                   ? "Please present your passport and boarding pass. Your order items, flight details, and QR payment code will appear here."
                   : "Quý khách vui lòng xuất trình hộ chiếu & thẻ lên máy bay. Thông tin đơn hàng và mã QR thanh toán sẽ hiển thị tại màn hình này."}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 sm:gap-5 pt-1">
-              <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 sm:px-5 sm:py-3 backdrop-blur-md">
-                <p className="text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
+            <div className="flex flex-wrap items-center gap-5 pt-2">
+              <div className="rounded-2xl border border-white/15 bg-white/10 px-5 py-3 backdrop-blur-md">
+                <p className="text-3xl font-bold tracking-tight text-white tabular-nums">
                   {timeFormatted}
                 </p>
                 <p className="text-xs text-sky-100/80 capitalize">{dateFormatted}</p>
@@ -619,7 +636,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
         {displayOrder &&
           (effectiveStage === CustomerDisplayStage.Order ||
             effectiveStage === CustomerDisplayStage.SelectMethod) && (
-            <div className="grid flex-1 min-h-0 gap-3 sm:gap-4 lg:gap-5 md:grid-cols-[1.2fr_0.8fr] items-stretch">
+            <div className="grid flex-1 min-h-0 gap-4 xl:gap-6 lg:grid-cols-[1.02fr_0.98fr] xl:grid-cols-[1.12fr_0.88fr] items-stretch">
               <CustomerOrderSummaryCard order={displayOrder} lang={lang} />
               <CustomerPassengerInfoCard
                 order={displayOrder}
@@ -631,25 +648,25 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
         {/* STATE 2 (ẢNH 2): QR WAITING FOR SCAN */}
         {displayOrder && effectiveStage === CustomerDisplayStage.QrWaiting && (
-          <div className="grid flex-1 min-h-0 gap-3 sm:gap-4 lg:gap-5 md:grid-cols-[1.05fr_0.95fr] items-stretch">
+          <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[1.05fr_0.95fr] items-stretch">
             {/* Left: Order info + scan illustration */}
-            <div className="flex min-h-0 flex-col gap-3">
+            <div className="flex min-h-0 flex-col gap-4">
               <div className="flex-1 min-h-0">
                 <CustomerOrderSummaryCard order={displayOrder} lang={lang} compact />
               </div>
-              <div className="flex shrink-0 items-center gap-3.5 rounded-3xl border border-slate-200/90 bg-white px-4 py-2.5 xl:px-5 xl:py-3.5 shadow-sm">
+              <div className="flex shrink-0 items-center gap-5 rounded-3xl border border-slate-200/90 bg-white px-6 py-4 shadow-sm">
                 <QrScanIllustration />
-                <div className="min-w-0 space-y-1">
+                <div className="space-y-1.5">
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-[#1657CB]">
                     <Smartphone className="size-3.5" />
                     <span>{isEn ? "How to pay" : "Hướng dẫn thanh toán"}</span>
                   </div>
-                  <p className="text-xs sm:text-sm font-bold text-slate-900">
+                  <p className="text-sm font-bold text-slate-900">
                     {isEn
                       ? "Open your Banking App or E-Wallet"
                       : "Mở ứng dụng Ngân hàng hoặc Ví điện tử"}
                   </p>
-                  <p className="text-[11px] sm:text-xs text-slate-600 leading-snug">
+                  <p className="text-xs text-slate-600 leading-relaxed">
                     {isEn
                       ? "Point your camera at the QR code on the right and confirm the exact amount."
                       : "Chọn tính năng quét mã QR trên điện thoại, kiểm tra đúng số tiền và xác nhận thanh toán."}
@@ -659,15 +676,15 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
             </div>
 
             {/* Right: QR Payment Panel (Ảnh 2) */}
-            <section className="flex min-h-0 flex-col items-center justify-between overflow-y-auto rounded-3xl border border-blue-200/80 bg-[#dce8f7] p-4 sm:p-5 xl:p-7 text-center shadow-sm">
-              <div className="space-y-1">
-                <p className="text-xs sm:text-sm font-semibold text-slate-700">
+            <section className="flex min-h-0 flex-col items-center justify-between overflow-y-auto rounded-3xl border border-blue-200/80 bg-[#dce8f7] p-6 sm:p-8 text-center shadow-sm">
+              <div className="space-y-1.5">
+                <p className="text-sm font-semibold text-slate-700">
                   {isEn ? "Payment Amount" : "Số tiền thanh toán"}{" "}
-                  <span className="ml-1 text-xl sm:text-2xl xl:text-3xl font-black text-[#102855] tabular-nums">
+                  <span className="ml-1 text-2xl sm:text-3xl font-black text-[#102855] tabular-nums">
                     {fmtVnd(resolved.qrPayload?.amount ?? displayOrder.totalAmount)}
                   </span>
                 </p>
-                <p className="mx-auto max-w-md text-[11px] sm:text-xs xl:text-sm text-slate-700">
+                <p className="mx-auto max-w-md text-xs sm:text-sm text-slate-700">
                   {isEn
                     ? "Scan the QR code with your payment app to complete your transaction."
                     : "Quét mã QR bằng ứng dụng thanh toán để thực hiện thanh toán."}
@@ -675,18 +692,18 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
               </div>
 
               {/* QR Box */}
-              <div className="my-2 sm:my-3 flex w-full max-w-[340px] flex-col items-center justify-center rounded-3xl border border-white/80 bg-white p-3 sm:p-4 xl:p-5 shadow-md">
+              <div className="my-5 flex w-full max-w-[380px] flex-col items-center justify-center rounded-3xl border border-white/80 bg-white p-5 shadow-md">
                 {qrImage ? (
                   <img
                     src={qrImage}
                     alt={isEn ? "EPAY QR Payment Code" : "Mã QR thanh toán EPAY"}
                     className={cn(
-                      "size-[clamp(150px,34dvh,272px)] object-contain transition-opacity",
+                      "size-64 sm:size-72 object-contain transition-opacity",
                       isQrExpired && "opacity-30 grayscale",
                     )}
                   />
                 ) : qrData ? (
-                  <div className="flex size-[clamp(150px,34dvh,240px)] items-center justify-center">
+                  <div className="flex size-64 items-center justify-center">
                     <Loader2 className="size-10 animate-spin text-[#1657CB]" />
                   </div>
                 ) : paymentUrl ? (
@@ -694,7 +711,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
                     <iframe
                       src={paymentUrl}
                       title={isEn ? "EPAY Payment QR" : "Mã QR thanh toán EPAY"}
-                      className="h-[clamp(180px,38dvh,320px)] w-full rounded-xl border-0 bg-white"
+                      className="h-[340px] w-full rounded-xl border-0 bg-white"
                       onLoad={() => {
                         refreshActiveOrder();
                       }}
@@ -710,7 +727,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
                     </a>
                   </div>
                 ) : (
-                  <div className="flex size-[clamp(150px,34dvh,240px)] flex-col items-center justify-center gap-3 px-4 text-slate-500">
+                  <div className="flex size-64 flex-col items-center justify-center gap-3 px-4 text-slate-500">
                     <QrCode className="size-14 text-[#1657CB]/60" />
                     <p className="text-xs">
                       {isEn
@@ -721,7 +738,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
                 )}
 
                 {isQrExpired && (
-                  <p className="mt-2.5 rounded-lg bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 border border-rose-200">
+                  <p className="mt-3 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 border border-rose-200">
                     {isEn
                       ? "QR code expired. Please ask cashier to refresh."
                       : "Mã QR đã hết hiệu lực. Vui lòng báo thu ngân tạo mã mới."}
@@ -729,9 +746,9 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
                 )}
               </div>
 
-              <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3.5 py-1 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs">
-                  <Loader2 className="size-3.5 sm:size-4 animate-spin text-[#1657CB]" />
+              <div className="space-y-2.5">
+                <div className="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-sm font-semibold text-slate-700 shadow-2xs">
+                  <Loader2 className="size-4 animate-spin text-[#1657CB]" />
                   <span>{isEn ? "Waiting for response..." : "Chờ phản hồi..."}</span>
                 </div>
                 <p className="text-[11px] font-medium text-slate-600">
@@ -744,26 +761,26 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
         {/* STATE 3 (ẢNH 3): QR SCANNED -> PROCESSING */}
         {displayOrder && effectiveStage === CustomerDisplayStage.QrProcessing && (
-          <div className="grid flex-1 min-h-0 gap-3 sm:gap-4 lg:gap-5 md:grid-cols-[0.95fr_1.05fr] items-stretch">
+          <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[0.95fr_1.05fr] items-stretch">
             {/* Left: Total + Order lines (matching Ảnh 3) */}
             <CustomerOrderSummaryCard order={displayOrder} lang={lang} />
 
             {/* Right: Big clean "Đang xử lý..." spinner (Ảnh 3) */}
-            <section className="flex flex-col items-center justify-center rounded-3xl border border-blue-200/80 bg-[#dce8f7] p-5 sm:p-8 xl:p-10 text-center shadow-sm">
-              <div className="space-y-5 sm:space-y-7 max-w-md">
-                <h2 className="text-[clamp(1.5rem,3.5dvh,2.25rem)] font-black tracking-tight text-[#0f3d2e]">
+            <section className="flex flex-col items-center justify-center rounded-3xl border border-blue-200/80 bg-[#dce8f7] p-8 sm:p-12 text-center shadow-sm">
+              <div className="space-y-8 max-w-md">
+                <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-[#0f3d2e]">
                   {isEn ? "Processing..." : "Đang xử lý..."}
                 </h2>
 
-                <div className="relative mx-auto grid size-[clamp(76px,14dvh,128px)] place-items-center">
-                  <div className="size-full rounded-full border-[5px] sm:border-[6px] border-slate-300/60" />
+                <div className="relative mx-auto grid size-32 place-items-center">
+                  <div className="size-32 rounded-full border-[6px] border-slate-300/60" />
                   <div
                     aria-label={isEn ? "Processing payment" : "Đang xử lý thanh toán"}
-                    className="absolute inset-0 size-full animate-spin rounded-full border-[5px] sm:border-[6px] border-transparent border-t-[#14533c] border-r-[#14533c]/60"
+                    className="absolute inset-0 size-32 animate-spin rounded-full border-[6px] border-transparent border-t-[#14533c] border-r-[#14533c]/60"
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <p className="text-sm sm:text-base font-semibold text-slate-800">
                     {isEn
                       ? "QR code scanned. Waiting for confirmation from your bank / e-wallet..."
@@ -782,13 +799,13 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
         {/* STATE 4 (ẢNH 4): PAYMENT COMPLETE + BANK / E-WALLET RESULT */}
         {displayOrder && effectiveStage === CustomerDisplayStage.Paid && (
-          <div className="grid flex-1 min-h-0 gap-3 sm:gap-4 lg:gap-5 md:grid-cols-[0.9fr_1.1fr] items-stretch">
+          <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[0.9fr_1.1fr] items-stretch">
             {/* Left: Counter / Phone / Receipt reminder (matching Ảnh 4) */}
-            <section className="flex flex-col items-center justify-center rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 xl:p-8 text-center shadow-sm">
-              <div className="my-auto flex flex-col items-center gap-4 sm:gap-5">
+            <section className="flex flex-col items-center justify-center rounded-3xl border border-slate-200/90 bg-white p-7 sm:p-9 text-center shadow-sm">
+              <div className="my-auto flex flex-col items-center gap-6">
                 <CounterTakeawayIllustration />
-                <div className="space-y-1.5 max-w-xs">
-                  <p className="text-sm sm:text-base xl:text-lg font-bold text-slate-900 leading-snug">
+                <div className="space-y-2 max-w-xs">
+                  <p className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
                     {isEn
                       ? "Don't forget to take your phone and receipt"
                       : "Đừng quên mang theo điện thoại và biên lai của bạn"}
@@ -803,13 +820,13 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
             </section>
 
             {/* Right: Checkmark + Thanh Toán Hoàn Tất + Bank/E-wallet Response (Ảnh 4) */}
-            <section className="flex min-h-0 flex-col items-center justify-between overflow-y-auto rounded-3xl border border-blue-200/70 bg-gradient-to-br from-[#eef5fd] to-[#dce8f7] p-4 sm:p-5 xl:p-7 text-center shadow-sm">
-              <div className="w-full max-w-lg space-y-3 sm:space-y-4 my-auto">
-                <div className="flex flex-col items-center gap-2 sm:gap-2.5">
-                  <div className="grid size-14 sm:size-16 xl:size-20 place-items-center rounded-full border-2 border-emerald-600 bg-emerald-50 text-emerald-700 shadow-sm">
-                    <Check className="size-7 sm:size-8 xl:size-10" strokeWidth={2.5} />
+            <section className="flex min-h-0 flex-col items-center justify-between overflow-y-auto rounded-3xl border border-blue-200/70 bg-gradient-to-br from-[#eef5fd] to-[#dce8f7] p-6 sm:p-8 text-center shadow-sm">
+              <div className="w-full max-w-lg space-y-5 my-auto">
+                <div className="flex flex-col items-center gap-3">
+                  <div className="grid size-20 place-items-center rounded-full border-2 border-emerald-600 bg-emerald-50 text-emerald-700 shadow-sm">
+                    <Check className="size-10" strokeWidth={2.5} />
                   </div>
-                  <h2 className="text-xl sm:text-2xl xl:text-3xl font-black tracking-tight text-slate-900">
+                  <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
                     {isEn ? "Payment Complete" : "Thanh Toán Hoàn Tất"}
                   </h2>
                 </div>
@@ -825,7 +842,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
                   type="button"
                   size="lg"
                   onClick={() => setDismissedPaidOrderId(displayOrder.id)}
-                  className="h-10 sm:h-11 w-full rounded-xl bg-[#1657CB] hover:bg-[#1249AF] text-sm font-bold text-white shadow-sm cursor-pointer"
+                  className="h-12 w-full rounded-xl bg-[#1657CB] hover:bg-[#1249AF] text-sm font-bold text-white shadow-sm cursor-pointer"
                 >
                   {isEn ? "Done" : "Hoàn tất"}
                 </Button>
@@ -836,31 +853,31 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
         {/* STATE: CARD WAITING */}
         {displayOrder && effectiveStage === CustomerDisplayStage.CardWaiting && (
-          <div className="grid flex-1 min-h-0 gap-3 sm:gap-4 lg:gap-5 md:grid-cols-[1.15fr_0.85fr] items-stretch">
+          <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[1.15fr_0.85fr] items-stretch">
             <CustomerOrderSummaryCard order={displayOrder} lang={lang} />
 
-            <section className="flex min-h-0 flex-col items-center justify-center overflow-y-auto rounded-3xl border border-emerald-200/80 bg-emerald-50/70 p-5 sm:p-6 xl:p-8 text-center shadow-sm space-y-4 sm:space-y-5">
-              <div className="grid size-14 sm:size-16 xl:size-20 place-items-center rounded-3xl bg-emerald-600 text-white shadow-md">
-                <CreditCard className="size-7 sm:size-8 xl:size-10" />
+            <section className="flex flex-col items-center justify-center rounded-3xl border border-emerald-200/80 bg-emerald-50/70 p-8 text-center shadow-sm space-y-6">
+              <div className="grid size-20 place-items-center rounded-3xl bg-emerald-600 text-white shadow-md">
+                <CreditCard className="size-10" />
               </div>
-              <div className="space-y-1.5 max-w-sm">
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+              <div className="space-y-2 max-w-sm">
+                <h2 className="text-2xl font-black text-slate-900">
                   {isEn ? "Tap or Insert Your Card" : "Vui lòng quẹt hoặc chạm thẻ"}
                 </h2>
-                <p className="text-2xl sm:text-3xl font-black text-emerald-700 tabular-nums">
+                <p className="text-3xl font-black text-emerald-700 tabular-nums">
                   {fmtVnd(displayOrder.totalAmount)}
                 </p>
-                <p className="text-xs sm:text-sm text-slate-600">
+                <p className="text-sm text-slate-600">
                   {isEn
                     ? "Please tap, insert chip, or swipe your bank card on the EDC terminal at the counter."
                     : "Quý khách vui lòng chạm, cắm chip hoặc quẹt thẻ ngân hàng trên thiết bị EDC tại quầy."}
                 </p>
               </div>
-              <div className="flex flex-wrap justify-center items-center gap-2.5 text-xs font-semibold text-slate-700">
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 border border-slate-200">
+              <div className="flex items-center gap-3 text-xs font-semibold text-slate-700">
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 border border-slate-200">
                   <Wifi className="size-4 -rotate-90 text-[#1657CB]" /> Contactless
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 border border-slate-200">
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 border border-slate-200">
                   <CreditCard className="size-4 text-emerald-600" /> Chip EMV
                 </span>
               </div>
@@ -872,22 +889,22 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
         {displayOrder &&
           (effectiveStage === CustomerDisplayStage.Failed ||
             effectiveStage === CustomerDisplayStage.Cancelled) && (
-            <div className="grid flex-1 min-h-0 gap-3 sm:gap-4 lg:gap-5 md:grid-cols-[1.1fr_0.9fr] items-stretch">
+            <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[1.1fr_0.9fr] items-stretch">
               <CustomerOrderSummaryCard order={displayOrder} lang={lang} />
 
-              <section className="flex min-h-0 flex-col items-center justify-center overflow-y-auto rounded-3xl border border-rose-200 bg-rose-50/70 p-5 sm:p-6 xl:p-8 text-center shadow-sm space-y-4">
-                <div className="grid size-14 sm:size-16 xl:size-20 place-items-center rounded-full bg-rose-100 text-rose-600 border border-rose-200">
+              <section className="flex min-h-0 flex-col items-center justify-center overflow-y-auto rounded-3xl border border-rose-200 bg-rose-50/70 p-8 text-center shadow-sm space-y-5">
+                <div className="grid size-20 place-items-center rounded-full bg-rose-100 text-rose-600 border border-rose-200">
                   {effectiveStage === CustomerDisplayStage.Cancelled ? (
-                    <XCircle className="size-7 sm:size-8 xl:size-10" />
+                    <XCircle className="size-10" />
                   ) : (
-                    <AlertCircle className="size-7 sm:size-8 xl:size-10" />
+                    <AlertCircle className="size-10" />
                   )}
                 </div>
-                <div className="space-y-2.5 max-w-md w-full">
+                <div className="space-y-3 max-w-md w-full">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-bold text-rose-700">
                     {providerInfo.channelLabel}
                   </span>
-                  <h2 className="text-xl sm:text-2xl xl:text-3xl font-black text-rose-950">
+                  <h2 className="text-2xl sm:text-3xl font-black text-rose-950">
                     {effectiveStage === CustomerDisplayStage.Cancelled
                       ? isEn
                         ? "Transaction Cancelled"
@@ -897,11 +914,11 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
                         : "Thanh toán thất bại"}
                   </h2>
                   {resolved.activeAttempt?.failureReason && (
-                    <p className="rounded-xl bg-white/90 px-4 py-2 text-xs font-semibold text-rose-700 border border-rose-200">
+                    <p className="rounded-xl bg-white/90 px-4 py-2.5 text-xs font-semibold text-rose-700 border border-rose-200">
                       {resolved.activeAttempt.failureReason}
                     </p>
                   )}
-                  <p className="text-xs sm:text-sm text-rose-900/80">
+                  <p className="text-sm text-rose-900/80">
                     {isEn
                       ? "No amount was deducted. Please contact our cashier to generate a new QR code or try another payment method."
                       : "Vui lòng liên hệ nhân viên thu ngân để tạo lại mã QR mới hoặc chọn phương thức thanh toán khác."}
@@ -911,11 +928,11 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
             </div>
           )}
       </main>
-      <footer className="relative z-10 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 pb-2 pt-1">
+      <footer className="relative z-10 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-2 px-4 pb-3">
         <p className={cn("text-[11px]", isStandby ? "text-sky-100/80" : "text-slate-500")}>
           {isEn ? "Developed by" : "Đơn vị phát triển"}
         </p>
-        <div className="rounded-xl bg-white px-3.5 py-1.5 shadow-sm">
+        <div className="rounded-xl bg-white px-4 py-2 shadow-sm">
           <DeveloperLogos />
         </div>
       </footer>

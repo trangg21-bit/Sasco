@@ -20,11 +20,7 @@ import type { ProviderDisplayInfo } from "../customer-display-sync";
 
 export function QrScanIllustration() {
   return (
-    <svg
-      viewBox="0 0 220 140"
-      className="h-[clamp(64px,11dvh,100px)] w-auto shrink-0 select-none"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 220 140" className="h-28 w-auto select-none" aria-hidden="true">
       {/* Phone body */}
       <rect
         x="26"
@@ -86,11 +82,7 @@ export function QrScanIllustration() {
 
 export function CounterTakeawayIllustration() {
   return (
-    <svg
-      viewBox="0 0 260 180"
-      className="h-[clamp(96px,20dvh,168px)] w-auto shrink-0 select-none"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 260 180" className="h-44 w-auto select-none" aria-hidden="true">
       {/* Counter surface */}
       <rect
         x="20"
@@ -217,11 +209,7 @@ export function CustomerOrderSummaryCard({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
       {/* Header with passenger & flight */}
-      <div
-        className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 ${
-          compact ? "px-4 py-2.5" : "px-4 py-3 xl:px-5 xl:py-3.5"
-        }`}
-      >
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1657CB]/10 text-[#1657CB]">
             <ShoppingBag className="size-4.5" />
@@ -269,11 +257,9 @@ export function CustomerOrderSummaryCard({
       </div>
 
       {/* Product lines */}
-      <div
-        className={`flex-1 min-h-0 overflow-y-auto px-4 xl:px-5 ${compact ? "py-2" : "py-2.5 xl:py-3"}`}
-      >
+      <div className={`flex-1 min-h-0 overflow-y-auto px-5 ${compact ? "py-2.5" : "py-3.5"}`}>
         {order.lines.length === 0 ? (
-          <div className="flex h-full min-h-[100px] flex-col items-center justify-center text-center text-slate-400">
+          <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center text-slate-400">
             <Sparkles className="mb-2 size-8 text-blue-300" />
             <p className="text-sm font-medium text-slate-600">
               {isEn
@@ -329,11 +315,7 @@ export function CustomerOrderSummaryCard({
       </div>
 
       {/* Totals footer */}
-      <div
-        className={`shrink-0 border-t border-slate-200/80 bg-slate-50/90 ${
-          compact ? "px-4 py-2.5 space-y-1" : "px-4 py-3 xl:px-5 xl:py-4 space-y-1.5 xl:space-y-2"
-        }`}
-      >
+      <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/90 px-5 py-4 space-y-2">
         <div className="flex items-center justify-between text-xs text-slate-600">
           <span>
             {isEn
@@ -348,19 +330,9 @@ export function CustomerOrderSummaryCard({
           <span>{isEn ? "Duty-Free Tax (VAT)" : "Thuế VAT miễn thuế"}</span>
           <span className="font-semibold">0 ₫</span>
         </div>
-        <div
-          className={`flex items-baseline justify-between border-t border-dashed border-slate-300 ${
-            compact ? "pt-1.5" : "pt-2 xl:pt-2.5"
-          }`}
-        >
-          <span className="text-sm sm:text-base font-bold text-slate-900">
-            {isEn ? "Total" : "Tổng cộng"}
-          </span>
-          <span
-            className={`font-black tracking-tight text-[#1657CB] tabular-nums ${
-              compact ? "text-xl sm:text-2xl" : "text-2xl xl:text-3xl"
-            }`}
-          >
+        <div className="flex items-baseline justify-between border-t border-dashed border-slate-300 pt-2.5">
+          <span className="text-base font-bold text-slate-900">{isEn ? "Total" : "Tổng cộng"}</span>
+          <span className="text-2xl sm:text-3xl font-black tracking-tight text-[#1657CB] tabular-nums">
             {fmtVnd(order.totalAmount)}
           </span>
         </div>
@@ -454,9 +426,9 @@ export function PaymentProviderResultCard({
   ];
 
   return (
-    <div className="w-full rounded-2xl border border-emerald-200/80 bg-white/95 p-3 sm:p-3.5 xl:p-4 shadow-xs text-left">
-      <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
-        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-600">
+    <div className="w-full rounded-2xl border border-emerald-200/80 bg-white/95 p-4 shadow-xs text-left">
+      <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
           {isEn ? "Payment & Bank Response" : "Kết quả ngân hàng / ví điện tử trả về"}
         </span>
         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
@@ -468,7 +440,7 @@ export function PaymentProviderResultCard({
         {rows.map(({ label, value, icon: Icon, mono, highlight }) => (
           <div
             key={label}
-            className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0"
+            className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
           >
             <dt className="flex items-center gap-1.5 text-slate-500 shrink-0">
               <Icon className="size-3.5 text-slate-400" />
@@ -541,41 +513,41 @@ export function CustomerPassengerInfoCard({
   ];
 
   return (
-    <section className="flex h-full min-h-0 flex-col justify-between overflow-y-auto rounded-3xl border border-slate-200/90 bg-white p-4 xl:p-5 shadow-sm">
-      <div className="space-y-3 xl:space-y-4">
+    <section className="flex h-full min-h-0 flex-col justify-between overflow-y-auto rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm">
+      <div className="space-y-3.5 sm:space-y-4">
         {/* Card header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2.5 xl:pb-3.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="grid size-9 xl:size-10 shrink-0 place-items-center rounded-2xl bg-blue-50 text-[#1657CB] border border-blue-100">
-              <UserRound className="size-4.5 xl:size-5" />
+        <div className="flex items-start justify-between gap-2.5 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-blue-50 text-[#1657CB] border border-blue-100">
+              <UserRound className="size-5" />
             </span>
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 {isEn ? "Passenger & Flight Verification" : "Kiểm tra thông tin khách hàng"}
               </p>
-              <h2 className="truncate text-base xl:text-lg font-extrabold text-slate-900">
+              <h2 className="break-words text-base sm:text-lg font-extrabold leading-snug text-slate-900">
                 {order.passengerName || (isEn ? "Guest Passenger" : "Hành khách")}
               </h2>
             </div>
           </div>
           {passengerTypeLabel && (
-            <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-[#1657CB]">
+            <span className="shrink-0 whitespace-nowrap rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-[#1657CB]">
               {passengerTypeLabel}
             </span>
           )}
         </div>
 
         {/* Flight Banner */}
-        <div className="flex items-center gap-3 rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/90 to-sky-50/70 px-3.5 py-2.5 xl:px-4 xl:py-3">
+        <div className="flex items-center gap-3 rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/90 to-sky-50/70 px-3.5 py-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1657CB] text-white shadow-2xs">
             <Plane className="size-4.5" />
           </span>
-          <div className="grid flex-1 grid-cols-2 gap-3 min-w-0">
-            <div>
+          <div className="grid flex-1 grid-cols-[auto_1fr] gap-3 min-w-0 items-center">
+            <div className="min-w-[84px]">
               <p className="text-[11px] font-medium text-slate-500">
                 {isEn ? "Flight No." : "Số hiệu chuyến bay"}
               </p>
-              <p className="font-mono text-sm xl:text-base font-black text-[#102855]">
+              <p className="font-mono text-base font-black text-[#102855]">
                 {order.flightNumber || "—"}
               </p>
             </div>
@@ -583,7 +555,7 @@ export function CustomerPassengerInfoCard({
               <p className="text-[11px] font-medium text-slate-500">
                 {isEn ? "Destination" : "Điểm đến"}
               </p>
-              <p className="truncate text-xs xl:text-sm font-bold text-slate-900">
+              <p className="break-words text-sm font-bold leading-snug text-slate-900">
                 {order.flightDestination || "—"}
               </p>
             </div>
@@ -591,22 +563,22 @@ export function CustomerPassengerInfoCard({
         </div>
 
         {/* Passport & Personal details */}
-        <dl className="grid grid-cols-2 gap-2 xl:gap-2.5">
+        <dl className="grid grid-cols-2 gap-2.5 sm:gap-3">
           {fields.map((f) => (
             <div
               key={f.label}
-              className="rounded-xl xl:rounded-2xl border border-slate-100 bg-slate-50/70 px-3 py-2 xl:px-3.5 xl:py-2.5"
+              className="rounded-2xl border border-slate-100 bg-slate-50/70 px-3 py-2"
             >
               <dt className="text-[11px] font-medium text-slate-500">{f.label}</dt>
               <dd className="mt-0.5">
                 {f.badge ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] xl:text-xs font-bold text-emerald-700 border border-emerald-200">
-                    <ShieldCheck className="size-3.5" />
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                    <ShieldCheck className="size-3.5 shrink-0" />
                     {f.value}
                   </span>
                 ) : (
                   <span
-                    className={`block break-words text-xs xl:text-sm ${
+                    className={`block break-words text-sm leading-snug ${
                       f.highlight ? "font-bold text-slate-900" : "font-semibold text-slate-800"
                     } ${f.mono ? "font-mono tracking-wide" : ""}`}
                   >
@@ -620,7 +592,7 @@ export function CustomerPassengerInfoCard({
       </div>
 
       {/* Live status footer */}
-      <div className="mt-3 rounded-2xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 xl:px-4 xl:py-3 text-xs text-[#102855]">
+      <div className="mt-3.5 rounded-2xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 text-xs text-[#102855]">
         <div className="flex items-center gap-2 font-bold">
           <span className="relative flex size-2.5 shrink-0">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1657CB] opacity-75" />
