@@ -82,7 +82,7 @@ export function QrScanIllustration() {
 
 export function CounterTakeawayIllustration() {
   return (
-    <svg viewBox="0 0 260 180" className="h-44 w-auto select-none" aria-hidden="true">
+    <svg viewBox="0 0 260 180" className="h-28 md:h-36 xl:h-44 w-auto select-none" aria-hidden="true">
       {/* Counter surface */}
       <rect
         x="20"
@@ -426,21 +426,21 @@ export function PaymentProviderResultCard({
   ];
 
   return (
-    <div className="w-full rounded-2xl border border-emerald-200/80 bg-white/95 p-4 shadow-xs text-left">
-      <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+    <div className="w-full rounded-2xl border border-emerald-200/80 bg-white/95 p-3 md:p-3.5 xl:p-4 shadow-xs text-left">
+      <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+        <span className="text-[11px] md:text-xs font-bold uppercase tracking-wider text-slate-600">
           {isEn ? "Payment & Bank Response" : "Kết quả ngân hàng / ví điện tử trả về"}
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
-          <CheckCircle2 className="size-3" />
+        <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+          <CheckCircle2 className="size-3 shrink-0" />
           {isEn ? "Confirmed" : "Đã xác nhận"}
         </span>
       </div>
-      <dl className="divide-y divide-slate-100 text-xs">
+      <dl className="divide-y divide-slate-100 text-[11px] md:text-xs">
         {rows.map(({ label, value, icon: Icon, mono, highlight }) => (
           <div
             key={label}
-            className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+            className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0"
           >
             <dt className="flex items-center gap-1.5 text-slate-500 shrink-0">
               <Icon className="size-3.5 text-slate-400" />

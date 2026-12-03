@@ -234,6 +234,16 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
     }
   }, [activeOrder, dismissedPaidOrderId]);
 
+  // Auto-return to main standby screen 5s after payment completes
+  useEffect(() => {
+    if (effectiveStage !== CustomerDisplayStage.Paid || !displayOrder?.id) return;
+    const paidOrderId = displayOrder.id;
+    const timer = window.setTimeout(() => {
+      setDismissedPaidOrderId(paidOrderId);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [effectiveStage, displayOrder?.id]);
+
   const checkoutMode: CustomerDisplayCheckoutMode =
     snapshot && activeOrder && snapshot.orderId === activeOrder.id
       ? snapshot.checkoutMode
@@ -799,18 +809,18 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
         {/* STATE 4 (ẢNH 4): PAYMENT COMPLETE + BANK / E-WALLET RESULT */}
         {displayOrder && effectiveStage === CustomerDisplayStage.Paid && (
-          <div className="grid flex-1 min-h-0 gap-4 md:gap-6 md:grid-cols-[0.9fr_1.1fr] items-stretch">
+          <div className="grid flex-1 min-h-0 gap-3 md:gap-4 xl:gap-6 md:grid-cols-[0.85fr_1.15fr] items-stretch">
             {/* Left: Counter / Phone / Receipt reminder (matching Ảnh 4) */}
-            <section className="flex flex-col items-center justify-center rounded-3xl border border-slate-200/90 bg-white p-7 sm:p-9 text-center shadow-sm">
-              <div className="my-auto flex flex-col items-center gap-6">
+            <section className="flex flex-col items-center justify-center rounded-3xl border border-slate-200/90 bg-white p-4 md:p-5 xl:p-8 text-center shadow-sm">
+              <div className="my-auto flex flex-col items-center gap-3 md:gap-4 xl:gap-6">
                 <CounterTakeawayIllustration />
-                <div className="space-y-2 max-w-xs">
-                  <p className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                <div className="space-y-1.5 max-w-xs">
+                  <p className="text-sm md:text-base xl:text-lg font-bold text-slate-900 leading-snug">
                     {isEn
                       ? "Don't forget to take your phone and receipt"
                       : "Đừng quên mang theo điện thoại và biên lai của bạn"}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-[11px] md:text-xs text-slate-500">
                     {isEn
                       ? "Thank you for shopping at SASCO Duty Free. Have a pleasant flight!"
                       : "Cảm ơn Quý khách đã mua sắm tại SASCO Duty Free. Chúc Quý khách có chuyến bay tốt đẹp!"}
@@ -820,13 +830,13 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
             </section>
 
             {/* Right: Checkmark + Thanh Toán Hoàn Tất + Bank/E-wallet Response (Ảnh 4) */}
-            <section className="flex min-h-0 flex-col items-center justify-between overflow-y-auto rounded-3xl border border-blue-200/70 bg-gradient-to-br from-[#eef5fd] to-[#dce8f7] p-6 sm:p-8 text-center shadow-sm">
-              <div className="w-full max-w-lg space-y-5 my-auto">
-                <div className="flex flex-col items-center gap-3">
-                  <div className="grid size-20 place-items-center rounded-full border-2 border-emerald-600 bg-emerald-50 text-emerald-700 shadow-sm">
-                    <Check className="size-10" strokeWidth={2.5} />
+            <section className="flex min-h-0 flex-col items-center justify-center rounded-3xl border border-blue-200/70 bg-gradient-to-br from-[#eef5fd] to-[#dce8f7] p-3.5 md:p-5 xl:p-7 text-center shadow-sm">
+              <div className="w-full max-w-lg space-y-2.5 md:space-y-3.5 my-auto">
+                <div className="flex flex-col items-center gap-1.5 md:gap-2">
+                  <div className="grid size-11 md:size-13 xl:size-16 place-items-center rounded-full border-2 border-emerald-600 bg-emerald-50 text-emerald-700 shadow-sm">
+                    <Check className="size-6 md:size-7 xl:size-8" strokeWidth={2.5} />
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
+                  <h2 className="text-xl md:text-2xl xl:text-3xl font-black tracking-tight text-slate-900">
                     {isEn ? "Payment Complete" : "Thanh Toán Hoàn Tất"}
                   </h2>
                 </div>
@@ -842,7 +852,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
                   type="button"
                   size="lg"
                   onClick={() => setDismissedPaidOrderId(displayOrder.id)}
-                  className="h-12 w-full rounded-xl bg-[#1657CB] hover:bg-[#1249AF] text-sm font-bold text-white shadow-sm cursor-pointer"
+                  className="h-9 md:h-10 xl:h-11 w-full rounded-xl bg-[#1657CB] hover:bg-[#1249AF] text-xs md:text-sm font-bold text-white shadow-sm cursor-pointer"
                 >
                   {isEn ? "Done" : "Hoàn tất"}
                 </Button>
