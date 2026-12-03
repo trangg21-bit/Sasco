@@ -449,7 +449,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
   return (
     <div
       className={cn(
-        "relative flex min-h-screen lg:h-screen lg:overflow-hidden flex-col select-none",
+        "relative flex min-h-screen md:h-screen md:overflow-hidden flex-col select-none",
         isStandby ? "bg-[#091d42] text-white" : "bg-[#eef4fb] text-slate-900",
       )}
     >
@@ -636,7 +636,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
         {displayOrder &&
           (effectiveStage === CustomerDisplayStage.Order ||
             effectiveStage === CustomerDisplayStage.SelectMethod) && (
-            <div className="grid flex-1 min-h-0 gap-4 xl:gap-6 lg:grid-cols-[1.02fr_0.98fr] xl:grid-cols-[1.12fr_0.88fr] items-stretch">
+            <div className="grid flex-1 min-h-0 gap-3 md:gap-4 xl:gap-6 md:grid-cols-[1.05fr_0.95fr] xl:grid-cols-[1.12fr_0.88fr] items-stretch">
               <CustomerOrderSummaryCard order={displayOrder} lang={lang} />
               <CustomerPassengerInfoCard
                 order={displayOrder}
@@ -648,7 +648,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
         {/* STATE 2 (ẢNH 2): QR WAITING FOR SCAN */}
         {displayOrder && effectiveStage === CustomerDisplayStage.QrWaiting && (
-          <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[1.05fr_0.95fr] items-stretch">
+          <div className="grid flex-1 min-h-0 gap-4 md:gap-6 md:grid-cols-[1.05fr_0.95fr] items-stretch">
             {/* Left: Order info + scan illustration */}
             <div className="flex min-h-0 flex-col gap-4">
               <div className="flex-1 min-h-0">
@@ -761,7 +761,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
         {/* STATE 3 (ẢNH 3): QR SCANNED -> PROCESSING */}
         {displayOrder && effectiveStage === CustomerDisplayStage.QrProcessing && (
-          <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[0.95fr_1.05fr] items-stretch">
+          <div className="grid flex-1 min-h-0 gap-4 md:gap-6 md:grid-cols-[0.95fr_1.05fr] items-stretch">
             {/* Left: Total + Order lines (matching Ảnh 3) */}
             <CustomerOrderSummaryCard order={displayOrder} lang={lang} />
 
@@ -799,7 +799,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
         {/* STATE 4 (ẢNH 4): PAYMENT COMPLETE + BANK / E-WALLET RESULT */}
         {displayOrder && effectiveStage === CustomerDisplayStage.Paid && (
-          <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[0.9fr_1.1fr] items-stretch">
+          <div className="grid flex-1 min-h-0 gap-4 md:gap-6 md:grid-cols-[0.9fr_1.1fr] items-stretch">
             {/* Left: Counter / Phone / Receipt reminder (matching Ảnh 4) */}
             <section className="flex flex-col items-center justify-center rounded-3xl border border-slate-200/90 bg-white p-7 sm:p-9 text-center shadow-sm">
               <div className="my-auto flex flex-col items-center gap-6">
@@ -853,7 +853,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
 
         {/* STATE: CARD WAITING */}
         {displayOrder && effectiveStage === CustomerDisplayStage.CardWaiting && (
-          <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[1.15fr_0.85fr] items-stretch">
+          <div className="grid flex-1 min-h-0 gap-4 md:gap-6 md:grid-cols-[1.15fr_0.85fr] items-stretch">
             <CustomerOrderSummaryCard order={displayOrder} lang={lang} />
 
             <section className="flex flex-col items-center justify-center rounded-3xl border border-emerald-200/80 bg-emerald-50/70 p-8 text-center shadow-sm space-y-6">
@@ -889,7 +889,7 @@ export function PosCustomerDisplayPage({ orderId: urlOrderId }: PosCustomerDispl
         {displayOrder &&
           (effectiveStage === CustomerDisplayStage.Failed ||
             effectiveStage === CustomerDisplayStage.Cancelled) && (
-            <div className="grid flex-1 min-h-0 gap-6 lg:grid-cols-[1.1fr_0.9fr] items-stretch">
+            <div className="grid flex-1 min-h-0 gap-4 md:gap-6 md:grid-cols-[1.1fr_0.9fr] items-stretch">
               <CustomerOrderSummaryCard order={displayOrder} lang={lang} />
 
               <section className="flex min-h-0 flex-col items-center justify-center overflow-y-auto rounded-3xl border border-rose-200 bg-rose-50/70 p-8 text-center shadow-sm space-y-5">
