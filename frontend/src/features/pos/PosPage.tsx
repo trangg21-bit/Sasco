@@ -1,14 +1,25 @@
-import { useState, useEffect, useCallback } from "react";
-import { ShoppingCart, RefreshCw, Store, Video, Radio, Clock } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { ShoppingCart, RefreshCw, Store, Video, Radio, Clock, Monitor } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { SubHeader, ConfirmDialog } from "@/components/common";
+import { CustomerDisplayCheckoutMode, CustomerDisplayMessageType } from "@/constants/pos.constants";
 import { WorkspaceScope } from "@/constants/warehouse.constants";
 import { useWorkspace } from "@/components/app/workspace";
 import { useDeviceManager } from "@/features/devices";
+import {
+  createCustomerDisplayChannel,
+  openCustomerDisplayWindow,
+  publishCustomerDisplaySnapshot,
+  type CustomerDisplayChannelMessage,
+  type CustomerDisplaySnapshot,
+  type CustomerQrSession,
+} from "./customer-display-sync";
 import { usePosOrder } from "./hooks/usePosOrder";
 import { PassengerForm } from "./components/PassengerForm";
 import { OrderLines } from "./components/OrderLines";
 import { PaymentPanel } from "./components/PaymentPanel";
+import { CheckoutDialog } from "./components/CheckoutDialog";
+import { PaidOrderSummary } from "./components/PaidOrderSummary";
 import { ReceiptDialog } from "./components/ReceiptDialog";
 import { CashierCameraPreviewDialog } from "./components/CashierCameraPreviewDialog";
 import { DraftOrdersModal } from "./components/DraftOrdersModal";
@@ -16,7 +27,7 @@ import { api, ApiRoute, CameraView, PosOrderStatus } from "@/lib/admin-api";
 import { cn } from "@/lib/utils";
 
 export function PosPage() {
-  const { warehouse, setWarehouse, setLockReason } = useWorkspace();
+  const { warehouse, setWarehouse, setLockReason, currentWarehouse } = useWorkspace();
   const activeWarehouseId =
     warehouse !== WorkspaceScope.Unselected ? warehouse : "";
 
@@ -34,24 +45,29 @@ export function PosPage() {
   );
 
   const pos = usePosOrder({ initialOrderId: urlOrderId, onOrderIdChange: handleOrderIdChange });
-  const orderWarehouseId = pos.order?.warehouseId;
+  const paidOrder = pos.order?.status === PosOrderStatus.Paid ? pos.order : null;
+  const orderWarehouseId = paidOrder ? undefined : pos.order?.warehouseId;
   useEffect(() => {
     if (orderWarehouseId && orderWarehouseId !== warehouse) setWarehouse(orderWarehouseId);
   }, [orderWarehouseId, warehouse, setWarehouse]);
-  const orderActive = !!pos.order;
+  const orderActive = !!pos.order && !paidOrder;
   useEffect(() => {
     setLockReason(orderActive ? "Hãy lưu nháp hoặc kết thúc giao dịch hiện tại trước khi đổi kho/cửa hàng." : "");
     return () => setLockReason("");
   }, [orderActive, setLockReason]);
   const { rfidDesktop, openDeviceManager, subscribeEpcs } = useDeviceManager();
+  const [checkoutOrderId, setCheckoutOrderId] = useState<string | null>(null);
+  const checkoutOpen = !!pos.order && checkoutOrderId === pos.order.id;
+  const canScan = !checkoutOpen && (pos.order?.status === PosOrderStatus.Draft ||
+    pos.order?.status === PosOrderStatus.PendingPayment);
 
   useEffect(() => {
+    if (!canScan) return;
     return subscribeEpcs((epcs) => {
-      if (pos.order && pos.scanEpcs) void pos.scanEpcs(epcs);
+      void pos.scanEpcs(epcs);
     });
-  }, [subscribeEpcs, pos.order, pos.scanEpcs]);
-  const [showReceipt, setShowReceipt] = useState(false);
-  const [receiptMode, setReceiptMode] = useState<"invoice" | "receipt">("invoice");
+  }, [canScan, subscribeEpcs, pos.scanEpcs]);
+  const [receiptMode, setReceiptMode] = useState<"invoice" | "receipt" | null>(null);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [cashierCamera, setCashierCamera] = useState<CameraView | null>(null);
   const [showCameraPreview, setShowCameraPreview] = useState(false);
@@ -59,6 +75,108 @@ export function PosPage() {
   const [draftCount, setDraftCount] = useState(0);
   const [confirmHoldToSwitchOpen, setConfirmHoldToSwitchOpen] = useState(false);
   const [pendingTargetOrderId, setPendingTargetOrderId] = useState<string | null>(null);
+  const [customerDisplayConnected, setCustomerDisplayConnected] = useState(false);
+  const [checkoutDisplayState, setCheckoutDisplayState] = useState<{
+    mode: CustomerDisplayCheckoutMode;
+    qrSession: CustomerQrSession | null;
+  }>({ mode: CustomerDisplayCheckoutMode.None, qrSession: null });
+
+  const displayChannelRef = useRef<BroadcastChannel | null>(null);
+  const latestSnapshotRef = useRef<CustomerDisplaySnapshot | null>(null);
+
+  const currentSnapshot: CustomerDisplaySnapshot = {
+    warehouseId: pos.order?.warehouseId ?? (activeWarehouseId || null),
+    warehouseName: pos.order?.warehouseName ?? currentWarehouse?.name ?? null,
+    orderId: pos.order?.id ?? null,
+    order: pos.order ?? null,
+    checkoutMode: checkoutOpen ? checkoutDisplayState.mode : CustomerDisplayCheckoutMode.None,
+    qrSession: checkoutOpen ? checkoutDisplayState.qrSession : null,
+    updatedAt: Date.now(),
+  };
+  latestSnapshotRef.current = currentSnapshot;
+
+  useEffect(() => {
+    const channel = createCustomerDisplayChannel();
+    displayChannelRef.current = channel;
+    let expireTimer: number | null = null;
+    const markAlive = () => {
+      setCustomerDisplayConnected(true);
+      if (expireTimer !== null) window.clearTimeout(expireTimer);
+      expireTimer = window.setTimeout(() => setCustomerDisplayConnected(false), 12_000);
+    };
+
+    const onMessage = (event: MessageEvent<CustomerDisplayChannelMessage>) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === CustomerDisplayMessageType.RequestState) {
+        markAlive();
+        if (latestSnapshotRef.current) {
+          publishCustomerDisplaySnapshot(latestSnapshotRef.current, channel);
+        }
+      } else if (msg.type === CustomerDisplayMessageType.Heartbeat) {
+        markAlive();
+      } else if (msg.type === CustomerDisplayMessageType.Bye) {
+        if (expireTimer !== null) window.clearTimeout(expireTimer);
+        setCustomerDisplayConnected(false);
+      }
+    };
+
+    const publishStandby = () => {
+      publishCustomerDisplaySnapshot(
+        {
+          warehouseId: latestSnapshotRef.current?.warehouseId ?? null,
+          warehouseName: latestSnapshotRef.current?.warehouseName ?? null,
+          orderId: null,
+          order: null,
+          checkoutMode: CustomerDisplayCheckoutMode.None,
+          qrSession: null,
+          updatedAt: Date.now(),
+        },
+        channel,
+      );
+    };
+
+    channel?.addEventListener("message", onMessage);
+    window.addEventListener("pagehide", publishStandby);
+    return () => {
+      window.removeEventListener("pagehide", publishStandby);
+      if (expireTimer !== null) window.clearTimeout(expireTimer);
+      // Reset the 2nd customer screen to its default standby wallpaper when cashier leaves /pos
+      publishStandby();
+      channel?.removeEventListener("message", onMessage);
+      channel?.close();
+      displayChannelRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    publishCustomerDisplaySnapshot(
+      {
+        warehouseId: pos.order?.warehouseId ?? (activeWarehouseId || null),
+        warehouseName: pos.order?.warehouseName ?? currentWarehouse?.name ?? null,
+        orderId: pos.order?.id ?? null,
+        order: pos.order ?? null,
+        checkoutMode: checkoutOpen ? checkoutDisplayState.mode : CustomerDisplayCheckoutMode.None,
+        qrSession: checkoutOpen ? checkoutDisplayState.qrSession : null,
+        updatedAt: Date.now(),
+      },
+      displayChannelRef.current,
+    );
+  }, [
+    pos.order,
+    activeWarehouseId,
+    currentWarehouse?.name,
+    checkoutOpen,
+    checkoutDisplayState.mode,
+    checkoutDisplayState.qrSession,
+  ]);
+
+  const handleOpenCustomerDisplay = useCallback(() => {
+    if (latestSnapshotRef.current) {
+      publishCustomerDisplaySnapshot(latestSnapshotRef.current, displayChannelRef.current);
+    }
+    openCustomerDisplayWindow();
+  }, []);
 
   const currentOrderId = pos.order?.id;
   const refreshDraftCount = useCallback(() => {
@@ -162,7 +280,7 @@ export function PosPage() {
     refreshDraftCount();
   };
 
-  const subHeaderActions = pos.order
+  const subHeaderActions = pos.order && !paidOrder
     ? [
         {
           label: "Tạo giao dịch mới",
@@ -174,7 +292,33 @@ export function PosPage() {
       ]
     : [];
 
-  return (
+  const checkout = pos.order && checkoutOpen && (
+    <CheckoutDialog
+      key={pos.order.id}
+      open
+      order={pos.order}
+      loading={pos.loading}
+      onClose={() => {
+        setCheckoutOrderId(null);
+        setCheckoutDisplayState({ mode: CustomerDisplayCheckoutMode.None, qrSession: null });
+      }}
+      onStartPayment={pos.startPayment}
+      onSimulate={pos.simulatePayment}
+      onCheckEpayPayment={pos.checkEpayPayment}
+      onDisplayStateChange={setCheckoutDisplayState}
+      onOpenCustomerDisplay={handleOpenCustomerDisplay}
+      customerDisplayConnected={customerDisplayConnected}
+    />
+  );
+
+  const workspace = paidOrder ? (
+    <>
+      <PaidOrderSummary order={paidOrder} onDocument={setReceiptMode} onNewOrder={handleCreateNewOrder} />
+      {receiptMode && (
+        <ReceiptDialog order={paidOrder} open mode={receiptMode} onClose={() => setReceiptMode(null)} />
+      )}
+    </>
+  ) : (
     <>
       <SubHeader
         title="Bán hàng miễn thuế"
@@ -201,6 +345,23 @@ export function PosPage() {
             </span>
           )}
         </button>
+
+        {pos.order && (
+          <button
+            type="button"
+            onClick={handleOpenCustomerDisplay}
+            className={cn(
+              "h-10 flex items-center gap-1.5 rounded-xl border px-3 text-xs font-medium shadow-xs transition-colors cursor-pointer hover:border-blue-400 active:scale-95",
+              customerDisplayConnected
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                : "border-blue-200 bg-blue-50/70 text-[#1657CB] hover:bg-blue-100/70",
+            )}
+            title="Mở màn hình hiển thị đơn hàng & mã QR cho khách hàng"
+          >
+            <Monitor className={cn("size-3.5", customerDisplayConnected ? "text-emerald-600" : "text-[#1657CB]")} />
+            <span>{customerDisplayConnected ? "Màn hình khách: Đang bật" : "Màn hình khách hàng"}</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -266,8 +427,8 @@ export function PosPage() {
 
       {/* Trạng thái có giao dịch: layout 2 cột */}
       {pos.order && (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
-          {/* Cột trái: Thông tin khách hàng (gọn) */}
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[350px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
+          {/* Cột trái: Thông tin khách hàng */}
           <div className="min-w-0">
             <PassengerForm
               order={pos.order}
@@ -292,30 +453,15 @@ export function PosPage() {
                   order={pos.order}
                   loading={pos.loading}
                   embedded
-                  onStartPayment={pos.startPayment}
-                  onSimulate={pos.simulatePayment}
-                  onCheckEpayPayment={pos.checkEpayPayment}
+                  onCheckout={() => setCheckoutOrderId(currentOrderId ?? null)}
                   onCancel={pos.cancelOrder}
                   onHold={handleHoldOrder}
-                  onReceiptOpen={(mode = "invoice") => {
-                    setReceiptMode(mode);
-                    setShowReceipt(true);
-                  }}
                   onNewOrder={handleCreateNewOrder}
                 />
               }
             />
           </div>
         </div>
-      )}
-
-      {pos.order && (
-        <ReceiptDialog
-          order={pos.order}
-          open={showReceipt}
-          onClose={() => setShowReceipt(false)}
-          mode={receiptMode}
-        />
       )}
 
       <ConfirmDialog
@@ -358,4 +504,6 @@ export function PosPage() {
       />
     </>
   );
+
+  return <>{workspace}{checkout}</>;
 }

@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { PoolClient } from "pg";
 import { SessionUser } from "../../admin/contracts";
 import { readSheetRows } from "../../common/excel";
-import { downloadProductImage } from "../../common/download-product-image";
 import { auditColumns, notDeleted, softDelete, softDeleteColumns, updateAudit } from "../../common/entities";
 import { likeContains, offsetOf, orderBy, Page } from "../../common/pagination";
 import { DatabaseService } from "../../database.service";
@@ -10,7 +9,7 @@ import { StorageService, UploadedFileDto } from "../../common/storage.service";
 import { CategoriesService } from "../categories/categories.service";
 import { CategoryKind, CategoryOption } from "../categories/entities/category.entity";
 import { SkusService } from "../skus/skus.service";
-import { ImportProductInput, ImportQuery, ProductFilterQuery, ProductInput, ProductListQuery, UpdateProductInput } from "./dto/product.dto";
+import { ImportDuplicate, ImportProductInput, ImportQuery, ProductFilterQuery, ProductInput, ProductListQuery, UpdateProductInput } from "./dto/product.dto";
 import { ProductStatus, ProductSkuView, ProductSummary, ProductView } from "./entities/product.entity";
 import { findProductIdByCode, insertProduct, resolveCategories, updateProduct } from "./product.repository";
 import { buildProductExport, buildProductImportTemplate, GroupRef, parseProductRows, ProductImportResult, resolveProductRows, TypeRef, UnitRef } from "./products.excel";
@@ -160,6 +159,14 @@ export class ProductsService {
 
   /* ───────────── Import / Export Excel ───────────── */
 
+  async importFile(actor: SessionUser, buffer: Buffer) {
+    const { rows, errors, skipped, totalRows } = await this.importCheck(buffer, { duplicates: ImportDuplicate.Skip });
+    const result = rows.length > 0
+      ? await this.importCommit(actor, rows)
+      : { created: 0, skusCreated: 0 };
+    return { ...result, errors, skipped, totalRows };
+  }
+
   /** Kiểm tra file Excel và trả về các dòng hợp lệ + lỗi theo dòng. Chưa ghi gì vào database. */
   async importCheck(buffer: Buffer, query: ImportQuery): Promise<ProductImportResult> {
     const parsed = parseProductRows(await readSheetRows(buffer));
@@ -181,30 +188,14 @@ export class ProductsService {
   async importCommit(actor: SessionUser, rows: ImportProductInput[]): Promise<{ created: number; skusCreated: number }> {
     const codes = rows.map(r => r.code.toLowerCase());
     if (new Set(codes).size !== codes.length) throw new BadRequestException("Có mã sản phẩm trùng nhau trong danh sách.");
-    const uploaded = new Map<string, string>();
-    try {
+    return this.db.transaction(async client => {
+      let skusCreated = 0;
       for (const row of rows) {
-        if (!row.imageUrl || uploaded.has(row.imageUrl)) continue;
-        try {
-          const file = await downloadProductImage(row.imageUrl);
-          uploaded.set(row.imageUrl, await this.storage.uploadProductImage(file));
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Không tải được ảnh.";
-          throw new BadRequestException(`Ảnh sản phẩm ${row.code}: ${message}`);
-        }
+        const image = row.imageUrl ?? row.image ?? null;
+        skusCreated += (await this.insertOne(client, actor, { ...row, image }, row.salePrice)).skusCreated;
       }
-      return await this.db.transaction(async client => {
-        let skusCreated = 0;
-        for (const row of rows) {
-          const image = row.imageUrl ? uploaded.get(row.imageUrl) ?? null : row.image ?? null;
-          skusCreated += (await this.insertOne(client, actor, { ...row, image }, row.salePrice)).skusCreated;
-        }
-        return { created: rows.length, skusCreated };
-      });
-    } catch (error) {
-      await Promise.allSettled([...uploaded.values()].map(url => this.storage.removeProductImage(url)));
-      throw error;
-    }
+      return { created: rows.length, skusCreated };
+    });
   }
 
   importTemplate() { return buildProductImportTemplate(); }

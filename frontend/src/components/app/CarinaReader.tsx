@@ -7,6 +7,7 @@ import {
   type CarinaSerial,
   type CarinaSerialPort,
 } from "@/lib/carina-reader";
+import { openSerialPortSafely, SerialPortBusyError } from "@/lib/serial-port";
 import {
   GateStorageKey,
   readGatePreference,
@@ -25,6 +26,7 @@ export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
   const session = useRef<{
     stop: boolean;
     reader: ReadableStreamDefaultReader<Uint8Array> | null;
+    done: Promise<void>;
   } | null>(null);
 
   useEffect(() => {
@@ -39,17 +41,30 @@ export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
   }, []);
 
   async function connect() {
+    if (session.current && !session.current.stop) return;
+    const previous = session.current;
+    if (previous) {
+      try {
+        await previous.reader?.cancel();
+      } catch {}
+      await previous.done;
+      if (session.current || !mounted.current) return;
+    }
     const serial = (navigator as Navigator & { serial?: CarinaSerial }).serial;
     if (!serial || !window.isSecureContext) {
       setError("Mở SASCO bằng Chrome/Edge qua HTTPS hoặc localhost để kết nối máy đọc.");
       return;
     }
-    const current = { stop: false, reader: null as ReadableStreamDefaultReader<Uint8Array> | null };
+    let resolveDone!: () => void;
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    const current = { stop: false, reader: null as ReadableStreamDefaultReader<Uint8Array> | null, done };
     session.current = current;
     setBusy(true);
     setError("");
     let port: CarinaSerialPort | null = null;
-    let opened = false;
+    let closePort: (() => Promise<void>) | undefined;
     try {
       const saved = readGatePreference(GateStorageKey.Device);
       const info = saved && typeof saved === "object" ? (saved as { usbVendorId?: number; usbProductId?: number }) : null;
@@ -67,8 +82,7 @@ export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
         port = await serial.requestPort();
       }
       if (current.stop) return;
-      await port.open(CARINA_SERIAL_OPTIONS);
-      opened = true;
+      closePort = await openSerialPortSafely(port, CARINA_SERIAL_OPTIONS);
       if (current.stop) return;
       saveGatePreference(GateStorageKey.Device, port.getInfo?.() ?? {});
       if (!port.readable) throw new Error("Cổng serial không có luồng dữ liệu đọc.");
@@ -103,13 +117,15 @@ export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
         !(e instanceof DOMException && e.name === "NotFoundError")
       ) {
         setError(
-          `Không đọc được thiết bị: ${e instanceof Error ? e.message : String(e)}. Đóng cổng trong Hercules/Reader@Express trước khi kết nối.`,
+          e instanceof SerialPortBusyError
+            ? e.message
+            : `Không đọc được thiết bị: ${e instanceof Error ? e.message : String(e)}. Đóng cổng trong Hercules/Reader@Express trước khi kết nối.`,
         );
       }
     } finally {
       current.reader?.releaseLock();
       try {
-        if (opened) await port?.close();
+        await closePort?.();
       } catch (e) {
         if (mounted.current) setError(`Không đóng được cổng: ${String(e)}`);
       }
@@ -118,6 +134,7 @@ export function CarinaReader({ onEpc }: { onEpc: (epc: string) => void }) {
         setConnected(false);
         setBusy(false);
       }
+      resolveDone();
     }
   }
 

@@ -1,5 +1,6 @@
 import { PosOrderStatus, PosPassengerType, PosPaymentMethod, PosPaymentStatus, PosPurchaseConditionRule, PosScanStatus } from "../../../admin/keys";
 import type { RfidStatusValue } from "../../rfid/entities/rfid-tag.entity";
+import type { PosCardRead } from "../dto/pos.dto";
 
 export type PosOrderStatusValue = typeof PosOrderStatus[keyof typeof PosOrderStatus];
 export type PosPaymentMethodValue = typeof PosPaymentMethod[keyof typeof PosPaymentMethod];
@@ -86,4 +87,18 @@ export interface PaymentAttemptView {
   referenceCode: string | null;
   failureReason: string | null;
   attemptedAt: Date;
+  provider?: string | null;
+  providerStatus?: number | null;
+  providerOrderCode?: string | null;
+  providerTransactionId?: string | null;
+  qrCode?: string | null;
+  paymentUrl?: string | null;
+  qrExpiresAt?: Date | null;
+  bankCode?: string | null;
+  bankName?: string | null;
+  paymentChannel?: string | null;
+  accountMasked?: string | null;
+  providerPaidAt?: Date | null;
+  providerMeta?: Record<string, unknown> | null;
+  cardRead?: PosCardRead | null;
 }

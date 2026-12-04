@@ -5,6 +5,8 @@ import {
   Bell,
   ChevronRight,
   Inbox,
+  Maximize2,
+  Minimize2,
   RotateCcw,
   Search,
   Warehouse as WhIcon,
@@ -35,6 +37,7 @@ import { UserAvatar } from "./UserAvatar";
 import { ConfirmDialog } from "@/components/common";
 import { api, AppRoute, ApiRoute, getErrorMessage, HttpMethod, Permission } from "@/lib/admin-api";
 import { useDashboardNotifications } from "@/hooks/dashboard.hooks";
+import { useFullscreen } from "@/hooks/use-fullscreen";
 import { TOUR_ATTRIBUTE, TourTarget } from "@/constants/onboarding.constants";
 import { useOnboarding } from "@/features/onboarding/OnboardingProvider";
 import { ChangePasswordDialog } from "@/features/profile/ChangePasswordDialog";
@@ -55,6 +58,7 @@ export function AppHeader() {
   };
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { openDeviceManager, connectedCount, totalDevices } = useDeviceManager();
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -226,6 +230,28 @@ export function AppHeader() {
             )}
           </PopoverContent>
         </Popover>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              className="grid size-10 cursor-pointer place-items-center rounded-full border border-border/60 bg-muted/20 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={isFullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="size-[18px]" />
+              ) : (
+                <Maximize2 className="size-[18px]" />
+              )}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            <p className="text-xs font-semibold">
+              {isFullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
+            </p>
+          </TooltipContent>
+        </Tooltip>
 
         <DropdownMenu>
           <DropdownMenuTrigger

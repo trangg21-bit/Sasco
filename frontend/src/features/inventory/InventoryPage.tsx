@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SubHeader } from "@/components/common";
 import { useAuth } from "@/components/app/AuthProvider";
 import { Panel } from "@/components/app/PageHeader";
@@ -6,6 +7,8 @@ import { INVENTORY_TAB_LABEL, InventoryTab } from "@/constants/inventory.constan
 import { WarehouseRoute } from "@/constants/warehouse.constants";
 import { useAssignedWarehouses } from "@/hooks/warehouse.hooks";
 import { Permission } from "@/lib/admin-api";
+import { useWarehouseRealtime } from "@/hooks/use-warehouse-realtime";
+import { RealtimeTopic } from "@/constants/realtime.constants";
 import { BalancePanel } from "./components/BalancePanel";
 import { MovementPanel } from "./components/MovementPanel";
 
@@ -14,6 +17,13 @@ export function InventoryPage() {
   const auth = useAuth();
   const canRead = auth.can(Permission.InventoryRead);
   const warehouses = useAssignedWarehouses(WarehouseRoute.Inventory, canRead).data ?? [];
+  const [refreshSignal, setRefreshSignal] = useState(0);
+  useWarehouseRealtime(
+    warehouses.map((item) => item.id),
+    [RealtimeTopic.Inventory],
+    () => setRefreshSignal((value) => value + 1),
+    () => setRefreshSignal((value) => value + 1),
+  );
 
   if (!canRead)
     return (
@@ -39,10 +49,10 @@ export function InventoryPage() {
           ))}
         </TabsList>
         <TabsContent value={InventoryTab.Balances}>
-          <BalancePanel warehouses={warehouses} />
+          <BalancePanel warehouses={warehouses} refreshSignal={refreshSignal} />
         </TabsContent>
         <TabsContent value={InventoryTab.Movements}>
-          <MovementPanel warehouses={warehouses} />
+          <MovementPanel warehouses={warehouses} refreshSignal={refreshSignal} />
         </TabsContent>
       </Tabs>
     </>

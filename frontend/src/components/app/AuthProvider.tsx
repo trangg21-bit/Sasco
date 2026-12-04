@@ -53,6 +53,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { clearSessionWorkspace } from "./workspace";
+import { DeveloperLogos } from "./DeveloperLogos";
 
 interface AuthContextValue {
   user: SessionUser | null;
@@ -409,20 +410,28 @@ function LoginScreen({
               </form>
             </div>
 
-            {/* Khối hỗ trợ kỹ thuật ở đáy form */}
-            <div className="relative z-10 mt-6 flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5">
-              <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200/60 bg-white text-[#0B448C] shadow-xs">
-                <Headphones className="size-5" />
+            {/* Thông tin hỗ trợ và đơn vị phát triển ở đáy cột đăng nhập */}
+            <div className="relative z-10 mt-6 shrink-0">
+              <div className="flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/90 p-3.5">
+                <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200/60 bg-white text-[#0B448C] shadow-xs">
+                  <Headphones className="size-5" />
+                </div>
+                <div className="text-left leading-tight">
+                  <p className="text-xs text-slate-500">Chưa có tài khoản hoặc quên mật khẩu?</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-700">
+                    Liên hệ quản trị viên:{" "}
+                    <a href="tel:19001819" className="font-bold text-[#0B448C] hover:underline">
+                      19001819
+                    </a>
+                  </p>
+                </div>
               </div>
-              <div className="text-left leading-tight">
-                <p className="text-xs text-slate-500">Chưa có tài khoản hoặc quên mật khẩu?</p>
-                <p className="mt-1 text-sm font-semibold text-slate-700">
-                  Liên hệ quản trị viên:{" "}
-                  <a href="tel:02838488777" className="font-bold text-[#0B448C] hover:underline">
-                    (028) 3848 8777
-                  </a>
-                </p>
-              </div>
+              <footer className="mt-4 border-t border-slate-100 pt-3 text-center">
+                <p className="text-[11px] text-slate-500">Đơn vị phát triển</p>
+                <div className="mt-2">
+                  <DeveloperLogos />
+                </div>
+              </footer>
             </div>
           </div>
         </div>
@@ -455,7 +464,7 @@ function LoginScreen({
                   href="tel:02838488777"
                   className="font-bold text-[#0B448C] hover:underline"
                 >
-                  (028) 3848 8777
+                  19001819
                 </a>
               </div>
               <div className="flex items-center gap-2.5">
@@ -542,8 +551,8 @@ function LoginPasswordInput({
 
 const fallbackAuthContext: AuthContextValue = {
   user: null,
-  refresh: async () => {},
-  logout: async () => {},
+  refresh: async () => { },
+  logout: async () => { },
   can: () => false,
 };
 

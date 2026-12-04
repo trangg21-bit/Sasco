@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post,
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Permission } from "../../admin/keys";
 import { AuthRequest, OriginGuard, RequirePermission, SessionGuard } from "../../admin/security";
-import { assignmentCatalogQuery, assignLabelSchema, changeStatusSchema, deleteBatchRfidSchema, generateRfidSchema, lookupQuery, rfidIdSchema, rfidListQuery, RfidImportRoute, rfidImportCommitSchema, scanTagSchema, updateRfidSchema } from "./dto/rfid.dto";
+import { assignmentCatalogQuery, assignLabelSchema, changeStatusSchema, deleteBatchRfidSchema, generateRfidSchema, lookupQuery, rfidIdSchema, rfidListQuery, RfidImportRoute, rfidImportCommitSchema, scanTagSchema, scanTagsSchema, updateRfidSchema } from "./dto/rfid.dto";
 import { productIdSchema } from "../products/dto/product.dto";
 import { skuOptionsQuery } from "../skus/dto/sku.dto";
 import { RfidService } from "./rfid.service";
@@ -64,6 +64,12 @@ export class RfidController {
   @Post("scan") @RequirePermission(Permission.RfidRead)
   scanPost(@Req() req: AuthRequest, @Body() body: unknown) {
     return this.service.scan(req.user, scanTagSchema.parse(body));
+  }
+
+  /** Tra cứu nhiều EPC trong một request: một truy vấn thẻ và một truy vấn tồn kho cho cả lô. */
+  @Post("scan/batch") @RequirePermission(Permission.RfidRead)
+  scanBatch(@Req() req: AuthRequest, @Body() body: unknown) {
+    return this.service.scanBatch(req.user, scanTagsSchema.parse(body));
   }
 
   @Post("batch-delete") @RequirePermission(Permission.RfidWrite)

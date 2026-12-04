@@ -7,12 +7,6 @@ export enum ProductStatus {
   Discontinued = "discontinued",
 }
 
-/** Cách xử lý dòng có mã sản phẩm đã tồn tại khi import. */
-export enum ImportDuplicate {
-  Error = "error",
-  Skip = "skip",
-}
-
 /** SKU của một sản phẩm (trong chi tiết sản phẩm). */
 export interface ProductSku {
   id: string;
@@ -71,24 +65,8 @@ export interface ProductInput {
 /** Mã sản phẩm và việc tạo SKU chỉ định lúc thêm mới. */
 export type UpdateProductInput = Omit<ProductInput, "code" | "generateSkus">;
 
-/** Dòng hợp lệ của file import. */
-export interface ImportProductInput extends ProductInput {
-  salePrice?: number;
-  imageUrl?: string;
-}
-
-export interface ImportedProduct extends ImportProductInput {
-  row: number;
-  productGroupName: string;
-  unitName: string;
-}
-
 export interface ProductImportResult extends ImportCheck {
-  rows: ImportedProduct[];
-  skipped: number;
-}
-
-export interface ProductImportCommit {
   created: number;
   skusCreated: number;
+  skipped: number;
 }

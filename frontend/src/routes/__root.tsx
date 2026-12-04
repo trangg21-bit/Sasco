@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -167,9 +168,20 @@ function RootComponent() {
 
 function WorkspaceGate({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { entered } = useWorkspace();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isCustomerDisplay =
+    pathname === AppRoute.PosCustomer || pathname.startsWith(`${AppRoute.PosCustomer}/`);
 
   if (!entered) {
     return <WorkspaceSelectScreen />;
+  }
+
+  if (isCustomerDisplay) {
+    return (
+      <main className="min-h-screen w-full bg-background">
+        <WorkspaceBoundary><Outlet /></WorkspaceBoundary>
+      </main>
+    );
   }
 
   return (

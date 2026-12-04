@@ -10,6 +10,7 @@ import { UserAvatar } from "./UserAvatar";
 import { inventoryAuditNav, navItems } from "./nav";
 import { NAV_GROUPS, NAV_SECTION_LABEL, NavGroupKey, type NavSection } from "./nav-groups";
 import { AppRoute } from "@/lib/admin-api";
+import { openCustomerDisplayWindow } from "@/features/pos/customer-display-sync";
 import { AuditSearchKey } from "@/constants/inventory-audit.constants";
 import { SECTION_TOUR_TARGET, TOUR_ATTRIBUTE, TourTarget } from "@/constants/onboarding.constants";
 
@@ -58,6 +59,7 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
 
   const renderLink = (item: NavItem, nested: boolean) => {
     const isAuditItem = inventoryAuditNav.some((screen) => screen.to === item.to);
+    const isNewTab = "newTab" in item && item.newTab;
     const active = path === item.to || (isAuditItem && auditActive);
     const link = (
       <Link
@@ -65,6 +67,15 @@ export function AppSidebar({ collapsed, onToggle }: { collapsed: boolean; onTogg
         preload="intent"
         aria-label={item.label}
         aria-current={active ? "page" : undefined}
+        {...(isNewTab
+          ? {
+              target: "_blank",
+              onClick: (e) => {
+                e.preventDefault();
+                openCustomerDisplayWindow();
+              },
+            }
+          : {})}
         search={
           isAuditItem && auditActive && typeof session === "string"
             ? { auditId: session }

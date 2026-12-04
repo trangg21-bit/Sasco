@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
 import { ReceiptApi, receiptPath, ReceiptAction, ReceiptFilterKey } from "@/constants/receipt.constants";
+import { RealtimeMessageType, RealtimeTopic } from "@/constants/realtime.constants";
 import { SkuOptionsRoute } from "@/constants/sku.constants";
 import { WarehouseRoute, WorkspaceScope } from "@/constants/warehouse.constants";
 import { ReceiptPage } from "@/features/receipts";
@@ -33,6 +34,30 @@ function mockApi() {
   let readsReset = false;
   let completed = false;
   let extraRead = false;
+  const sockets = new Map<string, MockSocket>();
+  class MockSocket {
+    private readonly warehouseId: string;
+    onmessage?: (message: { data: string }) => void;
+
+    constructor(url: URL) {
+      this.warehouseId = url.searchParams.get("warehouseId") ?? "";
+      sockets.set(this.warehouseId, this);
+    }
+
+    close() {
+      sockets.delete(this.warehouseId);
+    }
+  }
+  vi.stubGlobal("WebSocket", MockSocket);
+  const emitReceiptChange = async () => {
+    await waitFor(() => expect(sockets.get(WAREHOUSE.id)?.onmessage).toBeDefined());
+    act(() => sockets.get(WAREHOUSE.id)?.onmessage?.({ data: JSON.stringify({
+      type: RealtimeMessageType.Changed,
+      topic: RealtimeTopic.Receipt,
+      warehouseId: WAREHOUSE.id,
+      resourceId: "r1",
+    }) }));
+  };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const u = new URL(url);
     const path = u.pathname.replace(/^\/api/, "");
@@ -63,7 +88,10 @@ function mockApi() {
     if (path === receiptPath("r1", ReceiptAction.Complete)) { completed = true; return json(receipt({ status: ReceiptStatus.Completed })); }
     return json({ message: `unmocked ${method} ${path}` }, 404);
   }));
-  return { completeExternally: () => { completed = true; }, scanExternally: () => { extraRead = true; } };
+  return {
+    completeExternally: () => { completed = true; return emitReceiptChange(); },
+    scanExternally: () => { extraRead = true; return emitReceiptChange(); },
+  };
 }
 
 const renderPage = () => {
@@ -147,9 +175,9 @@ describe("Quản lý phiếu nhập", () => {
     await openRowMenu(0);
     fireEvent.click(await screen.findByRole("menuitem", { name: /Quét nhận hàng/ }));
     await screen.findByText(/EPC đã nhận \(1\)/);
-    backendState.scanExternally();
+    await backendState.scanExternally();
     await screen.findByText(/EPC đã nhận \(2\)/, {}, { timeout: 3000 });
-    backendState.completeExternally();
+    await backendState.completeExternally();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 3000 });
     const row = screen.getByText("PN-2611-0001").closest("tr")!;
     await waitFor(() => expect(within(row).getByText("Hoàn tất")).toBeInTheDocument());
@@ -160,7 +188,7 @@ describe("Quản lý phiếu nhập", () => {
   it("tự cập nhật trạng thái trên danh sách khi không mở màn nhận hàng", async () => {
     renderPage();
     await screen.findByText("PN-2611-0001");
-    backendState.completeExternally();
+    await backendState.completeExternally();
     await waitFor(() => {
       const row = screen.getByText("PN-2611-0001").closest("tr")!;
       expect(within(row).getByText("Hoàn tất")).toBeInTheDocument();

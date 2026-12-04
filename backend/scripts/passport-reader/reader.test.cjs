@@ -20,8 +20,10 @@ function mockSdk() {
   };
 }
 
-test("reader beeps and returns MRZ before cleanup, rejecting a concurrent scan", async (t) => {
+test("reader beeps and returns MRZ, DG12 issueDate, and DG2 portraitImage after processing completes, rejecting a concurrent scan", async (t) => {
   const sdk = mockSdk();
+  sdk.getIssueDate = () => "20230728";
+  sdk.getPortraitImage = () => ({ mimeType: "image/jpeg", data: Buffer.from("jpeg-bytes") });
   const reader = new PassportReader(sdk);
   t.after(() => reader.close());
   let complete = false;
@@ -33,12 +35,14 @@ test("reader beeps and returns MRZ before cleanup, rejecting a concurrent scan",
   const signal = new AbortController().signal;
   let result;
   const scan = reader.scan(signal, (value) => { result = value; });
-  assert.equal(result.mrz, "TEST MRZ");
   assert.deepEqual(sdk.tones, [1]);
   assert.equal(sdk.stopCount, 0);
   await assert.rejects(reader.scan(signal, () => {}), { code: ReaderCode.Busy });
   complete = true;
   await scan;
+  assert.equal(result.mrz, "TEST MRZ");
+  assert.equal(result.issueDate, "20230728");
+  assert.equal(result.portraitImage, `data:image/jpeg;base64,${Buffer.from("jpeg-bytes").toString("base64")}`);
   assert.equal(sdk.stopCount, 1);
   assert.equal(reader.busy, false);
 });

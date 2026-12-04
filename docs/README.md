@@ -24,6 +24,12 @@ Hạ tầng dùng chung: API frontend ở [admin-api.ts](../frontend/src/lib/adm
 
 ## Kiểm tra theo phạm vi
 
+App **SASCO S90 Test** (`com.sasco.s90bridge`) đã tách sang project riêng tại `D:\sasco-s90-test`. Source Android, công cụ build và module/API POC `/api/pos/s90-test` không còn nằm trong project SASCO. Khi làm việc với app Test, dùng hướng dẫn trong project riêng. Phần POS nhận/lưu metadata thẻ của **SASCO Payment** vẫn thuộc `backend/src/features/pos/`.
+
+Tài liệu Newland/Cybersource, công cụ ADB, cấu hình NAPAS thử nghiệm và cache của app Test đã chuyển sang project riêng. APK/báo cáo thử nghiệm được lưu trong `artifacts/device-research/` và `artifacts/sasco-payment/` ở đó; các bản xuất thử nghiệm không đưa vào Git của SASCO. SDK Android dùng chung vẫn được giữ tại `.local/android-tools/`.
+
+Giữ nguyên [migration 054](../backend/database/migrations/054-s90-bridge-test-jobs.sql) vì đã áp dụng vào database; file được lưu trong Git để bảo toàn lịch sử/checksum. Migration này không đăng ký module/API test. Không xóa bảng hoặc dữ liệu lịch sử khi dọn source.
+
 Tên test FE trong bảng thuộc `frontend/src/test/`, BE thuộc `backend/test/`, E2E thuộc `e2e/tests/`. Đây là điểm bắt đầu, không khẳng định bao phủ toàn bộ module.
 
 - FE, từ gốc repo: `npm --prefix frontend test -- src/test/inventory-audits.test.tsx` (thay tên file; thêm `-t "tên test"` để lọc).

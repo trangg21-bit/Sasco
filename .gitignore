@@ -1,5 +1,11 @@
 # Office temporary files
 .local/
+
+# Device test exports are kept in the separate sasco-s90-test project.
+/outputs/S90-*
+/outputs/s90-*
+/outputs/SASCO-Payment-*
+/outputs/SASCO-Backend-CardRead*
 tools/passport-reader/bin/
 tools/passport-reader/obj/
 ~$*

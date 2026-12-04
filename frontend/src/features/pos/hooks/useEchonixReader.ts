@@ -9,6 +9,7 @@ import {
   type EchonixSerial,
   type EchonixSerialPort,
 } from "@/lib/echonix-reader";
+import { openSerialPortSafely, SerialPortBusyError } from "@/lib/serial-port";
 import {
   PosStorageKey,
   posPreferenceKey,
@@ -19,9 +20,9 @@ import {
 
 interface EchonixSession {
   stop: boolean;
-  port: EchonixSerialPort | null;
   reader: ReadableStreamDefaultReader<Uint8Array> | null;
   writer: WritableStreamDefaultWriter<Uint8Array> | null;
+  done: Promise<void>;
 }
 
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -45,7 +46,6 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
 
   const stopSession = useCallback(async () => {
     const session = sessionRef.current;
-    sessionRef.current = null;
     if (session) {
       session.stop = true;
       try {
@@ -53,6 +53,8 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
       } catch {
         // Read loop can already have released its lock
       }
+      await session.done;
+      if (sessionRef.current === session) sessionRef.current = null;
     }
     if (mountedRef.current) {
       setConnected(false);
@@ -74,12 +76,13 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
   );
 
   const connect = useCallback(async (restore = false) => {
-    // Nếu đang kết nối hoạt động thì không làm gì
-    if (connected && sessionRef.current) return;
+    // Nếu đang kết nối hoặc đang mở cổng thì không mở chồng chéo
+    if (sessionRef.current && !sessionRef.current.stop) return;
 
-    // Dọn dẹp session cũ nếu có
+    // Chờ session cũ đóng cổng hoàn toàn trước khi mở lại
     if (sessionRef.current) {
       await stopSession();
+      if (sessionRef.current) return;
     }
 
     if (!isSupported) {
@@ -97,13 +100,18 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
       return;
     }
 
-    const session: EchonixSession = { stop: false, port: null, reader: null, writer: null };
+    let resolveDone!: () => void;
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    const session: EchonixSession = { stop: false, reader: null, writer: null, done };
     sessionRef.current = session;
     setConnecting(true);
     setError(null);
 
     let port: EchonixSerialPort | null = null;
-    let opened = false;
+    let closePort: (() => Promise<void>) | undefined;
+    let handedOffToLoop = false;
 
     try {
       const saved = readPosPreference(preferenceKey);
@@ -127,11 +135,9 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
         return;
       }
 
-      session.port = port;
       if (session.stop) return;
 
-      await port.open(ECHONIX_SERIAL_OPTIONS);
-      opened = true;
+      closePort = await openSerialPortSafely(port, ECHONIX_SERIAL_OPTIONS);
       if (session.stop) return;
 
       // Lưu thông tin thiết bị vào localStorage
@@ -152,14 +158,15 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
       const frames = new EchonixFrameStream();
       const seen = new Map<string, number>();
 
+      handedOffToLoop = true;
       void (async () => {
         try {
           while (!session.stop) {
             await session.writer!.write(ECHONIX_INVENTORY_COMMAND);
             let receivedInventoryReply = false;
             while (!session.stop && !receivedInventoryReply) {
-              const { value, done } = await session.reader!.read();
-              if (done) break;
+              const { value, done: readDone } = await session.reader!.read();
+              if (readDone) break;
               for (const frame of frames.push(value ?? new Uint8Array(0))) {
                 if (frame[2] !== 0x01) continue;
                 receivedInventoryReply = true;
@@ -192,7 +199,7 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
           session.reader?.releaseLock();
           session.writer?.releaseLock();
           try {
-            if (opened) await session.port?.close();
+            await closePort?.();
           } catch {
             // The browser may have already closed a disconnected USB serial port.
           }
@@ -201,20 +208,11 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
             setConnected(false);
             setConnecting(false);
           }
+          resolveDone();
         }
       })();
     } catch (cause) {
       session.stop = true;
-      try {
-        if (opened) await session.port?.close();
-      } catch {
-        // Ignore cleanup errors
-      }
-      sessionRef.current = null;
-      if (mountedRef.current) {
-        setConnected(false);
-        setConnecting(false);
-      }
       if (cause instanceof DOMException && cause.name === "NotFoundError") {
         const msg = "Chưa chọn cổng hoặc không tìm thấy đầu đọc RFID bàn. Vui lòng cắm cáp USB thiết bị và thử lại.";
         if (mountedRef.current) {
@@ -223,14 +221,32 @@ export function useEchonixReader(onEpcs: (epcs: string[]) => void) {
         toast.error(msg);
       } else {
         const message = cause instanceof Error ? cause.message : "Không kết nối được đầu đọc.";
-        const fullMsg = `${message} (Hãy kiểm tra cáp USB hoặc tắt ứng dụng/tab khác đang giữ cổng COM)`;
+        const fullMsg = cause instanceof SerialPortBusyError
+          ? message
+          : `${message} (Hãy kiểm tra cáp USB hoặc tắt ứng dụng/tab khác đang giữ cổng COM)`;
         if (mountedRef.current) {
           setError(fullMsg);
         }
         toast.error(fullMsg);
       }
+    } finally {
+      if (!handedOffToLoop) {
+        session.reader?.releaseLock();
+        session.writer?.releaseLock();
+        try {
+          await closePort?.();
+        } catch {
+          // Ignore cleanup errors
+        }
+        if (sessionRef.current === session) sessionRef.current = null;
+        if (mountedRef.current) {
+          setConnected(false);
+          setConnecting(false);
+        }
+        resolveDone();
+      }
     }
-  }, [isSupported, preferenceKey, connected, stopSession]);
+  }, [isSupported, preferenceKey, stopSession]);
 
   useEffect(() => {
     if (!isSupported || !preferenceKey || !readPosPreference(preferenceKey)) return;

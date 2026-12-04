@@ -17,7 +17,7 @@ export const createAudit = z.object({ warehouseId: auditId, areaId: auditId.null
   receiverId: auditId, note: z.string().trim().max(1000).default("") }).strict()
   .refine(v => !v.endDate || (v.endDate >= v.businessDate &&
     Date.parse(v.endDate) - Date.parse(v.businessDate) <= 30 * 86400000), "Khoảng tạo lịch phải từ 1 đến 31 ngày.");
-export const startScan = z.object({ deviceCode: text(100) }).strict();
+export const startScan = z.object({ deviceCode: text(100), restart: z.boolean().optional().default(false) }).strict();
 export const scanReads = z.object({ runId: auditId, epcs: z.array(text(64).transform(s => s.toUpperCase())).min(1).max(500) }).strict();
 export const completeScan = z.object({ runId: auditId, manualCount: z.number().int().min(0).nullable().default(null) }).strict();
 export const resolveDifference = z.object({ discrepancyId: auditId, reasonCode: z.nativeEnum(InventoryAuditReason), reasonNote: z.string().trim().max(1000).default("") })

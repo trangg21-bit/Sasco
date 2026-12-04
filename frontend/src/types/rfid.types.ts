@@ -9,6 +9,8 @@ export enum RfidStatus {
 
 /** Khớp `RfidTagView` của backend (`GET /api/rfid`). */
 export interface RfidTag {
+  productGroupId?: string | null;
+  productGroupName?: string | null;
   id: string;
   epc: string;
   skuId: string;

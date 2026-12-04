@@ -7,8 +7,7 @@ export enum ProductApi {
   Summary = "/products/summary",
   Export = "/products/export",
   ImportTemplate = "/products/import-template",
-  Import = "/products/import",
-  ImportCommit = "/products/import/commit",
+  ImportFile = "/products/import/file",
   UploadImage = "/products/upload-image",
 }
 

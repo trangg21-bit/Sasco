@@ -1,5 +1,7 @@
-import { BadGatewayException, Injectable } from "@nestjs/common";
+import { BadGatewayException, Injectable, Logger } from "@nestjs/common";
 import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes, sign, verify } from "node:crypto";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 
 const EpayApi = {
   Token: "/gw/api/paymentgateway/merchant/token",
@@ -27,11 +29,36 @@ const EpayMessage = { Token: "token", CreateOrder: "create_order", CheckStatus: 
 export const EpayEnvironment = { Uat: "uat", Production: "production" } as const;
 export const EpayLoopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const EpayPaymentStatus = { Unpaid: 0, Paid: 1, Failed: 2, Processing: 3, Cancelled: 4, PartnerProcessing: 5 } as const;
+const EpayErrorCode = { Success: 0, UnpaidOrder: 60, UnpaidTransaction: 61, InvalidToken: 62 } as const;
+const EpayRetryConfig = { MaxAttempts: 3, RequestTimeoutMs: 12_000, RetryDelayMs: 250, TokenExpiryBufferMs: 60_000 } as const;
+const HttpStatusCode = { Unauthorized: 401 } as const;
+const RetryableNetworkErrors = new Set(["ECONNRESET", "ECONNABORTED", "ECONNREFUSED", "EPIPE", "ETIMEDOUT", "EAI_AGAIN", "ENOTFOUND", "ENETUNREACH", "EHOSTUNREACH"]);
+const RetryableHttpStatuses = new Set([502, 503, 504]);
 const AES_SALT_BYTES = 32;
 const AES_IV_BYTES = 12;
 const AES_ITERATIONS = 65_536;
 const AES_TAG_BYTES = 16;
 
+export interface EpayCheckTransaction {
+  orderCode: string;
+  transCode: string;
+  transStatus: number;
+  totalAmount: number;
+  bankCode?: string;
+  bankName?: string;
+  paymentMethod?: string;
+  payType?: string;
+  walletName?: string;
+  partnerName?: string;
+  issuerName?: string;
+  cardNo?: string;
+  accountNo?: string;
+  transTime?: string | number;
+  payTime?: string | number;
+  paymentTime?: string | number;
+  errorDesc?: string;
+  [key: string]: unknown;
+}
 type EpayEnvelope = { merchantCode: string; data: string; signature: string };
 type EpayResponse = Record<string, any>;
 
@@ -41,8 +68,29 @@ function keyBytes(value: string): Buffer {
   return Buffer.from(trimmed.replace(/\s/g, ""), "base64");
 }
 
+function isRetryableNetworkError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = "code" in error && typeof error.code === "string" ? error.code : "";
+  if (RetryableNetworkErrors.has(code) || code.startsWith("ERR_SSL_") || code.startsWith("ERR_TLS_")) return true;
+  const message = "message" in error && typeof error.message === "string" ? error.message.toLowerCase() : "";
+  return message.includes("socket hang up") || message.includes("econnreset") || message.includes("timeout");
+}
+
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+class EpayHttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
 @Injectable()
 export class EpayGateway {
+  private readonly logger = new Logger(EpayGateway.name);
+  private cachedToken: { value: string; expiresAtMs: number } | null = null;
+  private tokenPromise: Promise<string> | null = null;
 
   private encrypt(plain: string, secret: string): string {
     const salt = randomBytes(AES_SALT_BYTES);
@@ -66,42 +114,90 @@ export class EpayGateway {
     return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
   }
 
-  private async post(path: string, messageType: string, fields: Record<string, unknown>, token?: string): Promise<EpayResponse> {
-    const cfg = EpayGatewayConfig;
-    const data = JSON.stringify({
-      merchantCode: cfg.merchantCode,
-      transId: `SASCO_${Date.now()}_${randomBytes(5).toString("hex")}`,
-      timeRequest: Date.now(),
-      messageType,
-      ...fields,
-    });
-    const encryptedData = this.encrypt(data, cfg.secret);
-    const signatureAlgorithm = EpaySignatureAlgorithmByApi[path as keyof typeof EpaySignatureAlgorithmByApi] ?? EpaySignatureAlgorithm.Sha256WithRsa;
-    const envelope: EpayEnvelope = {
-      merchantCode: cfg.merchantCode,
-      data: encryptedData,
-      signature: sign(signatureAlgorithm, Buffer.from(encryptedData + cfg.secret), { key: keyBytes(cfg.merchantPrivateKey), format: "der", type: "pkcs8" }).toString("base64"),
-    };
-    let response: Response;
-    try {
-      response = await fetch(`${cfg.baseUrl}${path}`, {
+  /**
+   * Sends a single HTTP/HTTPS POST without persistent keep-alive pooling so idle upstream disconnects
+   * (EPAY closes idle sockets at 75s) cannot poison subsequent POS transactions.
+   */
+  private sendPostRequest(url: string, headers: Record<string, string>, body: string, timeoutMs: number): Promise<{ status: number; bodyText: string }> {
+    return new Promise((resolve, reject) => {
+      const target = new URL(url);
+      const requester = target.protocol === "http:" ? httpRequest : httpsRequest;
+      const req = requester({
+        hostname: target.hostname,
+        port: target.port || (target.protocol === "http:" ? 80 : 443),
+        path: `${target.pathname}${target.search}`,
         method: "POST",
         headers: {
+          ...headers,
+          connection: "close",
+          "content-length": String(Buffer.byteLength(body)),
+        },
+        agent: false,
+        timeout: timeoutMs,
+      }, (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, bodyText: Buffer.concat(chunks).toString("utf8") }));
+      });
+      req.on("timeout", () => req.destroy(Object.assign(new Error("EPAY request timeout"), { code: "ETIMEDOUT" })));
+      req.on("error", reject);
+      req.write(body);
+      req.end();
+    });
+  }
+
+  private async post(path: string, messageType: string, fields: Record<string, unknown>, token?: string): Promise<EpayResponse> {
+    const cfg = EpayGatewayConfig;
+    const signatureAlgorithm = EpaySignatureAlgorithmByApi[path as keyof typeof EpaySignatureAlgorithmByApi] ?? EpaySignatureAlgorithm.Sha256WithRsa;
+    let httpResult: { status: number; bodyText: string } | null = null;
+
+    for (let attempt = 1; attempt <= EpayRetryConfig.MaxAttempts; attempt++) {
+      const data = JSON.stringify({
+        merchantCode: cfg.merchantCode,
+        transId: `SASCO_${Date.now()}_${randomBytes(5).toString("hex")}`,
+        timeRequest: Date.now(),
+        messageType,
+        ...fields,
+      });
+      const encryptedData = this.encrypt(data, cfg.secret);
+      const envelope: EpayEnvelope = {
+        merchantCode: cfg.merchantCode,
+        data: encryptedData,
+        signature: sign(signatureAlgorithm, Buffer.from(encryptedData + cfg.secret), { key: keyBytes(cfg.merchantPrivateKey), format: "der", type: "pkcs8" }).toString("base64"),
+      };
+      try {
+        httpResult = await this.sendPostRequest(`${cfg.baseUrl}${path}`, {
           "content-type": "application/json",
           merchantCode: cfg.merchantCode,
           lang: "vi",
           version: "1.0.0",
           clientIp: process.env.EPAY_CLIENT_IP?.trim() || "127.0.0.1",
           ...(token ? { authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(envelope),
-        signal: AbortSignal.timeout(20_000),
-      });
-    } catch {
-      throw new BadGatewayException("Không kết nối được cổng thanh toán EPAY.");
+        }, JSON.stringify(envelope), EpayRetryConfig.RequestTimeoutMs);
+        if (RetryableHttpStatuses.has(httpResult.status) && attempt < EpayRetryConfig.MaxAttempts) {
+          this.logger.warn(`EPAY ${path} returned HTTP ${httpResult.status} on attempt ${attempt}, retrying`);
+          await delayMs(EpayRetryConfig.RetryDelayMs * attempt);
+          continue;
+        }
+        break;
+      } catch (error) {
+        const errCode = error && typeof error === "object" && "code" in error ? String(error.code) : "UNKNOWN";
+        const errMsg = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`EPAY ${path} connection failed on attempt ${attempt}/${EpayRetryConfig.MaxAttempts} (${errCode}: ${errMsg})`);
+        if (attempt < EpayRetryConfig.MaxAttempts && isRetryableNetworkError(error)) {
+          await delayMs(EpayRetryConfig.RetryDelayMs * attempt);
+          continue;
+        }
+        throw new BadGatewayException("Không kết nối được cổng thanh toán EPAY.");
+      }
     }
-    const raw = await response.json().catch(() => null) as EpayEnvelope | null;
-    if (!response.ok || !raw) throw new BadGatewayException(`EPAY trả về lỗi kết nối (${response.status}).`);
+
+    if (!httpResult) throw new BadGatewayException("Không kết nối được cổng thanh toán EPAY.");
+    let raw: EpayEnvelope | null = null;
+    try { raw = httpResult.bodyText ? (JSON.parse(httpResult.bodyText) as EpayEnvelope) : null; } catch { raw = null; }
+    if (httpResult.status < 200 || httpResult.status >= 300 || !raw) {
+      throw new EpayHttpError(httpResult.status, `EPAY trả về lỗi kết nối (${httpResult.status}).`);
+    }
     if (typeof raw.data !== "string" || typeof raw.signature !== "string") {
       // Token API environments sometimes return an unwrapped JSON payload.
       if (path === EpayApi.Token && raw && typeof raw === "object" && "token" in raw) return raw;
@@ -113,15 +209,61 @@ export class EpayGateway {
     catch { throw new BadGatewayException("Không đọc được dữ liệu phản hồi EPAY."); }
   }
 
-  async createQrOrder(order: any, lines: any[], callbackUrls: { returnUrl: string; cancelUrl: string; againUrl: string }) {
+  private async getToken(forceRefresh = false): Promise<string> {
+    if (!forceRefresh && this.cachedToken && Date.now() < this.cachedToken.expiresAtMs) {
+      return this.cachedToken.value;
+    }
+    if (!forceRefresh && this.tokenPromise) return this.tokenPromise;
     const cfg = EpayGatewayConfig;
-    const tokenResponse = await this.post(EpayApi.Token, EpayMessage.Token, {
-      userName: cfg.username,
-      password: cfg.password,
-    });
-    if (!tokenResponse.token) throw new BadGatewayException(tokenResponse.errorDesc ?? "EPAY không cấp token.");
-    const response = await this.post(EpayApi.CreateOrder, EpayMessage.CreateOrder, {
-      merchantPassword: cfg.password,
+    const pending = (async () => {
+      try {
+        const tokenResponse = await this.post(EpayApi.Token, EpayMessage.Token, {
+          userName: cfg.username,
+          password: cfg.password,
+        });
+        if (!tokenResponse.token) throw new BadGatewayException(tokenResponse.errorDesc ?? "EPAY không cấp token.");
+        const expiresInSec = Number(tokenResponse.expiresIn || 0);
+        const ttlMs = expiresInSec > 0 ? Math.max(30_000, expiresInSec * 1000 - EpayRetryConfig.TokenExpiryBufferMs) : 10 * 60_000;
+        this.cachedToken = { value: String(tokenResponse.token), expiresAtMs: Date.now() + ttlMs };
+        return this.cachedToken.value;
+      } catch (error) {
+        if (error instanceof EpayHttpError) throw new BadGatewayException(error.message);
+        throw error;
+      } finally {
+        this.tokenPromise = null;
+      }
+    })();
+    this.tokenPromise = pending;
+    return pending;
+  }
+
+  private async postAuthenticated(path: string, messageType: string, fields: Record<string, unknown>): Promise<EpayResponse> {
+    for (let tokenTry = 0; tokenTry < 2; tokenTry++) {
+      const token = await this.getToken(tokenTry > 0);
+      try {
+        const response = await this.post(path, messageType, fields, token);
+        if (Number(response.errorCode) === EpayErrorCode.InvalidToken && tokenTry === 0) {
+          this.cachedToken = null;
+          continue;
+        }
+        return response;
+      } catch (error) {
+        if (error instanceof EpayHttpError) {
+          if (error.status === HttpStatusCode.Unauthorized && tokenTry === 0) {
+            this.cachedToken = null;
+            continue;
+          }
+          throw new BadGatewayException(error.message);
+        }
+        throw error;
+      }
+    }
+    throw new BadGatewayException("Phiên xác thực cổng thanh toán EPAY không hợp lệ.");
+  }
+
+  async createQrOrder(order: any, lines: any[], callbackUrls: { returnUrl: string; cancelUrl: string; againUrl: string }) {
+    const response = await this.postAuthenticated(EpayApi.CreateOrder, EpayMessage.CreateOrder, {
+      merchantPassword: EpayGatewayConfig.password,
       orderCode: order.code,
       paymentType: 1,
       businessType: "0000",
@@ -142,8 +284,8 @@ export class EpayGateway {
       })),
       channelCode: "03",
       paymentMethod: "04",
-    }, tokenResponse.token);
-    if (Number(response.errorCode) !== 0) {
+    });
+    if (Number(response.errorCode) !== EpayErrorCode.Success) {
       const desc = response.errorDesc ? ` (${response.errorCode}: ${response.errorDesc})` : "";
       throw new BadGatewayException(`Cổng thanh toán EPAY không tạo được đơn QR${desc}. Vui lòng thử lại hoặc dùng Thẻ ngân hàng.`);
     }
@@ -151,12 +293,11 @@ export class EpayGateway {
   }
 
   async checkOrder(orderCode: string) {
-    const cfg = EpayGatewayConfig;
-    const tokenResponse = await this.post(EpayApi.Token, EpayMessage.Token, { userName: cfg.username, password: cfg.password });
-    if (!tokenResponse.token) throw new BadGatewayException(tokenResponse.errorDesc ?? "EPAY không cấp token.");
-    const response = await this.post(EpayApi.CheckStatus, EpayMessage.CheckStatus, { orderCode }, tokenResponse.token);
-    if (Number(response.errorCode) !== 0) throw new BadGatewayException(response.errorDesc ?? "Không tra cứu được trạng thái thanh toán EPAY.");
-    return (response.transactionInfos ?? []) as Array<{ orderCode: string; transCode: string; transStatus: number; totalAmount: number }>;
+    const response = await this.postAuthenticated(EpayApi.CheckStatus, EpayMessage.CheckStatus, { orderCode });
+    const code = Number(response.errorCode);
+    if (code === EpayErrorCode.UnpaidOrder || code === EpayErrorCode.UnpaidTransaction) return [];
+    if (code !== EpayErrorCode.Success) throw new BadGatewayException(response.errorDesc ?? "Không tra cứu được trạng thái thanh toán EPAY.");
+    return (response.transactionInfos ?? []) as EpayCheckTransaction[];
   }
 
   async decodeIpn(envelope: EpayEnvelope): Promise<EpayResponse> {

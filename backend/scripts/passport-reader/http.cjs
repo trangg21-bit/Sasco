@@ -75,10 +75,14 @@ function handleRequest(getReader, { port, origins }) {
     };
     response.once("close", abortCapture);
     try {
-      await reader.scan(cancellation.signal, ({ mrz, readyMs, mrzMs }) => {
+      await reader.scan(cancellation.signal, ({ mrz, issueDate, portraitImage, readyMs, mrzMs }) => {
         if (cancellation.signal.aborted) return;
         response.setHeader("Server-Timing", `ready;dur=${readyMs}, mrz;dur=${mrzMs}`);
-        sendJson(response, 200, { mrz });
+        sendJson(response, 200, {
+          mrz,
+          ...(issueDate ? { issueDate } : {}),
+          ...(portraitImage ? { portraitImage } : {}),
+        });
       });
     } catch (error) {
       if (cancellation.signal.aborted || response.headersSent) return;

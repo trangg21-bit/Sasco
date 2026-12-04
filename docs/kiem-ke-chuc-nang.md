@@ -35,7 +35,7 @@ Không dùng mock data trong luồng nghiệp vụ.
    Trạng thái **Đang làm việc** cho phép nhập/bán. Ba màn tra cứu cập nhật số liệu dự kiến khi bấm Làm mới.
    Đầu kỳ biến động nối tiếp cutoff phiên trước để không bỏ sót phát sinh giữa hai ca; opened_at lưu giờ bắt đầu thực tế.
 5. Cuối ca, đồng bộ đủ giao dịch rồi bấm **Bắt đầu kiểm kê cuối ca** và xác nhận popup.
-   Hệ thống chụp tồn, cố định cutoff và khóa ghi biến động toàn kho đến khi chốt/hủy kiểm kê.
+   Hệ thống chụp tồn và cố định cutoff. POS tiếp tục bán, còn các biến động khác tuân theo quy tắc khóa tồn đến khi chốt/hủy kiểm kê.
    Từ đây mới cho bắt đầu lượt quét. Các phiên đã lên lịch khác không bị coi là đang kiểm kê.
 6. Xem ba màn tra cứu: tồn đầu, giao dịch bán đã thành công và tồn dự kiến. Có tìm kiếm và xuất CSV mở được bằng Excel.
    Bấm dòng SKU để xem EPC tại mốc tương ứng.
@@ -107,7 +107,7 @@ Mọi ID dùng UUID. Payload không chấp nhận trường ngoài schema; danh 
 | POST `/:id/count` | Xác nhận kiểm đếm sau khi hết hồ sơ chưa xử lý/đề nghị chờ duyệt |
 | POST `/:id/confirm` | `role`: giver/receiver; phải đúng người được chỉ định |
 | POST `/:id/start-shift` | Bắt đầu ca, nhận tồn đầu |
-| POST `/:id/snapshot` | Chụp tồn cuối ca, khóa biến động để kiểm kê |
+| POST `/:id/snapshot` | Chụp tồn cuối ca, cố định mốc đối chiếu và áp dụng quy tắc khóa tồn |
 | POST `/:id/close` | `basis`: system/adjusted_actual |
 | POST `/:id/cancel` | `reason`; cấm hủy khi đã áp dụng điều chỉnh |
 | POST `/source-events` | Biên tích hợp nguồn tồn đã hoàn tất, mô tả bên dưới |
@@ -136,7 +136,8 @@ Mọi ID dùng UUID. Payload không chấp nhận trường ngoài schema; danh 
 - Khóa giao dịch nguồn duy nhất `(sourceSystem, sourceId)`. Gửi lại cùng payload (không phụ thuộc thứ tự EPC) trả duplicate;
   đổi nội dung của mã cũ trả conflict. Số dư và RFID không đổi lần nữa.
 - Transaction ghi sự kiện, bút toán, EPC tương ứng, số dư và trạng thái RFID; từ chối khi số dư hiện tại không khớp EPC.
-- Chỉ khóa biến động toàn kho khi đã chụp tồn cuối ca (draft/counting/reconciling/counted). Phiên scheduled/working vẫn cho nhập/bán; trigger sổ biến động bảo vệ cả phiếu nhập, POS và API nguồn.
+- Khi đã chụp tồn cuối ca (draft/counting/reconciling/counted), trigger sổ tồn vẫn cho ghi bán từ POS. Phiếu nhập và API nguồn tiếp tục tuân theo khóa tồn. Phiên scheduled/working cho phép nhập và bán.
+- EPC có trong ảnh chụp tồn được đối chiếu bằng lượt quét hợp lệ hoặc bằng giao dịch POS hoàn tất từ cutoff đến cuối lượt quét. Mỗi EPC chỉ tính một lần. Giao dịch POS từ cutoff được trừ khi so tồn bàn giao với tồn hiện tại và được ghi vào kỳ biến động của ca sau.
   Sự kiện lặp đã xử lý vẫn nhận idempotently. Giao dịch đến muộn trước cutoff đã đóng bị từ chối, cần đối soát riêng.
 - Thiếu ánh xạ EPC cho biến động cũ: từ chối tạo phiên kế tiếp, không tạo snapshot sai.
 - Điều chỉnh được chốt trong bàn giao trước không bị tính trừ thêm ở ca kế tiếp.

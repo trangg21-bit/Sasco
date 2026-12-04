@@ -9,6 +9,13 @@ import { ProductsService } from "./products.service";
 
 const MAX_UPLOAD = 2 * 1024 * 1024;
 const XLSX_EXTENSION = /\.xlsx$/i;
+const ProductImportRoute = { File: "import/file" } as const;
+type ProductImportFile = { buffer: Buffer; originalname: string };
+const importBuffer = (file: ProductImportFile | undefined) => {
+  if (!file) throw new BadRequestException("Chưa chọn file Excel.");
+  if (!XLSX_EXTENSION.test(file.originalname)) throw new BadRequestException("Chỉ nhận file Excel .xlsx.");
+  return file.buffer;
+};
 const download = (buffer: Buffer, name: string) => new StreamableFile(buffer, { type: XLSX_CONTENT_TYPE, disposition: `attachment; filename="${name}"` });
 
 @Controller("products")
@@ -36,10 +43,14 @@ export class ProductsController {
   /** Bước 1: kiểm tra file Excel, chưa ghi gì. */
   @Post("import") @RequirePermission(Permission.ProductsWrite)
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD, files: 1 } }))
-  importCheck(@UploadedFile() file: { buffer: Buffer; originalname: string } | undefined, @Query() query: unknown) {
-    if (!file) throw new BadRequestException("Chưa chọn file Excel.");
-    if (!XLSX_EXTENSION.test(file.originalname)) throw new BadRequestException("Chỉ nhận file Excel .xlsx.");
-    return this.service.importCheck(file.buffer, importQuery.parse(query));
+  importCheck(@UploadedFile() file: ProductImportFile | undefined, @Query() query: unknown) {
+    return this.service.importCheck(importBuffer(file), importQuery.parse(query));
+  }
+
+  @Post(ProductImportRoute.File) @RequirePermission(Permission.ProductsWrite)
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD, files: 1 } }))
+  importFile(@Req() req: AuthRequest, @UploadedFile() file: ProductImportFile | undefined) {
+    return this.service.importFile(req.user, importBuffer(file));
   }
 
   /** Bước 2: ghi các dòng hợp lệ trong một giao dịch. */

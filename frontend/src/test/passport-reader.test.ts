@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { parsePassportMrz, scanPassport } from "../features/pos/passport-reader";
+import { parseChipIssueDate, parsePassportMrz, scanPassport } from "../features/pos/passport-reader";
 vi.mock("../features/pos/passport-reader-connection", () => ({
   ensurePassportReader: vi.fn().mockResolvedValue(undefined),
   PassportReaderConnection: { BaseUrl: "http://127.0.0.1:18765", ScanRoute: "/scan" },
@@ -13,7 +13,7 @@ describe("Access-IS passport MRZ", () => {
   it("maps validated MRZ and reports expired passport", () => {
     expect(parsePassportMrz(specimen, now)).toEqual({
       passengerName: "ERIKSSON ANNA MARIA", passportNumber: "L898902C3",
-      passportExpiry: "2012-04-15", dateOfBirth: "1974-08-12", nationality: "UTO", isExpired: true,
+      passportExpiry: "2012-04-15", dateOfBirth: "1974-08-12", gender: "Nữ", nationality: "UTO", isExpired: true,
     });
   });
   it("accepts CRLF and rejects truncated or non-passport documents", () => {
@@ -41,5 +41,28 @@ describe("Access-IS passport MRZ", () => {
   it("rejects malformed bridge responses", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ passport: "sample" }))));
     await expect(scanPassport(new AbortController().signal)).rejects.toThrow("không hợp lệ");
+  });
+  it("normalizes DG12 issueDate formats and attaches passportIssueDate when present", async () => {
+    expect(parseChipIssueDate("20220518")).toBe("2022-05-18");
+    expect(parseChipIssueDate("2022-05-18")).toBe("2022-05-18");
+    expect(parseChipIssueDate("18/05/2022")).toBe("2022-05-18");
+    expect(parseChipIssueDate("")).toBeUndefined();
+    expect(parseChipIssueDate(null)).toBeUndefined();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            mrz: specimen,
+            issueDate: "20220518",
+            portraitImage: "data:image/jpeg;base64,/9j/4AAQ",
+          }),
+        ),
+      ),
+    );
+    const result = await scanPassport(new AbortController().signal);
+    expect(result.passportIssueDate).toBe("2022-05-18");
+    expect(result.portraitImage).toBe("data:image/jpeg;base64,/9j/4AAQ");
   });
 });

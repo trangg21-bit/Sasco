@@ -106,6 +106,7 @@ export const AppRoute = {
   Cameras: "/cameras",
   LabelTemplates: "/label-templates",
   Pos: "/pos",
+  PosCustomer: "/pos-customer",
   PosOrders: "/pos-orders",
   PosPayments: "/pos-payments",
 } as const;
@@ -484,6 +485,19 @@ export interface PaymentAttemptView {
   referenceCode: string | null;
   failureReason: string | null;
   attemptedAt: string;
+  provider?: string | null;
+  providerStatus?: number | null;
+  providerOrderCode?: string | null;
+  providerTransactionId?: string | null;
+  qrCode?: string | null;
+  paymentUrl?: string | null;
+  qrExpiresAt?: string | null;
+  bankCode?: string | null;
+  bankName?: string | null;
+  paymentChannel?: string | null;
+  accountMasked?: string | null;
+  providerPaidAt?: string | null;
+  providerMeta?: Record<string, unknown> | null;
 }
 
 export interface SalesOrderView {

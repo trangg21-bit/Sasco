@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { api } from "@/lib/admin-api";
-import { PosRoute, PosScanStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
+import { api, PosOrderStatus, PosRoute, PosScanStatus, type SalesOrderView, type ScannedEpcResult } from "@/lib/admin-api";
 import { toast } from "sonner";
+import { useWarehouseRealtime } from "@/hooks/use-warehouse-realtime";
+import { RealtimeTopic } from "@/constants/realtime.constants";
 
 interface UsePosOrderOptions {
   /** orderId từ URL — khi có, tự động fetch và khôi phục giao dịch */
@@ -15,6 +16,25 @@ export function usePosOrder(options: UsePosOrderOptions = {}) {
   const [order, setOrder] = useState<SalesOrderView | null>(null);
   const [loading, setLoading] = useState(false);
   const [scanResults, setScanResults] = useState<ScannedEpcResult[]>([]);
+  const applyOrderUpdate = useCallback((result: SalesOrderView) => {
+    setOrder((current) => {
+      if (current?.id !== result.id) return current;
+      if (current.status === PosOrderStatus.Paid && result.status !== PosOrderStatus.Paid) return current;
+      return result;
+    });
+  }, []);
+  const refreshOrder = useCallback(() => {
+    if (!order) return;
+    void api<SalesOrderView>(`/pos/orders/${order.id}`)
+      .then(applyOrderUpdate)
+      .catch(() => {});
+  }, [order, applyOrderUpdate]);
+  useWarehouseRealtime(
+    [order?.warehouseId],
+    [RealtimeTopic.Pos],
+    (event) => { if (event.resourceId === order?.id) refreshOrder(); },
+    refreshOrder,
+  );
 
   // Khôi phục giao dịch từ URL khi mount (chỉ chạy 1 lần)
   const restoredRef = useRef(false);
@@ -133,14 +153,14 @@ export function usePosOrder(options: UsePosOrderOptions = {}) {
     if (!order) return null;
     try {
       const result = await api<SalesOrderView>(`/pos/orders/${order.id}/payments/${attemptId}/status`);
-      setOrder(result);
-      if (result.status === "paid") toast.success("EPAY đã xác nhận thanh toán thành công.");
+      applyOrderUpdate(result);
+      if (!silent && result.status === PosOrderStatus.PendingPayment) toast.info("Khách chưa hoàn tất thanh toán trên EPAY.");
       return result;
     } catch (e: any) {
       if (!silent) toast.error(e.message ?? "Chưa kiểm tra được trạng thái thanh toán.");
       return null;
     }
-  }, [order]);
+  }, [order, applyOrderUpdate]);
 
   const simulatePayment = useCallback(async (attemptId: string, success: boolean, failureReason?: string) => {
     if (!order) return null;
@@ -151,20 +171,18 @@ export function usePosOrder(options: UsePosOrderOptions = {}) {
         "POST",
         { success, failureReason: failureReason ?? null },
       );
-      setOrder(result);
-      if (success) {
-        toast.success("Thanh toán thành công! Tồn kho và mã RFID đã được cập nhật.");
-      } else {
+      applyOrderUpdate(result);
+      if (!success) {
         toast.error(`Thanh toán bị từ chối: ${failureReason ?? "Không thành công"}`);
       }
       return result;
     } catch (e: any) {
       toast.error(e.message ?? "Lỗi xử lý thanh toán");
-      return null;
+      throw e;
     } finally {
       setLoading(false);
     }
-  }, [order]);
+  }, [order, applyOrderUpdate]);
 
   const resetOrder = useCallback(() => {
     setOrder(null);

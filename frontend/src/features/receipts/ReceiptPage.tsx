@@ -9,6 +9,10 @@ import { useDeleteReceipt, useExportReceipts } from "@/hooks/receipt.hooks";
 import { useActiveRecord } from "@/hooks/use-active-record";
 import { useAssignedWarehouses } from "@/hooks/warehouse.hooks";
 import { useMyAreas } from "@/hooks/rfid.hooks";
+import { useWarehouseRealtime } from "@/hooks/use-warehouse-realtime";
+import { RealtimeTopic } from "@/constants/realtime.constants";
+import { useQueryClient } from "@tanstack/react-query";
+import { ReceiptQueryKey } from "@/constants/receipt.constants";
 import { AssignLocationDialog } from "@/features/rfid/components/AssignLocationDialog";
 import { LocationAction } from "@/features/rfid/location-workflow";
 import { Permission, WarehouseType } from "@/lib/admin-api";
@@ -46,8 +50,19 @@ export function ReceiptPage() {
   const warehouseOptions = useAssignedWarehouses(WarehouseRoute.Receipts, canRead);
   const assignedLocations = warehouseOptions.data ?? [];
   const receivingWarehouses = assignedLocations.filter((w) => w.type === WarehouseType.Warehouse);
+  const queryClient = useQueryClient();
 
   const refresh = () => table.current?.reloadCurrentPage();
+  useWarehouseRealtime(assignedLocations.map((item) => item.id), [RealtimeTopic.Receipt], (event) => {
+    if (event.topic !== RealtimeTopic.Receipt) return;
+    refresh();
+    void queryClient.invalidateQueries({ queryKey: [ReceiptQueryKey.Detail] });
+    void queryClient.invalidateQueries({ queryKey: [ReceiptQueryKey.Reads] });
+  }, () => {
+    refresh();
+    void queryClient.invalidateQueries({ queryKey: [ReceiptQueryKey.Detail] });
+    void queryClient.invalidateQueries({ queryKey: [ReceiptQueryKey.Reads] });
+  });
   const remove = useDeleteReceipt(refresh);
   const exportList = useExportReceipts();
 

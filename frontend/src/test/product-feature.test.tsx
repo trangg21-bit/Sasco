@@ -14,7 +14,7 @@ const product = {
   productGroupId: "g1", productGroupName: "Rượu", description: "Áo cotton", attributes: [{ name: "Size", values: ["S", "M"], costPrice: 150000 }],
   status: ProductStatus.Active, skuCount: 2, createdAt: "2026-11-12T03:00:00.000Z", updatedAt: "2026-11-12T03:00:00.000Z",
 };
-const sku = (code: string, size: string) => ({ id: code, code, name: `Áo thun - ${size}`, attributes: { Size: size }, barcode: null, active: true });
+const sku = (code: string, size: string, price: string) => ({ id: code, code, name: `Áo thun - ${size}`, attributes: { Size: size }, barcode: null, active: true, price });
 
 const calls: { path: string; method: string; search: URLSearchParams; body?: unknown }[] = [];
 const last = (method: string) => calls.filter((c) => c.method === method).at(-1);
@@ -25,11 +25,15 @@ beforeEach(() => {
     const u = new URL(url);
     const path = u.pathname.replace(/^\/api/, "");
     const method = init?.method ?? "GET";
-    calls.push({ path, method, search: u.searchParams, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
+    const body = init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ path, method, search: u.searchParams, body });
     const json = (data: unknown) => ({ ok: true, status: 200, json: async () => data });
     if (path === ProductApi.Base && method === "GET") return json({ items: [product], total: 1, page: 1, pageSize: 10 });
     if (path === ProductApi.Summary) return json({ total: 7, active: 5, discontinued: 2, skuCount: 31 });
-    if (path === productPath("p1") && method === "GET") return json({ ...product, skus: [sku("AO-THUN-S", "S"), sku("AO-THUN-M", "M")] });
+    if (path === ProductApi.ImportFile && method === "POST") return json({
+      created: 1, skusCreated: 2, skipped: 1, totalRows: 3, errors: [{ row: 4, message: "Không tìm thấy đơn vị tính" }],
+    });
+    if (path === productPath("p1") && method === "GET") return json({ ...product, skus: [sku("AO-THUN-S", "S", "250000"), sku("AO-THUN-M", "M", "300000")] });
     if (path === productCategoryPath(CategoryKind.ProductTypes)) return json([{ id: "t1", code: "MIEN-THUE", name: "Hàng miễn thuế" }]);
     if (path === productCategoryPath(CategoryKind.ProductGroups)) return json([{ id: "g1", code: "RUOU", name: "Rượu", productTypeId: "t1", productTypeName: "Hàng miễn thuế" }]);
     if (path === productCategoryPath(CategoryKind.Units)) return json([{ id: "u1", code: "CAI", name: "Cái" }]);
@@ -52,6 +56,24 @@ const openRowMenu = async (name: RegExp) => {
 };
 
 describe("Quản lý sản phẩm", () => {
+  it("import Excel bằng một yêu cầu và hiển thị lỗi theo dòng từ kết quả ghi", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    const dialog = await screen.findByRole("dialog");
+    const file = new File(["excel"], "san-pham.xlsx");
+    const picker = dialog.querySelector<HTMLInputElement>('input[type="file"]');
+    fireEvent.change(picker!, { target: { files: [file] } });
+    expect(within(dialog).queryByRole("button", { name: "Kiểm tra file" })).not.toBeInTheDocument();
+    expect(calls.filter(({ method }) => method === "POST")).toHaveLength(0);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import" }));
+    expect(await within(dialog).findByText("Dòng 4: Không tìm thấy đơn vị tính")).toBeInTheDocument();
+    const writes = calls.filter(({ method }) => method === "POST");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.path).toBe(ProductApi.ImportFile);
+    expect((writes[0]?.body as FormData).get("file")).toEqual(file);
+  });
+
   it("hiện thẻ số liệu và danh sách sản phẩm kèm loại, nhóm, số SKU, trạng thái", async () => {
     renderPage();
     expect(await screen.findByText("AO-THUN")).toBeInTheDocument();
@@ -69,12 +91,15 @@ describe("Quản lý sản phẩm", () => {
     expect(calls.some((c) => c.path === ProductApi.Base && c.method === "GET" && c.search.get("q") === "áo")).toBe(true);
   });
 
-  it("xem chi tiết: tải sản phẩm kèm danh sách SKU", async () => {
+  it("xem chi tiết: hiển thị giá SKU ở cột Giá bán của đặc tính và bảng SKU", async () => {
     renderPage();
     fireEvent.click(await screen.findByText("AO-THUN"));
+    expect(await screen.findByText("250.000 ₫ – 300.000 ₫")).toBeInTheDocument();
     fireEvent.mouseDown(await screen.findByRole("tab", { name: /SKU \(2\)/ }), { button: 0 });
-    expect(await screen.findByText("AO-THUN-S")).toBeInTheDocument();
-    expect(screen.getByText("AO-THUN-M")).toBeInTheDocument();
+    const small = await screen.findByRole("row", { name: /AO-THUN-S/ });
+    const medium = screen.getByRole("row", { name: /AO-THUN-M/ });
+    expect(within(small).getByText("250.000 ₫")).toBeInTheDocument();
+    expect(within(medium).getByText("300.000 ₫")).toBeInTheDocument();
   });
 
   it("thêm sản phẩm: chặn khi thiếu thông tin, rồi gửi đúng thân yêu cầu (có cờ tạo SKU)", async () => {

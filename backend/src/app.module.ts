@@ -16,10 +16,11 @@ import { InventoryAuditModule } from "./features/inventory-audits/inventory-audi
 import { PosModule } from "./features/pos/pos.module";
 import { DevicesModule } from "./features/devices/devices.module";
 import { PassportReaderSupervisor } from "./features/devices/passport-reader-supervisor";
+import { RealtimeService } from "./realtime.service";
 
 @Module({
   imports: [AdminModule, LabelTemplatesModule, RfidModule, RfidGateModule, CamerasModule, InventoryModule, ReceiptsModule, SkusModule, CategoriesModule, ProductsModule, InventoryAuditModule, DashboardModule, PosModule, DevicesModule],
   controllers: [AppController],
-  providers: [AppService, PassportReaderSupervisor],
+  providers: [AppService, PassportReaderSupervisor, RealtimeService],
 })
 export class AppModule {}

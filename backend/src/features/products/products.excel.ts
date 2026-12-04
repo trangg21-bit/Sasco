@@ -145,7 +145,7 @@ export async function buildProductImportTemplate(): Promise<Buffer> {
     ["Mã loại, nhóm, đơn vị", "Dùng các mã đang hoạt động trong danh mục SASCO."],
     ["Đặc tính", "Nhập ít nhất một đặc tính, ví dụ Khối lượng: 200 g. SASCO tự sinh SKU theo các giá trị đã nhập."],
     ["Giá bán (VND)", "Nhập số nguyên dương. Giá được áp dụng cho tất cả SKU sinh từ dòng sản phẩm."],
-    ["URL ảnh", "Dán URL trực tiếp của ảnh PNG, JPG hoặc WebP, tối đa 5 MB. Có thể để trống."],
+    ["URL ảnh", "Dán liên kết trực tiếp đến ảnh (ưu tiên HTTPS). Ảnh được tải từ liên kết khi hiển thị. Có thể để trống."],
   ]);
   styleHeaderRow(guide);
   styleHeaderRow(sheet);

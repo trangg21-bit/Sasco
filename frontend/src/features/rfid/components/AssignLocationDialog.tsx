@@ -28,6 +28,9 @@ import {
   LocationAction,
   LocationCheck,
   LocationLimit,
+  LocationGroupFilter,
+  filterLocationRows,
+  locationGroupOptions,
   type LocationArea,
   type LocationReceipt,
   type LocationRow,
@@ -92,6 +95,7 @@ function LocationWorkspace({
   }, [preferredWarehouseId, warehouseId]);
   const [destinations, setDestinations] = useState<Map<string, string>>(() => new Map());
   const [selection, setSelection] = useState<Set<string> | null>(null);
+  const [productGroupId, setProductGroupId] = useState<string>(LocationGroupFilter.All);
   const [rows, setRows] = useState<LocationRow[]>([]);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
@@ -166,8 +170,11 @@ function LocationWorkspace({
   const assignedEpcs = new Set(assignedRows.map((r) => r.epc));
   const pendingRows = rows.filter((r) => !assignedEpcs.has(r.epc));
   const eligible = pendingRows.filter((r) => checkPlacement(r) === LocationCheck.Ready);
+  const visibleRows = filterLocationRows(pendingRows, productGroupId);
+  const visibleEligible = filterLocationRows(eligible, productGroupId);
   const invalid = pendingRows.filter((r) => checkPlacement(r) !== LocationCheck.Ready);
   const selected = new Set(eligible.filter((r) => selection?.has(r.epc) ?? true).map((r) => r.epc));
+  const visibleSelected = visibleEligible.filter((r) => selected.has(r.epc));
   const ready = staged;
   const shelfCounts = new Map<string, number>();
   for (const row of ready) {
@@ -175,7 +182,7 @@ function LocationWorkspace({
     shelfCounts.set(area, (shelfCounts.get(area) ?? 0) + 1);
   }
   const groups = new Map<string, LocationRow[]>();
-  for (const row of pendingRows) {
+  for (const row of visibleRows) {
     const key = row.tag?.skuId ?? row.epc;
     const group = groups.get(key) ?? [];
     group.push(row);
@@ -323,7 +330,7 @@ function LocationWorkspace({
                 />
               </div>
               <p className="text-sm text-muted-foreground">
-                Tích các sản phẩm ở bảng dưới rồi bấm &quot;Gán vào kệ&quot; để chọn quầy/kệ đích tạm thời. Lặp lại cho từng kệ, sau đó bấm nút &quot;Xếp sản phẩm vào quầy/kệ&quot; để lưu vào hệ thống.
+                Chọn các sản phẩm ở bảng dưới rồi bấm &quot;Gán vào kệ&quot; để chọn quầy/kệ đích tạm thời. Lặp lại cho từng kệ, sau đó bấm nút &quot;Xếp sản phẩm vào quầy/kệ&quot; để lưu vào hệ thống.
                 {receipt && " Khi lưu, hàng đã chọn còn ở kho nhận sẽ được chuyển tồn sang cửa hàng."}
               </p>
             {!!optionsError && (
@@ -363,7 +370,7 @@ function LocationWorkspace({
             />
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <StatusBadge status={`${rows.length} món trong danh sách`} tone="neutral" />
-              <StatusBadge status={`${selected.size} đang tích`} tone="neutral" />
+              <StatusBadge status={`${selected.size} đang chọn`} tone={selected.size > 0 ? "brand" : "neutral"} />
               <StatusBadge status={`${eligible.length} chờ chọn kệ`} tone="neutral" />
               <StatusBadge status={`${staged.length} chờ lưu kệ`} tone="brand" />
               {invalid.length > 0 && warehouseId && (
@@ -381,32 +388,98 @@ function LocationWorkspace({
               )}
               {busy && <span className="text-muted-foreground">Đang đối chiếu…</span>}
               {selected.size > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={blocked || !warehouseId || !availableAreas.length}
-                  onClick={() => {
-                    setPendingAreaId("");
-                    setShelfModalOpen(true);
-                  }}
-                  className="ml-auto gap-1.5"
-                >
-                  <MapPin className="size-3.5" />
-                  Gán vào kệ ({selected.size})
-                </Button>
+                <div className="ml-auto flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={blocked}
+                    onClick={() => setSelection(new Set())}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    Bỏ chọn ({selected.size})
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={blocked || !warehouseId || !availableAreas.length}
+                    onClick={() => {
+                      setPendingAreaId("");
+                      setShelfModalOpen(true);
+                    }}
+                    className="gap-1.5"
+                  >
+                    <MapPin className="size-3.5" />
+                    Gán vào kệ ({selected.size})
+                  </Button>
+                </div>
               )}
             </div>
-            <section className="space-y-2">
-              <h3 className="text-sm font-semibold">Chưa gán kệ ({pendingRows.length})</h3>
-              <div className="max-h-72 overflow-auto rounded-xl border border-border">
-              <DataTable minWidth={640}>
+            <section className="space-y-2.5">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold">
+                      Chưa gán kệ ({visibleRows.length}/{pendingRows.length})
+                    </h3>
+                    {selected.size > 0 && (
+                      <StatusBadge
+                        status={
+                          productGroupId !== LocationGroupFilter.All &&
+                          visibleSelected.length !== selected.size
+                            ? `Đang chọn ${selected.size} sản phẩm (${visibleSelected.length} trong nhóm này)`
+                            : `Đang chọn ${selected.size} sản phẩm`
+                        }
+                        tone="brand"
+                      />
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Lọc nhóm để tìm và chọn nhiều sản phẩm từ các nhóm khác nhau — các sản phẩm đang chọn và kệ đã chọn đều được giữ lại khi đổi nhóm. Bấm &quot;Gán vào kệ&quot; để đưa toàn bộ sản phẩm đang chọn lên cùng 1 kệ.
+                  </p>
+                </div>
+                <div className="flex w-full shrink-0 items-center gap-2.5 sm:w-[320px]">
+                  <label
+                    htmlFor="location-product-group"
+                    className="shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground"
+                  >
+                    Nhóm hàng hóa
+                  </label>
+                  <ComboSelect
+                    id="location-product-group"
+                    size="sm"
+                    className="min-w-0 flex-1"
+                    value={productGroupId}
+                    disabled={blocked}
+                    onChange={(value) => {
+                      const nextGroup = String(value ?? LocationGroupFilter.All);
+                      setProductGroupId(nextGroup);
+                      // Only reset untouched auto-selection (null) on first entry into a specific group so hidden groups aren't secretly pre-checked; preserve user-checked selections across all group switches.
+                      if (nextGroup !== LocationGroupFilter.All) {
+                        setSelection((prev) => prev ?? new Set());
+                      }
+                    }}
+                    options={locationGroupOptions(rows)}
+                    placeholder="Tất cả nhóm hàng hóa"
+                    searchable
+                  />
+                </div>
+              </div>
+              <div className="overflow-hidden rounded-xl border border-border">
+              <DataTable minWidth={640} maxHeight={288}>
                 <thead>
                   <tr>
                     <Th>
                       <Checkbox aria-label="Chọn tất cả món hợp lệ"
-                        disabled={blocked || !eligible.length}
-                        checked={selected.size === eligible.length && eligible.length > 0 ? true : selected.size ? "indeterminate" : false}
-                        onCheckedChange={(checked) => selectRows(eligible.map((row) => row.epc), checked === true)} />
+                        disabled={blocked || !visibleEligible.length}
+                        checked={
+                          visibleSelected.length === visibleEligible.length && visibleEligible.length > 0
+                            ? true
+                            : visibleSelected.length > 0
+                              ? "indeterminate"
+                              : false
+                        }
+                        onCheckedChange={(checked) => selectRows(visibleEligible.map((row) => row.epc), checked === true)} />
                     </Th>
                     <Th>Sản phẩm / EPC</Th>
                     <Th>Vị trí hiện tại</Th>
@@ -415,10 +488,12 @@ function LocationWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {!pendingRows.length && (
+                  {!visibleRows.length && (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-muted-foreground">
-                        {assignedRows.length
+                        {pendingRows.length
+                          ? "Không có món nào chưa gán kệ thuộc nhóm đã chọn."
+                          : assignedRows.length
                           ? "Các món đã chọn kệ được chuyển xuống danh sách bên dưới."
                           : "Chọn hàng từ danh sách RFID hoặc quét EPC trên các món cần đưa lên kệ."}
                       </td>
@@ -454,6 +529,9 @@ function LocationWorkspace({
                             </p>
                             {row.tag && (
                               <p className="text-xs text-muted-foreground">{row.tag.skuCode}</p>
+                            )}
+                            {row.tag?.productGroupName && (
+                              <p className="text-xs text-muted-foreground">Nhóm: {row.tag.productGroupName}</p>
                             )}
                             {index === 0 && groupEpcs.length > 1 && (
                               <button type="button" className="text-xs font-medium text-primary underline underline-offset-2 disabled:opacity-50"
@@ -508,8 +586,8 @@ function LocationWorkspace({
                   <h3 className="text-sm font-semibold">Đã xếp / chọn kệ ({assignedRows.length})</h3>
                 </div>
                 <p className="text-xs text-muted-foreground">Bỏ khỏi danh sách này để xóa món khỏi lượt đưa lên kệ hiện tại. Vị trí đã lưu trong kho không bị thay đổi.</p>
-                <div className="max-h-52 overflow-auto rounded-xl border border-border">
-                  <DataTable minWidth={640}>
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <DataTable minWidth={640} maxHeight={208}>
                     <thead>
                       <tr>
                         <Th>Sản phẩm / EPC</Th>

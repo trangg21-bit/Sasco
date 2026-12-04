@@ -196,14 +196,15 @@ export class RfidGateService {
   ): Promise<RfidGateAlertView> {
     const cleanEpc = input.epc.trim().toUpperCase();
 
-    // Tìm cảnh báo mở gần nhất trong vòng debounce seconds
+    // Cảnh báo đã xử lý giữ nguyên lịch sử, kể cả khi cùng EPC được đọc lại ngay.
     const existing = await this.db.pool.query(
       `SELECT id FROM sasco.rfid_gate_alerts
        WHERE warehouse_id = $1 AND gate_name = $2 AND epc = $3
-         AND (last_read_at >= now() - ($4 || ' seconds')::interval OR resolution_status = 'open')
+         AND resolution_status <> $5
+         AND (last_read_at >= now() - ($4 || ' seconds')::interval OR resolution_status = $6)
        ORDER BY last_read_at DESC
        LIMIT 1`,
-      [input.warehouseId, input.gateName, cleanEpc, RFID_GATE_DEBOUNCE_SECONDS],
+      [input.warehouseId, input.gateName, cleanEpc, RFID_GATE_DEBOUNCE_SECONDS, RfidGateResolutionStatus.Resolved, RfidGateResolutionStatus.Open],
     );
 
     let alertId: string;

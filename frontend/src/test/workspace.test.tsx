@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WorkspaceBoundary, WorkspaceProvider, useWorkspace } from "@/components/app/workspace";
 import { WorkspaceSelector } from "@/components/app/WorkspaceSelector";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { WarehouseRoute, WorkspaceScope, WorkspaceStorageKey } from "@/constants/warehouse.constants";
 import * as api from "@/lib/admin-api";
 
@@ -34,7 +35,7 @@ function Form() {
 }
 function App() {
   return <WorkspaceProvider>
-    <WorkspaceSelector />
+    <TooltipProvider><WorkspaceSelector /></TooltipProvider>
     <Controls />
     <WorkspaceBoundary><Form /></WorkspaceBoundary>
   </WorkspaceProvider>;
@@ -63,7 +64,7 @@ it("requires users with multiple locations to choose before working", async () =
   expect(screen.queryByLabelText("Dữ liệu đang nhập")).not.toBeInTheDocument();
   expect(api.api).toHaveBeenCalledWith(WarehouseRoute.Profile);
   fireEvent.click(screen.getByText("Chọn T2"));
-  expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
+  await waitFor(() => expect(screen.getByTestId("warehouse")).toHaveTextContent("w2"));
   expect(screen.getByLabelText("Dữ liệu đang nhập")).toBeInTheDocument();
   expect(screen.getByLabelText("Kho/cửa hàng làm việc")).toHaveTextContent("Cửa hàng T2");
 });
@@ -82,13 +83,15 @@ it("locks location changes during an order and unlocks after saving or finishing
   mount();
   await screen.findByText("Chọn kho/cửa hàng làm việc");
   fireEvent.click(screen.getByText("Chọn T2"));
+  await waitFor(() => expect(screen.getByTestId("warehouse")).toHaveTextContent("w2"));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Đổi cửa hàng / kho làm việc" })).toBeEnabled());
   fireEvent.click(screen.getByText("Khóa đổi kho"));
   expect(screen.getByRole("button", { name: "Đổi cửa hàng / kho làm việc" })).toBeDisabled();
   fireEvent.click(screen.getByText("Chọn kho"));
   expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
   fireEvent.click(screen.getByText("Mở khóa"));
   fireEvent.click(screen.getByText("Chọn kho"));
-  expect(screen.getByTestId("warehouse")).toHaveTextContent("w1");
+  await waitFor(() => expect(screen.getByTestId("warehouse")).toHaveTextContent("w1"));
 });
 
 it("does not carry an account's location into another account", async () => {
@@ -105,23 +108,26 @@ it("clears unsaved page state when switching locations", async () => {
   mount();
   await screen.findByText("Chọn kho/cửa hàng làm việc");
   fireEvent.click(screen.getByText("Chọn T2"));
-  fireEvent.change(screen.getByLabelText("Dữ liệu đang nhập"), { target: { value: "Dữ liệu T2" } });
+  fireEvent.change(await screen.findByLabelText("Dữ liệu đang nhập"), { target: { value: "Dữ liệu T2" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Đổi cửa hàng / kho làm việc" })).toBeEnabled());
   fireEvent.click(screen.getByText("Chọn kho"));
-  expect(screen.getByLabelText("Dữ liệu đang nhập")).toHaveValue("");
+  await waitFor(() => expect(screen.getByLabelText("Dữ liệu đang nhập")).toHaveValue(""));
 });
 
 it("asks for confirmation when switching locations from the header", async () => {
   mount();
   await screen.findByText("Chọn kho/cửa hàng làm việc");
-  fireEvent.click(screen.getByText("Chọn T2"));
+  fireEvent.click(screen.getByText("Vào T2"));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Đổi cửa hàng / kho làm việc" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Đổi cửa hàng / kho làm việc" }));
-  expect(screen.getByRole("alertdialog")).toHaveTextContent("Đổi kho/cửa hàng làm việc?");
+  expect(screen.getByRole("dialog", { name: "Đổi kho/cửa hàng làm việc" })).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: /Cửa hàng T2/ })).toBeChecked();
+  expect(screen.getByRole("button", { name: "Đổi kho/cửa hàng" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("radio", { name: /Kho tổng/ }));
   expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
   fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
   expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
-  fireEvent.click(screen.getByRole("button", { name: "Đổi cửa hàng / kho làm việc" }));
-  fireEvent.click(screen.getByRole("button", { name: "Đổi kho/cửa hàng" }));
-  expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
+  expect(screen.getByTestId("entered")).toHaveTextContent("true");
 });
 
 it("offers retry when the assigned locations cannot be loaded", async () => {
@@ -132,7 +138,7 @@ it("offers retry when the assigned locations cannot be loaded", async () => {
   await waitFor(() => expect(screen.getByText("Chọn kho/cửa hàng làm việc")).toBeInTheDocument());
 });
 
-it("persists chosen location in localStorage across new tabs and resets via header", async () => {
+it("switches locations without leaving the workspace and persists the new location", async () => {
   const firstTab = mount();
   await screen.findByText("Chọn kho/cửa hàng làm việc");
   fireEvent.click(screen.getByText("Vào T2"));
@@ -149,9 +155,16 @@ it("persists chosen location in localStorage across new tabs and resets via head
   expect(screen.getByTestId("warehouse")).toHaveTextContent("w2");
 
   fireEvent.click(screen.getByRole("button", { name: "Đổi cửa hàng / kho làm việc" }));
+  fireEvent.click(screen.getByRole("radio", { name: /Kho tổng/ }));
   fireEvent.click(screen.getByRole("button", { name: "Đổi kho/cửa hàng" }));
-  expect(screen.getByTestId("entered")).toHaveTextContent("false");
-  expect(window.localStorage.getItem(WorkspaceStorageKey.Selected)).toBeNull();
+  expect(screen.getByTestId("entered")).toHaveTextContent("true");
+  expect(screen.getByLabelText("Dữ liệu đang nhập")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId("warehouse")).toHaveTextContent("w1"));
+  expect(screen.getByTestId("entered")).toHaveTextContent("true");
+  expect(api.api).toHaveBeenCalledWith(WarehouseRoute.Preferred, api.HttpMethod.Put, { warehouseId: "w1" });
+  expect(window.localStorage.getItem(WorkspaceStorageKey.Selected)).toBe(
+    JSON.stringify({ userId: "u1", warehouseId: "w1" }),
+  );
 });
 
 it("syncs location changes from another tab via storage event when unlocked", async () => {

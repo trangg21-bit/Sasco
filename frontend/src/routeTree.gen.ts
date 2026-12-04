@@ -17,6 +17,7 @@ import { Route as InventoryMovementsRouteImport } from './routes/inventory-movem
 import { Route as IssuesRouteImport } from './routes/issues'
 import { Route as LabelTemplatesRouteImport } from './routes/label-templates'
 import { Route as PosRouteImport } from './routes/pos'
+import { Route as PosCustomerRouteImport } from './routes/pos-customer'
 import { Route as PosOrdersRouteImport } from './routes/pos-orders'
 import { Route as PosPaymentsRouteImport } from './routes/pos-payments'
 import { Route as ProductsRouteImport } from './routes/products'
@@ -82,6 +83,11 @@ const LabelTemplatesRoute = LabelTemplatesRouteImport.update({
 const PosRoute = PosRouteImport.update({
   id: '/pos',
   path: '/pos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PosCustomerRoute = PosCustomerRouteImport.update({
+  id: '/pos-customer',
+  path: '/pos-customer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PosOrdersRoute = PosOrdersRouteImport.update({
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/issues': typeof IssuesRoute
   '/label-templates': typeof LabelTemplatesRoute
   '/pos': typeof PosRoute
+  '/pos-customer': typeof PosCustomerRoute
   '/pos-orders': typeof PosOrdersRoute
   '/pos-payments': typeof PosPaymentsRoute
   '/products': typeof ProductsRoute
@@ -260,6 +267,7 @@ export interface FileRoutesByTo {
   '/issues': typeof IssuesRoute
   '/label-templates': typeof LabelTemplatesRoute
   '/pos': typeof PosRoute
+  '/pos-customer': typeof PosCustomerRoute
   '/pos-orders': typeof PosOrdersRoute
   '/pos-payments': typeof PosPaymentsRoute
   '/products': typeof ProductsRoute
@@ -297,6 +305,7 @@ export interface FileRoutesById {
   '/issues': typeof IssuesRoute
   '/label-templates': typeof LabelTemplatesRoute
   '/pos': typeof PosRoute
+  '/pos-customer': typeof PosCustomerRoute
   '/pos-orders': typeof PosOrdersRoute
   '/pos-payments': typeof PosPaymentsRoute
   '/products': typeof ProductsRoute
@@ -335,6 +344,7 @@ export interface FileRouteTypes {
     | '/issues'
     | '/label-templates'
     | '/pos'
+    | '/pos-customer'
     | '/pos-orders'
     | '/pos-payments'
     | '/products'
@@ -370,6 +380,7 @@ export interface FileRouteTypes {
     | '/issues'
     | '/label-templates'
     | '/pos'
+    | '/pos-customer'
     | '/pos-orders'
     | '/pos-payments'
     | '/products'
@@ -406,6 +417,7 @@ export interface FileRouteTypes {
     | '/issues'
     | '/label-templates'
     | '/pos'
+    | '/pos-customer'
     | '/pos-orders'
     | '/pos-payments'
     | '/products'
@@ -443,6 +455,7 @@ export interface RootRouteChildren {
   IssuesRoute: typeof IssuesRoute
   LabelTemplatesRoute: typeof LabelTemplatesRoute
   PosRoute: typeof PosRoute
+  PosCustomerRoute: typeof PosCustomerRoute
   PosOrdersRoute: typeof PosOrdersRoute
   PosPaymentsRoute: typeof PosPaymentsRoute
   ProductsRoute: typeof ProductsRoute
@@ -518,6 +531,13 @@ declare module '@tanstack/react-router' {
       path: '/pos'
       fullPath: '/pos'
       preLoaderRoute: typeof PosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pos-customer': {
+      id: '/pos-customer'
+      path: '/pos-customer'
+      fullPath: '/pos-customer'
+      preLoaderRoute: typeof PosCustomerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pos-orders': {
@@ -742,6 +762,7 @@ const rootRouteChildren: RootRouteChildren = {
   IssuesRoute: IssuesRoute,
   LabelTemplatesRoute: LabelTemplatesRoute,
   PosRoute: PosRoute,
+  PosCustomerRoute: PosCustomerRoute,
   PosOrdersRoute: PosOrdersRoute,
   PosPaymentsRoute: PosPaymentsRoute,
   ProductsRoute: ProductsRoute,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PosOrderStatus, PosPassengerType, PosPaymentMethod, PosPaymentStatus } from "../../../admin/keys";
+import { PosCardEntryMode, PosOrderStatus, PosPassengerType, PosPaymentMethod, PosPaymentStatus } from "../../../admin/keys";
 import { optionalText, pageQuery, sortingQuery } from "../../../common/pagination";
 
 const id = z.string().uuid();
@@ -26,9 +26,23 @@ export const startPaymentSchema = z.object({
   method: z.enum([PosPaymentMethod.Qr, PosPaymentMethod.Card]),
 }).strict();
 
+export const posCardReadSchema = z.object({
+  entryMode: z.enum([PosCardEntryMode.Tap, PosCardEntryMode.Chip, PosCardEntryMode.Swipe]),
+  aid: z.string().regex(/^(?:[A-Fa-f0-9]{2}){5,16}$/)
+    .refine(v => !/^[0-9]{12,19}$/.test(v), "Không nhận số thẻ trong AID")
+    .transform(v => v.toUpperCase()).optional(),
+  maskedPan: z.string().regex(/^\*{4} \*{4} \*{4} [0-9]{4}$/).optional(),
+  label: z.string().trim().max(32)
+    .refine(v => !/[0-9]{5,}/.test(v) && v.replace(/[^0-9]/g, "").length < 12, "Không nhận số thẻ trong nhãn ứng dụng").optional(),
+}).strict().superRefine((value, ctx) => {
+  if (value.entryMode !== PosCardEntryMode.Swipe && !value.aid)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["aid"], message: "Tap/chip cần AID đã đọc được" });
+});
+
 export const simulatePaymentSchema = z.object({
   success: z.boolean(),
   failureReason: z.string().trim().max(200).optional().nullish().transform(v => v || null),
+  cardRead: posCardReadSchema.optional(),
 }).strict();
 
 export const posOrderListQuery = z.object({
@@ -53,5 +67,6 @@ export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type ScanEpcsInput = z.infer<typeof scanEpcsSchema>;
 export type StartPaymentInput = z.infer<typeof startPaymentSchema>;
 export type SimulatePaymentInput = z.infer<typeof simulatePaymentSchema>;
+export type PosCardRead = z.infer<typeof posCardReadSchema>;
 export type PosOrderListQuery = z.infer<typeof posOrderListQuery>;
 export type PosPaymentListQuery = z.infer<typeof posPaymentListQuery>;

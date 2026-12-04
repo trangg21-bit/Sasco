@@ -1,5 +1,5 @@
-import { Printer, CheckCircle2 } from "lucide-react";
-import sascoLogo from "@/assets/sasco-logo.png";
+import { Printer } from "lucide-react";
+import { EpayLogo } from "@/components/app/DeveloperLogos";
 import {
   Dialog,
   DialogContent,
@@ -283,16 +283,9 @@ export function ReceiptDialog({
         }
       >
         <DialogHeader className="shrink-0 bg-white px-6 py-3 pr-12 border-b border-slate-200 no-print">
-          <div className="flex items-center justify-between pr-6">
-            <div className="flex items-center gap-2">
-              <DialogTitle className="text-sm font-bold text-slate-900">
-                {docDialogTitle}
-              </DialogTitle>
-              <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-300 flex items-center gap-1">
-                <CheckCircle2 className="size-3" /> Hợp lệ
-              </span>
-            </div>
-          </div>
+          <DialogTitle className="text-sm font-bold text-slate-900">
+            {docDialogTitle}
+          </DialogTitle>
         </DialogHeader>
 
         {/* Khung chứa mẫu in */}
@@ -303,15 +296,10 @@ export function ReceiptDialog({
               id="pos-receipt-print"
               className="relative bg-white mx-auto p-4 sm:p-5 rounded-sm border-2 border-slate-800 shadow-sm text-slate-900 font-sans text-xs leading-relaxed select-text"
             >
-              {/* Header: Logo SASCO bên trái | Tiêu đề ở giữa | Mã đơn & Thời gian bên phải */}
+              {/* Header: Logo EPAY bên trái | Tiêu đề ở giữa | Mã đơn & Thời gian bên phải */}
               <div className="grid grid-cols-[130px_1fr_160px] items-center gap-2 pb-2">
-                {/* Logo SASCO đang dùng của hệ thống */}
                 <div className="flex items-center">
-                  <img
-                    src={sascoLogo}
-                    alt="SASCO"
-                    className="h-8 w-auto max-w-[130px] object-contain"
-                  />
+                  <EpayLogo size="md" />
                 </div>
 
                 {/* Tiêu đề chứng từ */}
@@ -356,12 +344,12 @@ export function ReceiptDialog({
               {/* Đường kẻ ngang phân cách */}
               <div className="border-b border-sky-400 my-2.5" />
 
-              {/* 2 Cột: Thông tin Hành khách & Thông tin thanh toán (có watermark SASCO chìm) */}
+              {/* 2 Cột: Thông tin Hành khách & Thông tin thanh toán (có watermark EPAY chìm) */}
               <div className="relative py-1">
-                {/* Watermark chìm SASCO ở giữa */}
+                {/* Watermark chìm EPAY ở giữa */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none z-0 overflow-hidden">
                   <span className="text-sky-400/20 font-sans font-black text-5xl tracking-widest rotate-[-30deg]">
-                    SASCO
+                    EPAY
                   </span>
                 </div>
 
@@ -493,7 +481,7 @@ export function ReceiptDialog({
               {/* Header */}
               <div className="text-center space-y-1 pb-2 border-b border-dashed border-slate-300">
                 <div className="flex justify-center mb-1">
-                  <img src={sascoLogo} alt="SASCO" className="h-7 w-auto object-contain" />
+                  <EpayLogo size="md" />
                 </div>
                 <h1 className="text-xs font-bold uppercase text-slate-900 leading-tight">
                   CÔNG TY CỔ PHẦN DỊCH VỤ HÀNG KHÔNG SÂN BAY{" "}

@@ -62,7 +62,6 @@ type Ctx = {
   warehouses: AssignedWarehouse[];
   entered: boolean;
   enterWorkspace: (w: string) => void;
-  leaveWorkspace: () => void;
   setWarehouse: (w: string) => void;
   lockReason: string;
   setLockReason: (reason: string) => void;
@@ -148,21 +147,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       saveWarehouse.mutate({ userId: user.id, warehouseId: value });
     }
   }, [user, saveWarehouse, warehouses]);
-  const leaveWorkspace = useCallback(() => {
-    if (lockReason) {
-      toast.error(lockReason);
-      return;
-    }
-    clearSessionWorkspace();
-    setEnteredState({ userId: user?.id, warehouseId: null });
-  }, [lockReason, user?.id]);
   const setWarehouse = useCallback((value: string) => {
     if (!user || lockReason || saveWarehouse.isPending || value === warehouse || !warehouses.some(w => w.id === value)) return;
     saveWarehouse.mutate({ userId: user.id, warehouseId: value });
   }, [user, lockReason, saveWarehouse, warehouse, warehouses]);
   return (
     <WorkspaceContext.Provider value={{
-      warehouse, currentWarehouse, warehouses, entered, enterWorkspace, leaveWorkspace, setWarehouse, lockReason,
+      warehouse, currentWarehouse, warehouses, entered, enterWorkspace, setWarehouse, lockReason,
       setLockReason,
       loading: query.isLoading, saving: saveWarehouse.isPending, error: query.isError, retry: () => { void query.refetch(); },
     }}>
